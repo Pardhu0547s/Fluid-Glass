@@ -185,26 +185,75 @@ const WidgetCard = GObject.registerClass({
 
 export const CalendarWidget = GObject.registerClass({
     GTypeName: 'FluidGlass_CalendarWidget',
-}, class CalendarWidget extends WidgetCard {
+}, class CalendarWidget extends St.BoxLayout {
     _init(size, onActivated) {
-        super._init('calendar', size, onActivated);
+        super._init({
+            style_class: `fluid-glass-nc-widget-card fluid-glass-nc-widget-${size} ` +
+                'fluid-glass-nc-calendar-widget',
+            style: CLEAR_THEME_STYLE,
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+            clip_to_allocation: true,
+            reactive: true,
+        });
+        this._size = size;
+        this._onActivated = onActivated;
+        this._disposed = false;
         this._now = GLib.DateTime.new_now_local();
         this._displayedDate = this._now;
         this._selectedDay = null;
+        this._attachScroll(this);
+        _tickWhileMapped(this, () => {
+            const now = GLib.DateTime.new_now_local();
+            if (now.get_year() !== this._now.get_year() ||
+                now.get_month() !== this._now.get_month() ||
+                now.get_day_of_month() !== this._now.get_day_of_month()) {
+                const wasCurrent = this._displayedDate.get_year() === this._now.get_year() &&
+                    this._displayedDate.get_month() === this._now.get_month();
+                this._now = now;
+                if (wasCurrent)
+                    this._displayedDate = now;
+                this._render();
+            }
+        });
+        this.connect('destroy', () => {
+            this._disposed = true;
+            this._onActivated = null;
+        });
         this.refresh();
     }
 
+    setContent(child) {
+        this.destroy_all_children();
+        if (child)
+            this.add_child(child);
+    }
+
     refresh() {
-        this._now = GLib.DateTime.new_now_local();
+        if (this._disposed)
+            return;
+        const now = GLib.DateTime.new_now_local();
+        const wasCurrent = this._displayedDate.get_year() === this._now.get_year() &&
+            this._displayedDate.get_month() === this._now.get_month();
+        this._now = now;
+        if (wasCurrent)
+            this._displayedDate = now;
         this._render();
     }
 
-    _createNavButton(iconName, tooltipText, onClick) {
+    _openCalendarApp() {
+        this._onActivated?.();
+        _activateCalendar();
+    }
+
+    _createNavButton(iconName, accessibleName, onClick) {
+        const iconSize = this._size === 'large' ? 13 : (this._size === 'medium' ? 11 : 10);
         const btn = new St.Button({
             style_class: 'fluid-glass-nc-calendar-nav-btn',
+            accessible_name: accessibleName,
             child: new St.Icon({
                 icon_name: iconName,
-                icon_size: this._size === 'large' ? 14 : 11,
+                icon_size: iconSize,
             }),
             can_focus: true,
             reactive: true,
@@ -212,18 +261,7 @@ export const CalendarWidget = GObject.registerClass({
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        btn.connect('button-press-event', () => Clutter.EVENT_STOP);
-        btn.connect('button-release-event', () => Clutter.EVENT_STOP);
-        btn.connect('touch-event', (_actor, event) => {
-            if (event.type() === Clutter.EventType.TOUCH_END) {
-                onClick();
-            }
-            return Clutter.EVENT_STOP;
-        });
-        btn.connect('clicked', () => {
-            onClick();
-            return Clutter.EVENT_STOP;
-        });
+        btn.connect('clicked', () => onClick());
         return btn;
     }
 
@@ -239,11 +277,17 @@ export const CalendarWidget = GObject.registerClass({
         this._render();
     }
 
-    _resetToToday() {
-        this._displayedDate = GLib.DateTime.new_now_local();
-        this._now = this._displayedDate;
-        this._selectedDay = null;
-        this._render();
+    _resetOrLaunch() {
+        const isCurrentMonth = this._displayedDate.get_year() === this._now.get_year() &&
+            this._displayedDate.get_month() === this._now.get_month();
+        if (!isCurrentMonth || this._selectedDay !== null) {
+            this._displayedDate = GLib.DateTime.new_now_local();
+            this._now = this._displayedDate;
+            this._selectedDay = null;
+            this._render();
+            return;
+        }
+        this._openCalendarApp();
     }
 
     _attachScroll(actor) {
@@ -265,11 +309,12 @@ export const CalendarWidget = GObject.registerClass({
         const displayed = this._displayedDate;
         const now = this._now;
         const month = displayed.format('%OB') || displayed.format('%B') || '';
+        const shortMonth = displayed.format('%b') || month;
         const isCurrentMonth = displayed.get_year() === now.get_year() &&
                                displayed.get_month() === now.get_month();
 
-        const prevBtn = this._createNavButton('go-previous-symbolic', 'Previous', () => this._prevMonth());
-        const nextBtn = this._createNavButton('go-next-symbolic', 'Next', () => this._nextMonth());
+        const prevBtn = this._createNavButton('go-previous-symbolic', _('Previous month'), () => this._prevMonth());
+        const nextBtn = this._createNavButton('go-next-symbolic', _('Next month'), () => this._nextMonth());
 
         const navBox = new St.BoxLayout({
             style_class: 'fluid-glass-nc-calendar-nav-box',
@@ -286,15 +331,25 @@ export const CalendarWidget = GObject.registerClass({
             });
             const summary = _vbox('fluid-glass-nc-calendar-summary', {
                 x_expand: true,
+                y_expand: true,
             });
 
-            const summaryDayNumber = (!isCurrentMonth && this._selectedDay)
-                ? this._selectedDay
-                : (isCurrentMonth ? now.get_day_of_month() : 1);
-            let summaryWeekday = (isCurrentMonth ? now.format('%A') : displayed.format('%B')) ?? '';
+            const activeDay = this._selectedDay ?? (isCurrentMonth ? now.get_day_of_month() : 1);
+            const activeDate = GLib.DateTime.new_local(
+                displayed.get_year(), displayed.get_month(), activeDay, 12, 0, 0);
+            const summaryWeekday = activeDate.format('%A') || month;
 
             summary.add_child(_label(summaryWeekday.toLocaleUpperCase(), 'fluid-glass-nc-calendar-month'));
-            summary.add_child(_label(`${summaryDayNumber}`, 'fluid-glass-nc-calendar-big-day'));
+            const bigDayBtn = new St.Button({
+                style_class: 'fluid-glass-nc-calendar-title-btn',
+                child: _label(`${activeDay}`, 'fluid-glass-nc-calendar-big-day'),
+                can_focus: true,
+                reactive: true,
+                track_hover: true,
+                x_align: Clutter.ActorAlign.START,
+            });
+            bigDayBtn.connect('clicked', () => this._openCalendarApp());
+            summary.add_child(bigDayBtn);
             summary.add_child(_spacer());
 
             const footer = new St.BoxLayout({
@@ -304,17 +359,14 @@ export const CalendarWidget = GObject.registerClass({
             });
             const subtitleBtn = new St.Button({
                 style_class: 'fluid-glass-nc-calendar-title-btn',
-                child: _label(`${_capitalize(month)} ${displayed.get_year()}`, 'fluid-glass-nc-widget-subtitle'),
+                child: _label(`${_capitalize(shortMonth)} ${displayed.get_year()}`, 'fluid-glass-nc-widget-subtitle'),
                 can_focus: true,
                 reactive: true,
                 track_hover: true,
                 x_expand: true,
+                x_align: Clutter.ActorAlign.START,
             });
-            subtitleBtn.connect('button-press-event', () => Clutter.EVENT_STOP);
-            subtitleBtn.connect('clicked', () => {
-                this._resetToToday();
-                return Clutter.EVENT_STOP;
-            });
+            subtitleBtn.connect('clicked', () => this._resetOrLaunch());
             footer.add_child(subtitleBtn);
             footer.add_child(navBox);
 
@@ -322,7 +374,6 @@ export const CalendarWidget = GObject.registerClass({
             box.add_child(summary);
             box.add_child(this._monthGrid(displayed, now));
 
-            this._attachScroll(box);
             this.setContent(box);
             return;
         }
@@ -334,19 +385,19 @@ export const CalendarWidget = GObject.registerClass({
             y_align: Clutter.ActorAlign.CENTER,
         });
 
+        const headerText = this._size === 'small'
+            ? (isCurrentMonth ? month.toLocaleUpperCase() : `${shortMonth.toLocaleUpperCase()} '${String(displayed.get_year()).slice(-2)}`)
+            : month.toLocaleUpperCase();
         const titleBtn = new St.Button({
             style_class: 'fluid-glass-nc-calendar-title-btn',
-            child: _label(month.toLocaleUpperCase(), 'fluid-glass-nc-calendar-month'),
+            child: _label(headerText, 'fluid-glass-nc-calendar-month'),
             can_focus: true,
             reactive: true,
             track_hover: true,
             x_expand: true,
+            x_align: Clutter.ActorAlign.START,
         });
-        titleBtn.connect('button-press-event', () => Clutter.EVENT_STOP);
-        titleBtn.connect('clicked', () => {
-            this._resetToToday();
-            return Clutter.EVENT_STOP;
-        });
+        titleBtn.connect('clicked', () => this._resetOrLaunch());
         header.add_child(titleBtn);
 
         if (this._size === 'large') {
@@ -357,13 +408,12 @@ export const CalendarWidget = GObject.registerClass({
         box.add_child(header);
         box.add_child(this._monthGrid(displayed, now));
 
-        this._attachScroll(box);
         this.setContent(box);
     }
 
     _monthGrid(displayed, now) {
         const layout = new Clutter.GridLayout({
-            orientation: Clutter.Orientation.VERTICAL,
+            orientation: Clutter.Orientation.HORIZONTAL,
             column_homogeneous: true,
             row_homogeneous: true,
         });
@@ -371,7 +421,8 @@ export const CalendarWidget = GObject.registerClass({
             style_class: 'fluid-glass-nc-calendar-grid',
             layout_manager: layout,
             x_expand: this._size !== 'medium',
-            y_align: Clutter.ActorAlign.START,
+            y_expand: true,
+            y_align: Clutter.ActorAlign.FILL,
         });
 
         const weekStart = Shell.util_get_week_start();
@@ -416,7 +467,8 @@ export const CalendarWidget = GObject.registerClass({
                 y_align: Clutter.ActorAlign.CENTER,
             });
 
-            if (isCurrentMonth && day === today) {
+            const isToday = isCurrentMonth && day === today;
+            if (isToday) {
                 disc.add_style_class_name('fluid-glass-nc-calendar-today');
             } else if (this._selectedDay === day) {
                 disc.add_style_class_name('fluid-glass-nc-calendar-selected');
@@ -424,19 +476,13 @@ export const CalendarWidget = GObject.registerClass({
                 label.add_style_class_name('fluid-glass-nc-calendar-weekend');
             }
 
-            disc.connect('button-press-event', () => Clutter.EVENT_STOP);
-            disc.connect('button-release-event', () => Clutter.EVENT_STOP);
-            disc.connect('touch-event', (_actor, event) => {
-                if (event.type() === Clutter.EventType.TOUCH_END) {
-                    this._selectedDay = day;
-                    this._render();
-                }
-                return Clutter.EVENT_STOP;
-            });
             disc.connect('clicked', () => {
+                if (this._selectedDay === day || (this._selectedDay === null && isToday)) {
+                    this._openCalendarApp();
+                    return;
+                }
                 this._selectedDay = day;
                 this._render();
-                return Clutter.EVENT_STOP;
             });
 
             layout.attach(this._cell(disc), cell % 7, Math.floor(cell / 7) + 1, 1, 1);
@@ -449,11 +495,10 @@ export const CalendarWidget = GObject.registerClass({
             style_class: 'fluid-glass-nc-calendar-cell',
             child,
             x_expand: true,
+            y_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.FILL,
         });
-    }
-
-    _launch() {
-        _activateCalendar();
     }
 });
 

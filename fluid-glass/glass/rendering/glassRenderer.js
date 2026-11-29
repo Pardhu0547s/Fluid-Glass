@@ -645,7 +645,7 @@ export class MaterialSettings {
             this._uniforms.set('chroma_strength', 0.15);
             this._uniforms.set('corner_smoothing', 0.6);
             this._uniforms.set('highlight_backdrop_color', 1.0);
-            this._uniforms.set('specular_intensity', 0.22);
+            this._uniforms.set('specular_intensity', 0.0);
             this._uniforms.set('shininess', 48.0);
             this._uniforms.set('rim_width', 2.6);
             this._uniforms.set('rim_intensity', 0.85);

@@ -415,7 +415,7 @@ export class PanelController {
     }
 
     _addNotificationCenter() {
-        if (!this._settingBool('notification-center-enabled', false))
+        if (!this._settingBool('notification-center-enabled', true))
             return;
         if (this._notificationCenter) {
             this._notificationCenter.reapply();

@@ -2,12 +2,14 @@ import './guard.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 
 import {PanelController} from './topbar/panelController.js';
 import {GlassEngine} from './glassEngine.js';
 import FluidGlassDockExt from './dock/extension.js';
 import {initGlassResources} from './glass/glassEffect.js';
-import {readGreeterWallpaper, syncGreeterWallpaper, isGreeterProcess} from './distroColors.js';
+import {isGreeterProcess} from './distroColors.js';
+import {GreeterSyncWatcher, applyGreeterPrefsInGdm} from './greeterSync.js';
 
 class DockSubsystem extends FluidGlassDockExt {
     constructor(parent) {
@@ -58,7 +60,38 @@ export default class FluidGlassExtension extends Extension {
         this._glassSettings = this._safeGetSettings('org.gnome.shell.extensions.fluid-glass.glass', 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com');
         this._dockSettings = this._safeGetSettings('org.gnome.shell.extensions.fluid-glass.dock', 'org.gnome.shell.extensions.dash2dock-lite');
 
+        const inGreeter = Boolean(Main.sessionMode?.isGreeter) || isGreeterProcess();
+        if (inGreeter) {
+            try {
+                applyGreeterPrefsInGdm({
+                    masterSettings: this._masterSettings,
+                    glassSettings: this._glassSettings,
+                    topbarSettings: this._topbarSettings,
+                    onIconsUpdated: () => {
+                        try {
+                            St.TextureCache.get_default()?.rescan_icon_theme?.();
+                        } catch (_e) {}
+                    },
+                });
+                console.log('[FluidGlass] Synchronized login screen glass & icons from user profile');
+            } catch (err) {
+                console.error('[FluidGlass] Failed to apply greeter sync:', err);
+            }
+        } else if (!Main.sessionMode?.isLocked) {
+            try {
+                this._greeterSync = new GreeterSyncWatcher(
+                    this._masterSettings,
+                    this._glassSettings,
+                    this._topbarSettings
+                );
+                this._greeterSync.enable();
+            } catch (err) {
+                console.error('[FluidGlass] Failed to start greeter sync watcher:', err);
+            }
+        }
+
         const extensionPath = this.dir.get_path();
+        initGlassResources(extensionPath, this._glassSettings, console);
 
         if (this._masterSettings.get_boolean('enable-topbar')) {
             try {
@@ -96,89 +129,10 @@ export default class FluidGlassExtension extends Extension {
         this._settingsSignals.push(
             this._masterSettings.connect('changed::enable-topbar', () => this._syncTopbarState()),
             this._masterSettings.connect('changed::enable-glass-shaders', () => this._syncGlassState()),
-            this._masterSettings.connect('changed::enable-dock', () => this._syncDockState()),
-            this._masterSettings.connect('changed::login-wallpaper', () => {
-                if (!Main.sessionMode?.isGreeter && !isGreeterProcess())
-                    syncGreeterWallpaper(this._masterSettings.get_string('login-wallpaper'));
-            })
+            this._masterSettings.connect('changed::enable-dock', () => this._syncDockState())
         );
-
-        if (Main.sessionMode?.isGreeter || isGreeterProcess()) {
-            this._setupGreeterWallpaper();
-        } else {
-            const wall = this._masterSettings.get_string('login-wallpaper');
-            if (wall)
-                syncGreeterWallpaper(wall);
-        }
 
         console.log('[FluidGlass] All subsystems initialized successfully.');
-    }
-
-    _findLockDialogGroup() {
-        if (Main.screenShield?._lockDialogGroup)
-            return Main.screenShield._lockDialogGroup;
-        const uiGroup = Main.layoutManager?.uiGroup;
-        if (!uiGroup)
-            return null;
-        for (const child of uiGroup.get_children()) {
-            if (child?.name === 'lockDialogGroup')
-                return child;
-        }
-        return null;
-    }
-
-    _applyGreeterWallpaper() {
-        if (!Main.sessionMode?.isGreeter && !isGreeterProcess())
-            return false;
-        const path = readGreeterWallpaper();
-        if (!path)
-            return true;
-        const actor = this._findLockDialogGroup();
-        if (!actor)
-            return false;
-        if (this._greeterWallActor !== actor) {
-            this._greeterWallActor = actor;
-            this._greeterWallOrigStyle = actor.get_style?.() ?? null;
-        }
-        const escaped = path.replace(/"/g, '\\"');
-        actor.set_style(
-            `background-image: url("file://${escaped}"); ` +
-            'background-position: center; background-size: cover; background-repeat: no-repeat;'
-        );
-        return true;
-    }
-
-    _setupGreeterWallpaper() {
-        this._greeterWallActor = null;
-        this._greeterWallOrigStyle = null;
-        this._greeterUiSignalId = 0;
-        if (this._applyGreeterWallpaper())
-            return;
-        const uiGroup = Main.layoutManager?.uiGroup;
-        if (!uiGroup)
-            return;
-        this._greeterUiSignalId = uiGroup.connect('child-added', () => {
-            if (this._applyGreeterWallpaper() && this._greeterUiSignalId) {
-                uiGroup.disconnect(this._greeterUiSignalId);
-                this._greeterUiSignalId = 0;
-            }
-        });
-    }
-
-    _cleanupGreeterWallpaper() {
-        if (this._greeterUiSignalId) {
-            try {
-                Main.layoutManager?.uiGroup?.disconnect(this._greeterUiSignalId);
-            } catch (_e) {}
-            this._greeterUiSignalId = 0;
-        }
-        if (this._greeterWallActor) {
-            try {
-                this._greeterWallActor.set_style(this._greeterWallOrigStyle || null);
-            } catch (_e) {}
-            this._greeterWallActor = null;
-            this._greeterWallOrigStyle = null;
-        }
     }
 
     _syncDockState() {
@@ -234,7 +188,12 @@ export default class FluidGlassExtension extends Extension {
     disable() {
         console.log('[FluidGlass] Disabling Unified Fluid Glass Suite...');
 
-        this._cleanupGreeterWallpaper();
+        if (this._greeterSync) {
+            try {
+                this._greeterSync.disable();
+            } catch (_e) {}
+            this._greeterSync = null;
+        }
 
         if (this._settingsSignals) {
             for (const sig of this._settingsSignals) {

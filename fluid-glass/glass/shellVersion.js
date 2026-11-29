@@ -177,7 +177,7 @@ export function safeRegisterClass(...args) {
         classDef = args[1];
     }
     const baseName = metadata.GTypeName || classDef.name || 'GjsAnonymousClass';
-    const cacheKey = '__fg_gclass_' + baseName;
+    const cacheKey = '__fg_safe_gclass_' + baseName;
     if (globalThis[cacheKey]) {
         return globalThis[cacheKey];
     }

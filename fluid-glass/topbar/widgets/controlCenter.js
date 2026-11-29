@@ -71,8 +71,9 @@ const AIRDROP_APP_IDS = [
 
 const _tahoeIconCache = new Map();
 
-export const ControlCenter = GObject.registerClass(
-class ControlCenter extends PanelMenu.Button {
+export const ControlCenter = GObject.registerClass({
+    GTypeName: 'FluidGlass_ControlCenter',
+}, class ControlCenter extends PanelMenu.Button {
     _init(extension) {
         super._init(0.0, _('Control Center'), false);
         this.add_style_class_name('fluid-glass-control-center-button');
@@ -468,15 +469,15 @@ class ControlCenter extends PanelMenu.Button {
                     this._glassSettingsIds.push(glassSettings.connect(`changed::${k}`, updateAdaptive));
             }
             const updateGlass = () => {
-                const blur = glassSettings.get_int('panel-menu-blur-radius') || glassSettings.get_int('dock-blur-radius') || 10;
-                const tintCol = glassSettings.get_string('panel-menu-tint-color') || glassSettings.get_string('dock-tint-color') || '#ffffff';
-                const tintStr = glassSettings.get_double('panel-menu-tint-strength') || glassSettings.get_double('dock-tint-strength') || 0.12;
-                const bright = glassSettings.get_double('panel-menu-brightness') || glassSettings.get_double('dock-brightness') || 1.0;
-                const contrast = glassSettings.get_double('panel-menu-contrast') || glassSettings.get_double('dock-contrast') || 1.0;
-                const sat = glassSettings.get_double('panel-menu-saturation') || glassSettings.get_double('dock-saturation') || 1.5;
-                const corner = glassSettings.get_double('panel-menu-corner-radius') || 26.0;
+                const blur = glassSettings.get_int('panel-menu-blur-radius');
+                const tintCol = glassSettings.get_string('panel-menu-tint-color') || '#ffffff';
+                const tintStr = glassSettings.get_double('panel-menu-tint-strength');
+                const bright = glassSettings.get_double('panel-menu-brightness');
+                const contrast = glassSettings.get_double('panel-menu-contrast');
+                const sat = glassSettings.get_double('panel-menu-saturation');
+                const corner = glassSettings.get_double('panel-menu-corner-radius');
                 const useBack = this._settings?.get_boolean(BACK_GLASS_KEY) ?? false;
-                const exp = useBack ? (glassSettings.get_int('panel-menu-glass-expand') || 3) : 0;
+                const exp = useBack ? glassSettings.get_int('panel-menu-glass-expand') : 0;
 
                 this._glassHandle?.update({
                     blurRadius: blur,
@@ -569,7 +570,7 @@ class ControlCenter extends PanelMenu.Button {
         }
 
         const glassSettings = this._extension?.getGlassSettings?.();
-        const blurRadius = glassSettings?.get_int('panel-menu-blur-radius') ?? 10;
+        const blurRadius = glassSettings?.get_int('panel-menu-blur-radius') ?? 0;
         const tintColor = glassSettings?.get_string('panel-menu-tint-color') ?? '#ffffff';
         const tintStrength = glassSettings?.get_double('panel-menu-tint-strength') ?? 0.12;
         const brightness = glassSettings?.get_double('panel-menu-brightness') ?? 1.0;

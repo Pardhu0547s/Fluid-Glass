@@ -63,7 +63,7 @@
     </key>
 
     <key name="notification-center-enabled" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Open the Tahoe-style Notification Center from the clock</summary>
     </key>
     <key name="notification-center-widgets" type="as">

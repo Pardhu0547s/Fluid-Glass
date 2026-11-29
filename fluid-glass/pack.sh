@@ -18,6 +18,7 @@ gnome-extensions pack \
   --extra-source=dock \
   --extra-source=presets \
   --extra-source=distroColors.js \
+  --extra-source=greeterSync.js \
   --extra-source=glassEngine.js \
   --extra-source=guard.js \
   --extra-source=THIRD_PARTY_NOTICES.md \

@@ -16,8 +16,8 @@ const LIGHT_BG_MIN_LUMA = 0.38;
 const LUMA_HYSTERESIS = 0.03;
 const BACKDROP_COVERS_GLASS_ALPHA = 190;
 const BACKDROP_SEARCH_DEPTH = 8;
-const SAMPLE_MAX_EDGE = 12;
-const SAMPLE_MAX_EDGE_MERGED = 28;
+const SAMPLE_MAX_EDGE = 14;
+const SAMPLE_MAX_EDGE_MERGED = 48;
 const COLOR_TWEEN_MS = 320;
 
 export const AdaptiveContrastConfig = {
@@ -1127,8 +1127,10 @@ export class AdaptiveClassContrast {
     _opts;
     _sampler = new StageContrastSampler();
     _states = new WeakMap();
+    _styledSet = new Set();
     _debounceId = 0;
     _idleId = 0;
+    _pollId = 0;
     _unsubscribe = null;
     _inFlight = false;
     _active = false;
@@ -1172,6 +1174,16 @@ export class AdaptiveClassContrast {
         };
     }
 
+    _isPerElement() {
+        try {
+            return typeof this._opts.perElement === 'function'
+                ? Boolean(this._opts.perElement())
+                : Boolean(this._opts.perElement);
+        } catch (_e) {
+            return false;
+        }
+    }
+
     _applyActorClass(actor, isLight) {
         if (!(actor instanceof St.Widget) || !isActorValid(actor))
             return;
@@ -1183,6 +1195,7 @@ export class AdaptiveClassContrast {
         if (target && !actor.has_style_class_name?.(target))
             actor.add_style_class_name(target);
         this._states.set(actor, isLight);
+        this._styledSet.add(actor);
     }
 
     _applyAll(targets, isLight) {
@@ -1252,6 +1265,18 @@ export class AdaptiveClassContrast {
         } else {
             this.update();
         }
+
+        const intervalMs = Number(this._opts.intervalMs) || 0;
+        if (intervalMs > 0) {
+            this._pollId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, Math.max(140, intervalMs), () => {
+                if (!this._active || epoch !== this._epoch) {
+                    this._pollId = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+                this.update();
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
     }
 
     stop(clearApplied = false) {
@@ -1269,6 +1294,10 @@ export class AdaptiveClassContrast {
             GLib.Source.remove(this._debounceId);
             this._debounceId = 0;
         }
+        if (this._pollId) {
+            GLib.Source.remove(this._pollId);
+            this._pollId = 0;
+        }
         if (clearApplied)
             this.clearClasses();
     }
@@ -1280,8 +1309,8 @@ export class AdaptiveClassContrast {
 
     clearClasses() {
         const {lightClass, darkClass} = this._opts;
-        const targets = this._opts.getTargets?.() ?? [];
-        for (const actor of targets) {
+        const all = new Set([...this._styledSet, ...(this._opts.getTargets?.() ?? [])]);
+        for (const actor of all) {
             if (!isActorValid(actor))
                 continue;
             if (lightClass)
@@ -1289,6 +1318,7 @@ export class AdaptiveClassContrast {
             if (darkClass)
                 actor.remove_style_class_name?.(darkClass);
         }
+        this._styledSet.clear();
         this._states = new WeakMap();
         this._lastIsLight = null;
     }
@@ -1313,8 +1343,8 @@ export class AdaptiveClassContrast {
                 const isLight = color === AdaptiveContrastConfig.darkTextColor;
                 const targets = this._opts.getTargets?.() ?? [];
                 this._applyAll(targets, isLight);
-                if (this._opts.perElement)
-                    this._scheduleUpdate(180);
+                if (this._isPerElement())
+                    this._scheduleUpdate(120);
             } catch (e) {
                 this._opts.logger?.error?.(`[Liquid Glass] ${this._opts.label ?? 'surface'} adaptive contrast init failed: ${e}`);
             } finally {
@@ -1336,7 +1366,7 @@ export class AdaptiveClassContrast {
         if (targets.length === 0)
             return;
         const epoch = this._epoch;
-        const perElement = Boolean(this._opts.perElement && targets.length > 1);
+        const perElement = Boolean(this._isPerElement() && targets.length > 1);
         const glassesFn = () => (this._opts.getGlasses?.() ?? []).filter(g => g && isActorValid(g) && g.mapped);
         const paintSig = () => {
             const gs = glassesFn();

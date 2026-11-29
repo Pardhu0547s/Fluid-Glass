@@ -239,7 +239,7 @@ vec3 glassOver(vec3 under, Lens l, float frost) {
     float rim = mix(pow(edgeBand, 0.85), rimFresnel, 0.55) * edgeBand * lightMask * glass_rim_intensity *
         glass_rim_light_color_intensity;
     float specular = pow(max(reflect(-lightDir, n).z, 0.0), max(glass_shininess, 1.0)) * glass_specular_intensity *
-        clamp(edgeBand + 0.65, 0.0, 1.0);
+        edgeBand;
     float sheen = pow(max(dot(n, lightDir), 0.0), 1.65) * mix(1.0, 0.55, edgeBand) * glass_sheen_intensity;
     float light = (specular + rim + edgeBand * 0.008 + sheen) * glass_surface_light_enabled;
 

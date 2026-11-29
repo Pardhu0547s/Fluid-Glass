@@ -502,6 +502,21 @@ export let Animator = class {
           null;
         let gicon = null;
 
+        if (icon === dock.dash?._showAppsIcon) {
+          if (!this._macosAppsGicon) {
+            const extPath = dock.extension?.getExtensionPath?.() ?? '';
+            const iconFile = extPath ? Gio.File.new_for_path(`${extPath}/icons/macos-apps.png`) : null;
+            this._macosAppsGicon = new Gio.ThemedIcon({ names: ['macos-apps', 'view-app-grid'] });
+            this._macosAppsFallback = iconFile?.query_exists(null) ? new Gio.FileIcon({ file: iconFile }) : null;
+          }
+          gicon = this._macosAppsFallback ?? this._macosAppsGicon;
+          try {
+            const theme = new St.IconTheme();
+            if (theme.has_icon?.('macos-apps'))
+              gicon = this._macosAppsGicon;
+          } catch (_e) {}
+        }
+
         if (dock.extension.icon_map || dock.extension.app_map) {
           if (
             dock.extension.icon_map_cache &&

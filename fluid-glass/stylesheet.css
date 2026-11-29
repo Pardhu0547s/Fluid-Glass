@@ -1116,8 +1116,9 @@
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
-.fluid-glass-nc-light .fluid-glass-nc-heading {
-    color: #000000;
+.fluid-glass-nc-light .fluid-glass-nc-heading,
+.fluid-glass-nc-header.fluid-glass-nc-light .fluid-glass-nc-heading {
+    color: #1d1d1f;
     font-size: 13.5pt;
     font-weight: 700;
     text-shadow: none;
@@ -1138,7 +1139,8 @@
     transition-duration: 120ms;
 }
 
-.fluid-glass-nc-light .fluid-glass-nc-clear-button {
+.fluid-glass-nc-light .fluid-glass-nc-clear-button,
+.fluid-glass-nc-header.fluid-glass-nc-light .fluid-glass-nc-clear-button {
     width: 22px;
     height: 22px;
     min-width: 22px;
@@ -1199,33 +1201,37 @@
 #lintelNotificationCenter .message {
     margin: 0 0 8px 0 !important;
     padding: 9px 10px 12px 12px;
-    border-radius: 24px;
-    border: none;
-    background-color: transparent;
-    box-shadow: none;
+    border-radius: 24px !important;
+    border: none !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
     transition-duration: 140ms;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message {
-    color: rgba(255, 255, 255, 0.96);
-    background-color: transparent;
-    border: none;
-    border-radius: 24px;
-    box-shadow: none;
+#lintelNotificationCenter.fluid-glass-nc-dark .message,
+#lintelNotificationCenter .message.fluid-glass-nc-dark {
+    color: rgba(255, 255, 255, 0.96) !important;
+    background-color: transparent !important;
+    border: none !important;
+    border-radius: 24px !important;
+    box-shadow: none !important;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-light .message {
-    color: #000000;
-    background-color: transparent;
-    border: none;
-    border-radius: 24px;
-    box-shadow: none;
+#lintelNotificationCenter.fluid-glass-nc-light .message,
+#lintelNotificationCenter .message.fluid-glass-nc-light {
+    color: #1d1d1f !important;
+    background-color: transparent !important;
+    border: none !important;
+    border-radius: 24px !important;
+    box-shadow: none !important;
 }
 
+#lintelNotificationCenter .message:hover,
 #lintelNotificationCenter.fluid-glass-nc-dark .message:hover,
 #lintelNotificationCenter.fluid-glass-nc-light .message:hover {
-    background-color: transparent;
-    border: none;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
 }
 
 #lintelNotificationCenter .message:focus {
@@ -1466,7 +1472,7 @@
 }
 
 .fluid-glass-nc-widget-card {
-    padding: 15px 17px;
+    padding: 14px 16px;
     border-radius: 24px;
     border: none;
     background-color: transparent;
@@ -1476,7 +1482,7 @@
 
 .fluid-glass-nc-widget-small,
 .fluid-glass-nc-widget-medium {
-    height: 135px;
+    height: 152px;
 }
 
 .fluid-glass-nc-widget-large {
@@ -1484,7 +1490,9 @@
 }
 
 .fluid-glass-nc-dark .fluid-glass-nc-widget-card,
-.fluid-glass-nc-dark .fluid-glass-nc-widget-gallery {
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark,
+.fluid-glass-nc-dark .fluid-glass-nc-widget-gallery,
+.fluid-glass-nc-widget-gallery.fluid-glass-nc-dark {
     color: rgba(255, 255, 255, 0.96);
     background-color: transparent;
     border: none;
@@ -1493,8 +1501,10 @@
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-widget-card,
-.fluid-glass-nc-light .fluid-glass-nc-widget-gallery {
-    color: #000000;
+.fluid-glass-nc-widget-card.fluid-glass-nc-light,
+.fluid-glass-nc-light .fluid-glass-nc-widget-gallery,
+.fluid-glass-nc-widget-gallery.fluid-glass-nc-light {
+    color: #1d1d1f;
     background-color: transparent;
     border: none;
     box-shadow: none;
@@ -1510,16 +1520,19 @@
 }
 
 .fluid-glass-nc-widget-title,
-.fluid-glass-nc-dark .fluid-glass-nc-widget-title {
+.fluid-glass-nc-dark .fluid-glass-nc-widget-title,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-widget-title {
     color: #ffffff;
     font-size: 10.5pt;
     font-weight: 700;
 }
 
-.fluid-glass-nc-light .fluid-glass-nc-widget-title {
-    color: #000000;
+.fluid-glass-nc-light .fluid-glass-nc-widget-title,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-widget-title {
+    color: #1d1d1f;
     font-size: 10.5pt;
     font-weight: 700;
+    text-shadow: none;
 }
 
 .fluid-glass-nc-widget-subtitle {
@@ -1530,20 +1543,34 @@
 .fluid-glass-nc-dark .fluid-glass-nc-widget-subtitle,
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-weekday,
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-year,
-.fluid-glass-nc-dark .fluid-glass-nc-forecast-time {
+.fluid-glass-nc-dark .fluid-glass-nc-forecast-time,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-widget-subtitle,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-weekday,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-year,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-forecast-time {
     color: rgba(255, 255, 255, 0.72);
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-widget-subtitle,
 .fluid-glass-nc-light .fluid-glass-nc-calendar-weekday,
 .fluid-glass-nc-light .fluid-glass-nc-calendar-year,
-.fluid-glass-nc-light .fluid-glass-nc-forecast-time {
-    color: rgba(0, 0, 0, 0.65);
+.fluid-glass-nc-light .fluid-glass-nc-forecast-time,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-widget-subtitle,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-weekday,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-year,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-forecast-time {
+    color: rgba(29, 29, 31, 0.68);
+    text-shadow: none;
 }
 
 .fluid-glass-nc-widget-small.fluid-glass-nc-calendar-widget {
-    padding: 12px 13px;
-    height: 141px;
+    padding: 10px 11px;
+    height: 152px;
+}
+
+.fluid-glass-nc-widget-medium.fluid-glass-nc-calendar-widget {
+    padding: 12px 14px;
+    height: 152px;
 }
 
 .fluid-glass-nc-calendar-month {
@@ -1551,8 +1578,14 @@
     font-weight: 700;
 }
 
+.fluid-glass-nc-widget-small .fluid-glass-nc-calendar-month {
+    font-size: 7.75pt;
+}
+
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-month,
-.fluid-glass-nc-light .fluid-glass-nc-calendar-month {
+.fluid-glass-nc-light .fluid-glass-nc-calendar-month,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-month,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-month {
     color: #ff453a;
 }
 
@@ -1562,67 +1595,86 @@
 }
 
 .fluid-glass-nc-calendar-split {
-    spacing: 12px;
+    spacing: 10px;
+}
+
+.fluid-glass-nc-calendar-summary {
+    min-width: 118px;
 }
 
 .fluid-glass-nc-calendar-big-day,
-.fluid-glass-nc-dark .fluid-glass-nc-calendar-big-day {
+.fluid-glass-nc-dark .fluid-glass-nc-calendar-big-day,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-big-day {
     color: #ffffff;
-    font-size: 30pt;
+    font-size: 27pt;
     font-weight: 300;
     font-feature-settings: "tnum";
 }
 
-.fluid-glass-nc-light .fluid-glass-nc-calendar-big-day {
-    color: #000000;
-    font-size: 30pt;
+.fluid-glass-nc-light .fluid-glass-nc-calendar-big-day,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-big-day {
+    color: #1d1d1f;
+    font-size: 27pt;
     font-weight: 300;
     font-feature-settings: "tnum";
+    text-shadow: none;
 }
 
 .fluid-glass-nc-calendar-grid {
-    margin-top: 3px;
+    margin-top: 2px;
 }
 
 .fluid-glass-nc-widget-medium .fluid-glass-nc-calendar-grid {
-    width: 140px;
-    margin-top: 8px;
+    width: 172px;
+    margin-top: 0;
 }
 
 .fluid-glass-nc-calendar-cell {
+    min-height: 15px;
+    height: 15px;
+}
+
+.fluid-glass-nc-widget-medium .fluid-glass-nc-calendar-cell {
+    min-height: 17px;
     height: 17px;
 }
 
 .fluid-glass-nc-calendar-weekday {
-    font-size: 7.25pt;
+    font-size: 7pt;
     font-weight: 700;
 }
 
 .fluid-glass-nc-calendar-header {
-    spacing: 6px;
-    margin-bottom: 2px;
+    spacing: 4px;
+    margin-bottom: 1px;
 }
 
 .fluid-glass-nc-calendar-nav-box {
-    spacing: 4px;
+    spacing: 3px;
 }
 
 .fluid-glass-nc-calendar-nav-btn {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     border-radius: 999px;
     padding: 0;
     margin: 0;
     border: none;
     box-shadow: none;
-    background-color: rgba(255, 255, 255, 0.12);
-    color: rgba(255, 255, 255, 0.85);
+    background-color: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.88);
     transition-duration: 150ms;
 }
 
-.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn {
+.fluid-glass-nc-widget-small .fluid-glass-nc-calendar-nav-btn {
+    width: 18px;
+    height: 18px;
+}
+
+.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn {
     background-color: rgba(0, 0, 0, 0.08);
-    color: rgba(0, 0, 0, 0.75);
+    color: rgba(0, 0, 0, 0.78);
 }
 
 .fluid-glass-nc-calendar-nav-btn:hover,
@@ -1634,14 +1686,17 @@
 
 .fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:hover,
 .fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:active,
-.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:focus {
+.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:focus,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:hover,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:active,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:focus {
     background-color: rgba(0, 0, 0, 0.16);
-    color: #000000;
+    color: #1d1d1f;
 }
 
 .fluid-glass-nc-widget-large .fluid-glass-nc-calendar-nav-btn {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
 }
 
 .fluid-glass-nc-calendar-title-btn {
@@ -1653,7 +1708,12 @@
 }
 
 .fluid-glass-nc-calendar-medium-footer {
-    spacing: 6px;
+    spacing: 4px;
+}
+
+.fluid-glass-nc-calendar-medium-footer .fluid-glass-nc-widget-subtitle {
+    font-size: 8pt;
+    font-weight: 600;
 }
 
 .fluid-glass-nc-calendar-day {
@@ -1668,49 +1728,79 @@
     transition-duration: 100ms;
 }
 
+.fluid-glass-nc-widget-small .fluid-glass-nc-calendar-day {
+    width: 16px;
+    height: 16px;
+}
+
 .fluid-glass-nc-calendar-day:hover,
 .fluid-glass-nc-calendar-day:focus {
-    background-color: rgba(255, 255, 255, 0.15);
+    background-color: rgba(255, 255, 255, 0.16);
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-calendar-day:hover,
-.fluid-glass-nc-light .fluid-glass-nc-calendar-day:focus {
+.fluid-glass-nc-light .fluid-glass-nc-calendar-day:focus,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day:hover,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day:focus {
     background-color: rgba(0, 0, 0, 0.10);
 }
 
 .fluid-glass-nc-calendar-day.fluid-glass-nc-calendar-selected {
-    background-color: rgba(255, 255, 255, 0.35);
-    border: 1.5px solid rgba(255, 255, 255, 0.75);
+    background-color: rgba(255, 255, 255, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.72);
 }
 
-.fluid-glass-nc-light .fluid-glass-nc-calendar-day.fluid-glass-nc-calendar-selected {
-    background-color: rgba(0, 0, 0, 0.20);
-    border: 1.5px solid rgba(0, 0, 0, 0.50);
+.fluid-glass-nc-light .fluid-glass-nc-calendar-day.fluid-glass-nc-calendar-selected,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day.fluid-glass-nc-calendar-selected {
+    background-color: rgba(0, 0, 0, 0.14);
+    border: 1px solid rgba(0, 0, 0, 0.45);
 }
 
 .fluid-glass-nc-calendar-day-number {
-    font-size: 8pt;
+    font-size: 7.5pt;
     font-weight: 600;
     font-feature-settings: "tnum";
 }
 
+.fluid-glass-nc-widget-small .fluid-glass-nc-calendar-day-number {
+    font-size: 7pt;
+}
+
+.fluid-glass-nc-dark .fluid-glass-nc-calendar-day-number,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-day-number {
+    color: #f5f5f7;
+}
+
+.fluid-glass-nc-light .fluid-glass-nc-calendar-day-number,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day-number {
+    color: #1d1d1f;
+    text-shadow: none;
+}
+
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
-.fluid-glass-nc-dark .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend {
+.fluid-glass-nc-dark .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
+.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend {
     color: rgba(255, 255, 255, 0.50);
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
-.fluid-glass-nc-light .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend {
-    color: rgba(0, 0, 0, 0.40);
+.fluid-glass-nc-light .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend {
+    color: rgba(29, 29, 31, 0.46);
 }
 
 .fluid-glass-nc-calendar-today {
-    background-color: #ff3b30;
+    background-color: #ff3b30 !important;
 }
 
-.fluid-glass-nc-calendar-today .fluid-glass-nc-calendar-day-number {
-    color: #ffffff;
+.fluid-glass-nc-calendar-today .fluid-glass-nc-calendar-day-number,
+.fluid-glass-nc-light .fluid-glass-nc-calendar-today .fluid-glass-nc-calendar-day-number,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-today .fluid-glass-nc-calendar-day-number {
+    color: #ffffff !important;
     font-weight: 700;
+    text-shadow: none;
 }
 
 .fluid-glass-nc-widget-large .fluid-glass-nc-calendar-month,
@@ -1718,12 +1808,17 @@
     font-size: 10.5pt;
 }
 
+.fluid-glass-nc-widget-large .fluid-glass-nc-calendar-header {
+    margin-bottom: 4px;
+}
+
 .fluid-glass-nc-widget-large .fluid-glass-nc-calendar-grid {
-    margin-top: 8px;
+    margin-top: 4px;
 }
 
 .fluid-glass-nc-widget-large .fluid-glass-nc-calendar-cell {
-    height: 40px;
+    min-height: 34px;
+    height: 34px;
 }
 
 .fluid-glass-nc-widget-large .fluid-glass-nc-calendar-weekday {
@@ -1731,12 +1826,12 @@
 }
 
 .fluid-glass-nc-widget-large .fluid-glass-nc-calendar-day {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
 }
 
 .fluid-glass-nc-widget-large .fluid-glass-nc-calendar-day-number {
-    font-size: 10.5pt;
+    font-size: 10pt;
 }
 
 .fluid-glass-nc-weather-location {
@@ -2099,10 +2194,11 @@
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-.fluid-glass-nc-light .fluid-glass-nc-edit-button {
+.fluid-glass-nc-light .fluid-glass-nc-edit-button,
+.fluid-glass-nc-edit-button.fluid-glass-nc-light {
     margin-top: 8px;
     padding: 6px 16px;
-    color: rgba(0, 0, 0, 0.85);
+    color: rgba(29, 29, 31, 0.88);
     background-color: transparent;
     border: none;
     box-shadow: none;
@@ -2127,8 +2223,11 @@
 
 .fluid-glass-nc-light .fluid-glass-nc-edit-button:hover,
 .fluid-glass-nc-light .fluid-glass-nc-edit-button:focus,
-.fluid-glass-nc-light .fluid-glass-nc-edit-button.fluid-glass-nc-edit-done {
-    color: #000000;
+.fluid-glass-nc-light .fluid-glass-nc-edit-button.fluid-glass-nc-edit-done,
+.fluid-glass-nc-edit-button.fluid-glass-nc-light:hover,
+.fluid-glass-nc-edit-button.fluid-glass-nc-light:focus,
+.fluid-glass-nc-edit-button.fluid-glass-nc-light.fluid-glass-nc-edit-done {
+    color: #1d1d1f;
     background-color: transparent;
     border: none;
     box-shadow: none;
@@ -2444,8 +2543,75 @@
 }
 
 .fluid-glass-nc-sparkline-network,
-.fluid-glass-nc-light .fluid-glass-nc-sparkline-network {
+.fluid-glass-nc-light .fluid-glass-nc-sparkline-network,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-sparkline-network {
     -fluid-glass-spark-primary: #30d158;
+}
+
+.fluid-glass-nc-widget-card.fluid-glass-nc-light.fluid-glass-nc-weather-clear,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light.fluid-glass-nc-weather-night,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light.fluid-glass-nc-weather-cloudy,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-weather-location,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-weather-temperature,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-weather-conditions,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-forecast-temperature,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-battery-percentage,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-clock-time,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-event-title,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-screentime-total,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-ring-value,
+.fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-title {
+    color: #1d1d1f;
+    text-shadow: none;
+}
+
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-event-time,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-upnext-empty,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-upnext-section,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-screentime-title,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-screentime-message,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-chart-axis-label,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-system-title,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-gauge-caption,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-gauge-detail,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-system-rates,
+.fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-artist,
+#lintelNotificationCenter .message.fluid-glass-nc-light .message-header,
+#lintelNotificationCenter .message.fluid-glass-nc-light .message-header .event-time {
+    color: rgba(29, 29, 31, 0.68);
+    text-shadow: none;
+}
+
+#lintelNotificationCenter .message.fluid-glass-nc-light .message-body,
+#lintelNotificationCenter .message.fluid-glass-nc-light .notification-button,
+.fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-control,
+.fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-play-icon {
+    color: rgba(29, 29, 31, 0.88);
+    text-shadow: none;
+}
+
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-battery-ring,
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-ring {
+    -fluid-glass-ring-track: rgba(0, 0, 0, 0.15);
+}
+
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-clock-face {
+    -fluid-glass-clock-face: rgba(0, 0, 0, 0.08);
+    -fluid-glass-clock-tick: #1d1d1f;
+    -fluid-glass-clock-hand: #1d1d1f;
+}
+
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-bar-chart {
+    -fluid-glass-bar-reference: rgba(0, 0, 0, 0.40);
+    -fluid-glass-bar-baseline: rgba(0, 0, 0, 0.15);
+}
+
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-limit-meter {
+    -fluid-glass-meter-track: rgba(0, 0, 0, 0.15);
+}
+
+.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-sparkline {
+    -fluid-glass-spark-baseline: rgba(0, 0, 0, 0.15);
 }
 
 .fluid-glass-transparent,
@@ -3447,8 +3613,11 @@
 .screenshot-ui-tooltip {
     background-color: rgba(255, 255, 255, 0.20) !important;
     border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    border-radius: 999px !important;
+    padding: 5px 14px !important;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22) !important;
     color: #ffffff !important;
+    font-weight: 500;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
 }
 
@@ -3993,4 +4162,1044 @@
 .fluid-glass-ui-popup-content.fluid-glass-ui-popup-light .quick-toggle-menu-button:checked {
     color: #ffffff !important;
 }
+
+#overviewGroup.fluid-glass-vgrid-bg-active {
+    background-color: transparent !important;
+}
+
+#app-display .overview-tile,
+.fluid-glass-vgrid-root .overview-tile,
+.app-folder-dialog .overview-tile {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 18px !important;
+    padding: 6px 8px !important;
+    spacing: 4px !important;
+}
+
+#app-display .app-folder,
+#app-display .app-folder:hover,
+#app-display .app-folder:focus,
+#app-display .app-folder:selected,
+#app-display .app-folder:active,
+#app-display .app-folder .overview-icon,
+.fluid-glass-vgrid-root .app-folder,
+.fluid-glass-vgrid-root .app-folder:hover,
+.fluid-glass-vgrid-root .app-folder:focus,
+.fluid-glass-vgrid-root .app-folder:selected,
+.fluid-glass-vgrid-root .app-folder .overview-icon {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.fluid-glass-vgrid-root .overview-icon,
+.fluid-glass-vgrid-root .app-well-app .overview-icon,
+.app-folder-dialog .overview-icon {
+    border-radius: 18px;
+    transition-duration: 140ms;
+}
+
+#app-display .overview-tile:not(.app-folder):hover,
+#app-display .overview-tile:not(.app-folder):focus,
+#app-display .overview-tile:not(.app-folder):selected,
+.fluid-glass-vgrid-root .app-well-app:hover .overview-icon,
+.fluid-glass-vgrid-root .app-well-app:focus .overview-icon,
+.fluid-glass-vgrid-root .app-well-app:selected .overview-icon,
+.app-folder-dialog .overview-tile:hover,
+.app-folder-dialog .overview-tile:focus,
+.app-folder-dialog .overview-tile:selected {
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+.fluid-glass-vgrid-root .overview-icon .overview-icon-with-label > StLabel,
+.fluid-glass-vgrid-root .overview-tile StLabel,
+.fluid-glass-vgrid-root .app-well-app-running-dot,
+.app-folder-dialog .overview-tile StLabel {
+    color: #f5f5f7;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
+}
+
+.fluid-glass-vgrid-folder-box {
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(255, 255, 255, 0.22);
+    background-gradient-end: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 16px rgba(0, 0, 0, 0.22);
+    padding: 0 !important;
+    transition-duration: 140ms;
+}
+
+#app-display .app-folder:hover .fluid-glass-vgrid-folder-box,
+#app-display .app-folder:focus .fluid-glass-vgrid-folder-box,
+#app-display .app-folder:selected .fluid-glass-vgrid-folder-box {
+    background-gradient-start: rgba(255, 255, 255, 0.30);
+    background-gradient-end: rgba(255, 255, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.24);
+    border-color: rgba(255, 255, 255, 0.42);
+}
+
+.app-folder-dialog-container {
+    padding-top: 0 !important;
+}
+
+.app-folder-dialog,
+.app-folder-dialog-translucent {
+    background-color: rgba(28, 30, 36, 0.78) !important;
+    border: 1px solid rgba(255, 255, 255, 0.20) !important;
+    border-radius: 28px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 22px 60px rgba(0, 0, 0, 0.46) !important;
+    padding: 20px 24px 24px 24px !important;
+}
+
+.app-folder-dialog .folder-name-container {
+    padding: 2px 6px 10px 6px !important;
+}
+
+.app-folder-dialog .folder-name-container .folder-name-label {
+    font-size: 1.45em !important;
+    font-weight: 700 !important;
+    color: #f5f5f7 !important;
+}
+
+.app-folder-dialog .page-indicators {
+    margin-bottom: 4px !important;
+}
+
+.fluid-glass-vgrid-search {
+    border-radius: 999px !important;
+    background-color: rgba(255, 255, 255, 0.10) !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: rgba(245, 245, 247, 0.85) !important;
+    padding: 6px 14px !important;
+}
+
+.fluid-glass-vgrid-search:focus {
+    background-color: rgba(255, 255, 255, 0.16) !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: #f5f5f7 !important;
+}
+
+.fluid-glass-vgrid-bg-active .workspace-thumbnails {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 4px !important;
+    spacing: 8px !important;
+}
+
+.fluid-glass-vgrid-bg-active .workspace-thumbnail-indicator {
+    border: 2px solid #3584e4 !important;
+    border-radius: 6px !important;
+}
+
+#app-display .source-badge,
+#app-display .source-badge-selected-only,
+.app-folder-dialog .source-badge,
+.app-folder-dialog .source-badge-selected-only {
+    opacity: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+.lw-window {
+    border-radius: 28px;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.lw-header {
+    padding: 15px 22px 11px 22px;
+    spacing: 12px;
+}
+
+.lw-header-grid-icon {
+    color: rgba(255, 255, 255, 0.90);
+}
+
+.lw-search-entry,
+.lw-search-entry:hover,
+.lw-search-entry:focus {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 2px 4px !important;
+    font-size: 16.5px;
+    font-weight: 500;
+    color: #ffffff !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+}
+
+.lw-search-entry StLabel.hint-text {
+    color: rgba(255, 255, 255, 0.78) !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.lw-clear-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.28);
+    color: #181a22;
+    padding: 0;
+}
+
+.lw-clear-btn:hover {
+    background-color: rgba(255, 255, 255, 0.42);
+}
+
+.lw-more-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.72);
+    background-color: transparent;
+    color: rgba(255, 255, 255, 0.92);
+    padding: 0;
+    transition-duration: 120ms;
+}
+
+.lw-more-btn:hover,
+.lw-more-btn:focus {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-color: #ffffff;
+}
+
+.lw-divider {
+    height: 1px;
+    background-color: rgba(255, 255, 255, 0.10);
+    margin: 0 20px;
+}
+
+.lw-chips-row {
+    padding: 9px 22px;
+    spacing: 8px;
+}
+
+.lw-chip {
+    border-radius: 999px;
+    padding: 4px 13px;
+    font-size: 12px;
+    font-weight: 600;
+    background-color: rgba(0, 0, 0, 0.22);
+    color: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    transition-duration: 120ms;
+}
+
+.lw-chip:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+.lw-chip-active,
+.lw-chip-active:hover {
+    background-color: #0a84ff !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 2px 8px rgba(10, 132, 255, 0.36);
+}
+
+.lw-chip-add {
+    padding: 4px 10px;
+}
+
+.lw-scroll-view StScrollBar {
+    padding: 6px 4px;
+}
+
+.lw-scroll-view StScrollBar StBin#trough {
+    background-color: transparent;
+    border: none;
+}
+
+.lw-scroll-view StScrollBar StButton#vhandle {
+    background-color: rgba(255, 255, 255, 0.34);
+    border-radius: 999px;
+    min-width: 5px;
+}
+
+.lw-scroll-view StScrollBar StButton#vhandle:hover {
+    background-color: rgba(255, 255, 255, 0.55);
+}
+
+.lw-grid-content {
+    padding: 14px 0 18px 0;
+}
+
+.lw-app-tile {
+    border-radius: 16px;
+    padding: 0 !important;
+    background-color: transparent;
+    border: none;
+    transition-duration: 120ms;
+}
+
+.lw-app-tile-inner {
+    padding: 6px 4px;
+}
+
+.lw-app-tile:hover,
+.lw-app-tile:focus,
+.lw-app-tile-selected {
+    background-color: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+.lw-app-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #f5f5f7;
+    margin-top: 6px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.lw-running-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    margin-top: 3px;
+    background-color: transparent;
+}
+
+.lw-running-dot-active {
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+.lw-empty-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.56);
+}
+
+.lw-page-dots {
+    spacing: 8px;
+    padding: 4px 0 10px 0;
+}
+
+.lw-page-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.30);
+    padding: 0;
+}
+
+.lw-page-dot:hover {
+    background-color: rgba(255, 255, 255, 0.55);
+}
+
+.lw-page-dot-active,
+.lw-page-dot-active:hover {
+    background-color: #ffffff;
+}
+
+.lw-popup-menu {
+    min-width: 205px;
+    border-radius: 14px;
+    padding: 6px;
+    spacing: 2px;
+    background-color: rgba(30, 32, 44, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 36px rgba(0, 0, 0, 0.48);
+}
+
+.lw-menu-separator {
+    height: 1px;
+    background-color: rgba(255, 255, 255, 0.12);
+    margin: 4px 6px;
+}
+
+.lw-menu-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.46);
+    padding: 3px 10px 2px 10px;
+}
+
+.lw-menu-item {
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #f5f5f7;
+    background-color: transparent;
+}
+
+.lw-menu-item:hover,
+.lw-menu-item:focus {
+    background-color: #0a84ff;
+    color: #ffffff;
+}
+
+.lw-menu-item-danger {
+    color: #ff6961;
+}
+
+.lw-menu-item-danger:hover,
+.lw-menu-item-danger:focus {
+    background-color: #ff453a;
+    color: #ffffff;
+}
+
+.lw-menu-check {
+    font-weight: 700;
+    margin-left: 12px;
+}
+
+.lw-modal-card {
+    width: 280px;
+    border-radius: 22px;
+    padding: 20px;
+    spacing: 8px;
+    background-color: rgba(34, 36, 52, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 18px 48px rgba(0, 0, 0, 0.52);
+}
+
+.lw-modal-badge {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    background-color: rgba(0, 0, 0, 0.38);
+    color: rgba(255, 255, 255, 0.85);
+    margin-bottom: 4px;
+}
+
+.lw-modal-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.lw-modal-subtitle {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.72);
+    margin-bottom: 4px;
+}
+
+.lw-modal-entry,
+.lw-modal-entry:focus {
+    border-radius: 9px !important;
+    padding: 7px 10px !important;
+    background-color: rgba(0, 0, 0, 0.42) !important;
+    border: 2px solid #0a84ff !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+    font-size: 13px;
+}
+
+.lw-modal-actions {
+    spacing: 10px;
+    margin-top: 8px;
+}
+
+.lw-modal-btn {
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.lw-modal-btn-cancel {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #f5f5f7;
+}
+
+.lw-modal-btn-cancel:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.lw-modal-btn-primary {
+    background-color: #0a84ff;
+    color: #ffffff;
+}
+
+.lw-modal-btn-primary:hover {
+    background-color: #2994ff;
+}
+
+.lw-modal-btn-danger {
+    background-color: #ff453a;
+    color: #ffffff;
+}
+
+.lw-modal-btn-danger:hover {
+    background-color: #ff6961;
+}
+
+.lw-modal-actions-vertical {
+    spacing: 8px;
+    margin-top: 8px;
+}
+
+.lw-menu-chevron {
+    font-size: 15px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.72);
+    margin-left: 14px;
+}
+
+.lw-menu-back {
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.lw-list-content {
+    padding: 10px 22px 18px 22px;
+    spacing: 4px;
+}
+
+.lw-list-row {
+    border-radius: 14px;
+    padding: 0 !important;
+    background-color: transparent;
+    border: none;
+    transition-duration: 110ms;
+}
+
+.lw-list-row:hover,
+.lw-list-row:focus,
+.lw-list-row.lw-app-tile-selected {
+    background-color: rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+.lw-list-row-inner {
+    padding: 7px 12px;
+    spacing: 14px;
+}
+
+.lw-list-text-col {
+    spacing: 2px;
+}
+
+.lw-list-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #f5f5f7;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.40);
+}
+
+.lw-list-desc {
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.62);
+}
+
+.lw-list-badge {
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    background-color: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.lw-list-running-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background-color: #0a84ff;
+}
+
+.lw-drag-ghost {
+    padding: 6px 10px;
+    border-radius: 16px;
+    background-color: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+    opacity: 235;
+}
+
+.lw-chip-drop-target {
+    background-color: rgba(10, 132, 255, 0.45) !important;
+    border: 1.5px solid #5ac8fa !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 12px rgba(10, 132, 255, 0.55);
+}
+
+.lw-app-tile-drop-target {
+    background-color: rgba(10, 132, 255, 0.24) !important;
+    box-shadow: inset 0 0 0 1.5px rgba(90, 200, 250, 0.72) !important;
+}
+
+.lw-toast {
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #ffffff;
+    background-color: rgba(26, 28, 40, 0.90);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+.popup-menu-content.quick-settings,
+.quick-settings {
+    min-width: 308px !important;
+    width: 308px !important;
+    max-width: 308px !important;
+    padding: 8px !important;
+    margin: 4px !important;
+    border-radius: 24px !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.quick-settings .quick-settings-grid {
+    min-width: 292px !important;
+    width: 292px !important;
+    max-width: 292px !important;
+    spacing-rows: 7px !important;
+    spacing-columns: 7px !important;
+}
+
+.quick-settings .quick-toggle,
+.quick-settings .quick-toggle-has-menu {
+    min-height: 40px !important;
+    height: 40px !important;
+    max-height: 40px !important;
+    min-width: 0 !important;
+    border-radius: 999px !important;
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-toggle {
+    padding: 0 9px 0 6px !important;
+}
+
+.quick-settings .quick-toggle:hover,
+.quick-settings .quick-toggle-has-menu:hover {
+    background-color: rgba(255, 255, 255, 0.20) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+}
+
+.quick-settings .quick-toggle:active,
+.quick-settings .quick-toggle-has-menu:active {
+    background-color: rgba(255, 255, 255, 0.26) !important;
+}
+
+.quick-settings .quick-toggle:checked,
+.quick-settings .quick-toggle-has-menu:checked {
+    background-color: rgba(255, 255, 255, 0.22) !important;
+    border-color: rgba(255, 255, 255, 0.36) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+    color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-toggle:checked:hover,
+.quick-settings .quick-toggle-has-menu:checked:hover {
+    background-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+.quick-settings .quick-toggle > StBoxLayout,
+.quick-settings .quick-toggle:ltr > StBoxLayout,
+.quick-settings .quick-toggle:rtl > StBoxLayout {
+    spacing: 7px !important;
+    padding: 0 2px !important;
+    margin: 0 !important;
+}
+
+.quick-settings .quick-toggle StLabel,
+.quick-settings .quick-toggle-has-menu StLabel {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.quick-settings .quick-toggle-title,
+.quick-settings .quick-toggle:checked .quick-toggle-title,
+.quick-settings .quick-toggle-has-menu:checked .quick-toggle-title {
+    font-size: 9pt !important;
+    font-weight: 600 !important;
+    color: #f5f5f7 !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.34);
+}
+
+.quick-settings .quick-toggle-subtitle,
+.quick-settings .quick-toggle:checked .quick-toggle-subtitle,
+.quick-settings .quick-toggle-has-menu:checked .quick-toggle-subtitle {
+    font-size: 7.5pt !important;
+    font-weight: 500 !important;
+    color: rgba(245, 245, 247, 0.74) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.quick-settings .quick-toggle .quick-toggle-icon,
+.quick-settings .quick-toggle-has-menu .quick-toggle .quick-toggle-icon {
+    min-width: 26px !important;
+    min-height: 26px !important;
+    width: 26px !important;
+    height: 26px !important;
+    icon-size: 14px !important;
+    border-radius: 999px !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background-color: rgba(255, 255, 255, 0.18) !important;
+    color: #f5f5f7 !important;
+    -st-icon-foreground-color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-toggle:checked .quick-toggle-icon,
+.quick-settings .quick-toggle-has-menu:checked .quick-toggle-icon,
+.quick-settings .quick-toggle-has-menu .quick-toggle:checked .quick-toggle-icon,
+.quick-settings .quick-toggle-has-menu:checked .quick-toggle .quick-toggle-icon {
+    background-color: #ffffff !important;
+    color: #007aff !important;
+    -st-icon-foreground-color: #007aff !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18) !important;
+}
+
+.quick-settings .quick-toggle-has-menu {
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.quick-settings .quick-toggle-has-menu .quick-toggle,
+.quick-settings .quick-toggle-has-menu .quick-toggle:hover,
+.quick-settings .quick-toggle-has-menu .quick-toggle:active,
+.quick-settings .quick-toggle-has-menu .quick-toggle:checked {
+    min-height: 40px !important;
+    height: 40px !important;
+    max-height: 40px !important;
+    padding: 0 2px 0 6px !important;
+    margin: 0 !important;
+    border-radius: 999px 0 0 999px !important;
+    background: none !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.quick-settings .quick-toggle-has-menu .quick-toggle > StBoxLayout,
+.quick-settings .quick-toggle-has-menu .quick-toggle:ltr > StBoxLayout,
+.quick-settings .quick-toggle-has-menu .quick-toggle:rtl > StBoxLayout {
+    spacing: 7px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button {
+    min-height: 40px !important;
+    height: 40px !important;
+    min-width: 18px !important;
+    padding: 0 6px 0 2px !important;
+    margin: 0 !important;
+    border-radius: 0 999px 999px 0 !important;
+    background: none !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: rgba(245, 245, 247, 0.74) !important;
+    -st-icon-foreground-color: rgba(245, 245, 247, 0.74) !important;
+}
+
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button StIcon {
+    icon-size: 10px !important;
+}
+
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:hover {
+    background-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.quick-settings .quick-toggle-has-menu .quick-toggle-separator {
+    width: 0 !important;
+    background-color: transparent !important;
+}
+
+.quick-settings .quick-slider {
+    min-height: 32px !important;
+    height: 32px !important;
+    max-height: 32px !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-slider > StBoxLayout {
+    spacing: 6px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.quick-settings .quick-slider .icon-button {
+    width: 24px !important;
+    min-width: 24px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: #f5f5f7 !important;
+    -st-icon-foreground-color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-slider .icon-button StIcon {
+    icon-size: 14px !important;
+}
+
+.quick-settings .quick-slider .slider {
+    -barlevel-height: 5px !important;
+    -barlevel-background-color: rgba(255, 255, 255, 0.24) !important;
+    -barlevel-active-background-color: #ffffff !important;
+    -barlevel-border-radius: 999px !important;
+    -slider-handle-radius: 7px !important;
+    color: #ffffff !important;
+}
+
+.quick-settings .quick-settings-system-item > StBoxLayout {
+    spacing: 6px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.quick-settings .quick-settings-system-item .icon-button {
+    width: 30px !important;
+    min-width: 30px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    color: #f5f5f7 !important;
+    -st-icon-foreground-color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-settings-system-item .icon-button StIcon {
+    icon-size: 14px !important;
+}
+
+.quick-settings .quick-settings-system-item .icon-button:hover {
+    background-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+.quick-settings .quick-settings-system-item .power-item {
+    min-width: 0 !important;
+    min-height: 30px !important;
+    height: 30px !important;
+    max-height: 30px !important;
+    padding: 0 9px 0 4px !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-settings-system-item .power-item .quick-toggle-icon {
+    min-width: 22px !important;
+    min-height: 22px !important;
+    width: 22px !important;
+    height: 22px !important;
+    icon-size: 13px !important;
+}
+
+.quick-settings .quick-settings-system-item .power-item .quick-toggle-title {
+    font-size: 8.75pt !important;
+    font-weight: 600 !important;
+}
+
+.quick-settings .quick-toggle-menu {
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+    border-radius: 18px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    padding: 6px !important;
+    margin: 4px 0 !important;
+    color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-toggle-menu .header {
+    spacing: 8px !important;
+    padding: 4px 6px 6px 6px !important;
+}
+
+.quick-settings .quick-toggle-menu .header .icon {
+    width: 28px !important;
+    height: 28px !important;
+    icon-size: 15px !important;
+    border-radius: 999px !important;
+    background-color: rgba(255, 255, 255, 0.18) !important;
+    color: #f5f5f7 !important;
+    -st-icon-foreground-color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-toggle-menu .header .icon.active {
+    background-color: #007aff !important;
+    color: #ffffff !important;
+    -st-icon-foreground-color: #ffffff !important;
+}
+
+.quick-settings .quick-toggle-menu .header .title {
+    font-size: 9.5pt !important;
+    font-weight: 700 !important;
+    color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-toggle-menu .header .subtitle {
+    font-size: 8pt !important;
+    font-weight: 500 !important;
+    color: rgba(245, 245, 247, 0.74) !important;
+}
+
+.quick-settings .quick-toggle-menu .popup-menu-item {
+    min-height: 26px !important;
+    padding: 5px 10px !important;
+    font-size: 9pt !important;
+    border-radius: 10px !important;
+    color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-toggle-menu .popup-menu-item:hover,
+.quick-settings .quick-toggle-menu .popup-menu-item:focus,
+.quick-settings .quick-toggle-menu .popup-menu-item:selected {
+    background-color: rgba(255, 255, 255, 0.18) !important;
+    color: #f5f5f7 !important;
+}
+
+.quick-settings .quick-toggle.fluid-glass-qs-light,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light,
+.quick-settings .quick-slider.fluid-glass-qs-light,
+.quick-settings .quick-settings-system-item .icon-button.fluid-glass-qs-light,
+.quick-settings .quick-settings-system-item .power-item.fluid-glass-qs-light {
+    background-color: rgba(255, 255, 255, 0.34) !important;
+    border-color: rgba(0, 0, 0, 0.10) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.60) !important;
+    color: #1d1d1f !important;
+    -st-icon-foreground-color: #1d1d1f !important;
+}
+
+.quick-settings .quick-toggle.fluid-glass-qs-light:hover,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light:hover,
+.quick-settings .quick-settings-system-item .icon-button.fluid-glass-qs-light:hover,
+.quick-settings .quick-settings-system-item .power-item.fluid-glass-qs-light:hover {
+    background-color: rgba(255, 255, 255, 0.46) !important;
+}
+
+.quick-settings .quick-toggle.fluid-glass-qs-light:checked,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light:checked {
+    background-color: rgba(255, 255, 255, 0.48) !important;
+    border-color: rgba(0, 0, 0, 0.12) !important;
+    color: #1d1d1f !important;
+}
+
+.quick-settings .quick-toggle.fluid-glass-qs-light:checked:hover,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light:checked:hover {
+    background-color: rgba(255, 255, 255, 0.56) !important;
+}
+
+.quick-settings .quick-toggle.fluid-glass-qs-light .quick-toggle-title,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light .quick-toggle-title,
+.quick-settings .quick-toggle.fluid-glass-qs-light:checked .quick-toggle-title,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light:checked .quick-toggle-title {
+    color: #1d1d1f !important;
+    text-shadow: none !important;
+}
+
+.quick-settings .quick-toggle.fluid-glass-qs-light .quick-toggle-subtitle,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light .quick-toggle-subtitle,
+.quick-settings .quick-toggle.fluid-glass-qs-light:checked .quick-toggle-subtitle,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light:checked .quick-toggle-subtitle {
+    color: rgba(29, 29, 31, 0.68) !important;
+    text-shadow: none !important;
+}
+
+.quick-settings .quick-toggle.fluid-glass-qs-light .quick-toggle-icon,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light .quick-toggle .quick-toggle-icon {
+    background-color: rgba(0, 0, 0, 0.09) !important;
+    color: #1d1d1f !important;
+    -st-icon-foreground-color: #1d1d1f !important;
+}
+
+.quick-settings .quick-toggle.fluid-glass-qs-light:checked .quick-toggle-icon,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light:checked .quick-toggle-icon,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light .quick-toggle:checked .quick-toggle-icon,
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light:checked .quick-toggle .quick-toggle-icon {
+    background-color: #ffffff !important;
+    color: #007aff !important;
+    -st-icon-foreground-color: #007aff !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16) !important;
+}
+
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light .quick-toggle-menu-button {
+    color: rgba(29, 29, 31, 0.68) !important;
+    -st-icon-foreground-color: rgba(29, 29, 31, 0.68) !important;
+}
+
+.quick-settings .quick-toggle-has-menu.fluid-glass-qs-light .quick-toggle-menu-button:hover {
+    background-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+.quick-settings .quick-slider.fluid-glass-qs-light .icon-button,
+.quick-settings .quick-slider.fluid-glass-qs-light .icon-button StIcon {
+    color: #1d1d1f !important;
+    -st-icon-foreground-color: #1d1d1f !important;
+}
+
+.quick-settings .quick-slider.fluid-glass-qs-light .slider {
+    -barlevel-background-color: rgba(0, 0, 0, 0.16) !important;
+    -barlevel-active-background-color: #1d1d1f !important;
+    color: #1d1d1f !important;
+}
+
+.quick-settings .quick-toggle-menu.fluid-glass-qs-light {
+    background-color: rgba(255, 255, 255, 0.56) !important;
+    border-color: rgba(0, 0, 0, 0.10) !important;
+    color: #1d1d1f !important;
+}
+
+.quick-settings .quick-toggle-menu.fluid-glass-qs-light .header .icon {
+    background-color: rgba(0, 0, 0, 0.09) !important;
+    color: #1d1d1f !important;
+    -st-icon-foreground-color: #1d1d1f !important;
+}
+
+.quick-settings .quick-toggle-menu.fluid-glass-qs-light .header .icon.active {
+    background-color: #007aff !important;
+    color: #ffffff !important;
+    -st-icon-foreground-color: #ffffff !important;
+}
+
+.quick-settings .quick-toggle-menu.fluid-glass-qs-light .header .title,
+.quick-settings .quick-toggle-menu.fluid-glass-qs-light .popup-menu-item {
+    color: #1d1d1f !important;
+    text-shadow: none !important;
+}
+
+.quick-settings .quick-toggle-menu.fluid-glass-qs-light .header .subtitle {
+    color: rgba(29, 29, 31, 0.68) !important;
+    text-shadow: none !important;
+}
+
+.quick-settings .quick-toggle-menu.fluid-glass-qs-light .popup-menu-item:hover,
+.quick-settings .quick-toggle-menu.fluid-glass-qs-light .popup-menu-item:focus,
+.quick-settings .quick-toggle-menu.fluid-glass-qs-light .popup-menu-item:selected {
+    background-color: rgba(0, 0, 0, 0.08) !important;
+    color: #1d1d1f !important;
+}
+
 

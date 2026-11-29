@@ -9,11 +9,11 @@ import {NotificationManager} from './glass/notificationManager.js';
 import {QuickSettingsManager} from './glass/quickSettingsManager.js';
 import {OsdManager} from './glass/osdManager.js';
 import {DialogManager} from './glass/dialogManager.js';
-import {ApplicationManager} from './glass/applicationManager.js';
-import {WindowListService} from './glass/windowListService.js';
 import {DesktopLayer} from './glass/desktop/desktopLayer.js';
 import {Launcher} from './glass/launcherManager.js';
 import {IconStyler} from './glass/iconStyle/iconStyler.js';
+import {AppGridManager} from './glass/appGridManager.js';
+import {LaunchWindow} from './glass/launchWindowManager.js';
 import {Logger, setUtilsLogger} from './glass/logger.js';
 import {adaptiveColorTweener} from './glass/animation.js';
 import {installGlassDiagnostics, removeGlassDiagnostics, DumpShortcut} from './glass/diagnostics.js';
@@ -58,6 +58,12 @@ export class GlassEngine {
       this._iconStyler = new IconStyler(path, settings, logger);
       this._iconStyler.setup();
 
+      this._appGridManager = new AppGridManager(path, settings, logger);
+      this._appGridManager.setup();
+
+      this._launchWindow = new LaunchWindow(path, settings, logger, this._openPreferences);
+      this._launchWindow.setup();
+
       this._launcher = new Launcher(path, settings, logger, this._iconStyler);
       this._launcher.setup();
     }
@@ -73,12 +79,6 @@ export class GlassEngine {
 
     this._dialogManager = new DialogManager(path, settings, logger);
     this._dialogManager.setup();
-
-    this._applicationManager = new ApplicationManager(path, settings, logger);
-    this._applicationManager.setup();
-
-    this._windowListService = new WindowListService(logger);
-    this._windowListService.setup();
 
     this._quickSettingsTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, QUICK_SETTINGS_DELAY_MS, () => {
       this._quickSettingsTimeoutId = 0;
@@ -126,6 +126,12 @@ export class GlassEngine {
     this._quickSettingsManager?.cleanup();
     this._quickSettingsManager = null;
 
+    this._launchWindow?.cleanup();
+    this._launchWindow = null;
+
+    this._appGridManager?.cleanup();
+    this._appGridManager = null;
+
     this._iconStyler?.cleanup();
     this._iconStyler = null;
 
@@ -134,12 +140,6 @@ export class GlassEngine {
 
     this._osdManager?.cleanup();
     this._osdManager = null;
-
-    this._applicationManager?.cleanup();
-    this._applicationManager = null;
-
-    this._windowListService?.cleanup();
-    this._windowListService = null;
 
     untrackViewPaints();
     clearShaderSources();

@@ -10,14 +10,17 @@ HD="true"
 REBUILD="false"
 LIBADWAITA="true"
 APPLY="true"
+INSTALL_EXT="true"
 WITH_EXT="false"
 WITH_PRESETS="false"
+SYNC_GDM="auto"
 REMOVE="false"
 
 GTK4_CONF="${HOME}/.config/gtk-4.0"
 BACKUP_DIR="${GTK4_CONF}/.fluid-glass-backup"
-EXT_UUID="liquid-glass@thinkingcoding1231.gmail.com"
-EXT_URL="https://github.com/ryohsuke1231/liquid-glass"
+EXT_UUID="fluid-glass@pardhu0547s.github.io"
+EXT_DEST="${HOME}/.local/share/gnome-shell/extensions/${EXT_UUID}"
+SYS_EXT_DEST="/usr/share/gnome-shell/extensions/${EXT_UUID}"
 GTK4_ITEMS=(gtk.css gtk-dark.css gtk-light.css assets windows-assets)
 
 usage() {
@@ -29,12 +32,15 @@ Usage: ./install.sh [OPTIONS]
   -s, --style   clear|normal|frosted    Glass strength (default: normal)
   -d, --dest    DIR                     Install themes here (default: ~/.themes)
       --laptop                          Compact laptop sizing
-      --rebuild                         Rebuild from source even if ./dist exists
+      --mac27, --hd                     macOS 27" Desktop proportions (default)
+      --rebuild                         Rebuild themes from SCSS source even if ./dist exists
       --no-libadwaita                   Do not touch ~/.config/gtk-4.0
-      --no-apply                        Install only; do not change GNOME settings
-  -e, --with-extension                  Enable the optional Liquid Glass extension
-                                        (must already be installed; see README)
-  -r, --remove, --uninstall             Remove the theme and restore your gtk-4.0 files
+      --no-apply                        Install files only; do not change GNOME settings
+      --no-extension                    Skip installing the Fluid Glass GNOME Shell extension
+  -e, --with-extension                  Install and enable the Fluid Glass GNOME Shell extension
+  -p, --with-presets                    Load bundled default Fluid Glass dconf presets (backs up first)
+      --gdm                             Also sync extension and preferences snapshot to GDM login screen
+  -r, --remove, --uninstall             Remove Fluid Glass theme/extension and restore gtk-4.0 files
   -h, --help
 EOF
 }
@@ -61,8 +67,10 @@ while [[ $# -gt 0 ]]; do
     --rebuild)         REBUILD="true"; shift ;;
     --no-libadwaita)   LIBADWAITA="false"; shift ;;
     --no-apply)        APPLY="false"; shift ;;
-    -e|--with-extension) WITH_EXT="true"; shift ;;
-    -p|--with-presets)   WITH_PRESETS="true"; shift ;;
+    --no-extension)    INSTALL_EXT="false"; shift ;;
+    -e|--with-extension) INSTALL_EXT="true"; WITH_EXT="true"; shift ;;
+    -p|--with-presets) WITH_PRESETS="true"; shift ;;
+    --gdm)             SYNC_GDM="true"; shift ;;
     -r|--remove|--uninstall) REMOVE="true"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) warn "Unknown option '$1'"; usage; exit 1 ;;
@@ -70,6 +78,67 @@ while [[ $# -gt 0 ]]; do
 done
 
 have_schema_key() { gsettings get "$1" "$2" >/dev/null 2>&1; }
+
+copy_extension_clean() {
+  local src="$1" dst="$2"
+  mkdir -p "${dst}"
+  if command -v rsync >/dev/null; then
+    rsync -a --delete \
+      --exclude='pack.sh' \
+      --exclude='*.zip' \
+      --exclude='greeter-prefs.json' \
+      --exclude='greeter-custom-logo*' \
+      "${src}/" "${dst}/"
+  else
+    local tmp_greeter=""
+    if [[ -f "${dst}/greeter-prefs.json" ]]; then
+      tmp_greeter="$(mktemp)"
+      cp -a "${dst}/greeter-prefs.json" "${tmp_greeter}"
+    fi
+    rm -rf "${dst}"
+    cp -a "${src}" "${dst}"
+    rm -f "${dst}/pack.sh" "${dst}"/*.zip
+    if [[ -n "${tmp_greeter}" ]]; then
+      mv -f "${tmp_greeter}" "${dst}/greeter-prefs.json"
+      chmod 0644 "${dst}/greeter-prefs.json" || true
+    fi
+  fi
+  if command -v glib-compile-schemas >/dev/null && [[ -d "${dst}/schemas" ]]; then
+    glib-compile-schemas "${dst}/schemas/" || true
+  fi
+}
+
+export_greeter_snapshot() {
+  local ext_dir="$1"
+  command -v gjs >/dev/null || return 0
+  [[ -f "${ext_dir}/greeterSync.js" && -d "${ext_dir}/schemas" ]] || return 0
+  local tmp_js
+  tmp_js="$(mktemp --suffix=.js)"
+  cat > "${tmp_js}" <<EOF
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import {exportGreeterSnapshot} from '${ext_dir// /%20}/greeterSync.js';
+
+const extDir = '${ext_dir}';
+const src = Gio.SettingsSchemaSource.new_from_directory(
+    GLib.build_filenamev([extDir, 'schemas']),
+    Gio.SettingsSchemaSource.get_default(),
+    false
+);
+const mk = id => {
+    const schema = src.lookup(id, true);
+    return schema ? new Gio.Settings({settings_schema: schema}) : null;
+};
+exportGreeterSnapshot({
+    masterSettings: mk('org.gnome.shell.extensions.fluid-glass'),
+    glassSettings: mk('org.gnome.shell.extensions.fluid-glass.glass'),
+    topbarSettings: mk('org.gnome.shell.extensions.fluid-glass.topbar'),
+});
+EOF
+  sed -i "s|'${ext_dir// /%20}/greeterSync.js'|'file://${ext_dir// /%20}/greeterSync.js'|" "${tmp_js}"
+  gjs -m "${tmp_js}" >/dev/null 2>&1 || true
+  rm -f "${tmp_js}"
+}
 
 backup_gtk4() {
   [[ -d "${BACKUP_DIR}" ]] && return 0
@@ -123,7 +192,15 @@ if [[ "${REMOVE}" == "true" ]]; then
     [[ "${shell_now}" == *"${NAME}"* || "${shell_now}" == *Liquid-Tahoe* ]] \
       && gsettings reset org.gnome.shell.extensions.user-theme name
   fi
-  info "Done. The optional Liquid Glass extension was left untouched; remove it with the Extensions app."
+
+  if [[ "${INSTALL_EXT}" == "true" && -d "${EXT_DEST}" ]]; then
+    if command -v gnome-extensions >/dev/null; then
+      gnome-extensions disable "${EXT_UUID}" 2>/dev/null || true
+    fi
+    rm -rf "${EXT_DEST}"
+    info "Removed Fluid Glass extension from ${EXT_DEST}"
+  fi
+  info "Done."
   exit 0
 fi
 
@@ -142,7 +219,7 @@ if [[ "${need_build}" == "true" ]]; then
   "${REPO_DIR}/build.sh" "${build_args[@]}" >/dev/null
 fi
 
-info "Installing to ${DEST}"
+info "Installing GTK/Shell themes to ${DEST}"
 mkdir -p "${DEST}"
 for c in Dark Light; do
   rm -rf "${DEST:?}/${NAME}-${c}"
@@ -167,24 +244,30 @@ if [[ "${LIBADWAITA}" == "true" ]]; then
   cp     "${DEST}/${THEME_NAME}/gtk-4.0/gtk-light.css"   "${GTK4_CONF}/gtk-light.css"
 fi
 
-if [[ "${WITH_EXT}" == "true" ]]; then
-  if command -v gnome-extensions >/dev/null && gnome-extensions list 2>/dev/null | grep -qx "${EXT_UUID}"; then
-    gnome-extensions enable "${EXT_UUID}" && info "Enabled the Liquid Glass extension"
-  else
-    warn "The Liquid Glass extension is not installed. Install it from ${EXT_URL}"
-    warn "then run: gnome-extensions enable ${EXT_UUID}   (log out and in first on Wayland)"
+if [[ "${APPLY}" == "true" ]]; then
+  if have_schema_key org.gnome.desktop.interface gtk-theme; then
+    gsettings set org.gnome.desktop.interface gtk-theme "${THEME_NAME}" || true
+    info "Applied GTK theme: ${THEME_NAME}"
   fi
 fi
 
-if [[ -d "${REPO_DIR}/fluid-glass" ]]; then
-  info "Installing Fluid Glass Extension (fluid-glass@pardhu0547s.github.io)"
-  EXT_DEST="${HOME}/.local/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io"
-  mkdir -p "${HOME}/.local/share/gnome-shell/extensions"
-  rm -rf "${EXT_DEST}"
-  cp -a "${REPO_DIR}/fluid-glass" "${EXT_DEST}"
-  if command -v glib-compile-schemas >/dev/null; then
-    glib-compile-schemas "${EXT_DEST}/schemas/" || true
+if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
+  info "Installing Fluid Glass Extension (${EXT_UUID})"
+  if command -v glib-compile-schemas >/dev/null && [[ -d "${REPO_DIR}/fluid-glass/schemas" ]]; then
+    glib-compile-schemas "${REPO_DIR}/fluid-glass/schemas/" || true
   fi
+  mkdir -p "${HOME}/.local/share/gnome-shell/extensions"
+  copy_extension_clean "${REPO_DIR}/fluid-glass" "${EXT_DEST}"
+
+  if [[ "${SYNC_GDM}" == "true" || ( "${SYNC_GDM}" == "auto" && -d "${SYS_EXT_DEST}" && -w "${SYS_EXT_DEST}" ) ]]; then
+    if [[ -w "${SYS_EXT_DEST}" || ( ! -e "${SYS_EXT_DEST}" && -w "$(dirname "${SYS_EXT_DEST}")" ) ]]; then
+      info "Updating system-wide GDM extension (${SYS_EXT_DEST})"
+      copy_extension_clean "${REPO_DIR}/fluid-glass" "${SYS_EXT_DEST}"
+    else
+      warn "Cannot write to ${SYS_EXT_DEST} without privileges; skipping system-wide GDM extension copy."
+    fi
+  fi
+
   if [[ "${WITH_PRESETS}" == "true" && -d "${REPO_DIR}/fluid-glass/presets" ]] && command -v dconf >/dev/null; then
     info "Backing up existing GNOME extensions settings before applying presets..."
     mkdir -p "${HOME}/.config/fluid-glass-backup"
@@ -197,7 +280,18 @@ if [[ -d "${REPO_DIR}/fluid-glass" ]]; then
     [[ -f "${REPO_DIR}/fluid-glass/presets/liquid-glass.dconf" ]] && dconf load /org/gnome/shell/extensions/fluid-glass/glass/ < "${REPO_DIR}/fluid-glass/presets/liquid-glass.dconf" || true
     [[ -f "${REPO_DIR}/fluid-glass/presets/dock.dconf" ]] && dconf load /org/gnome/shell/extensions/fluid-glass/dock/ < "${REPO_DIR}/fluid-glass/presets/dock.dconf" || true
   fi
+
+  if [[ "${APPLY}" == "true" ]]; then
+    export_greeter_snapshot "${EXT_DEST}"
+  fi
+
+  if [[ "${APPLY}" == "true" || "${WITH_EXT}" == "true" ]] && command -v gnome-extensions >/dev/null; then
+    if gnome-extensions info "${EXT_UUID}" >/dev/null 2>&1; then
+      gnome-extensions enable "${EXT_UUID}" 2>/dev/null && info "Enabled extension: ${EXT_UUID}" || true
+    else
+      info "Extension installed to ${EXT_DEST}. Log out and back in on Wayland, then run: gnome-extensions enable ${EXT_UUID}"
+    fi
+  fi
 fi
 
-info "Done. Configure Fluid Glass anytime via GNOME Extensions or by running: gnome-extensions prefs fluid-glass@pardhu0547s.github.io"
-
+info "Done. Configure Fluid Glass anytime via GNOME Extensions or by running: gnome-extensions prefs ${EXT_UUID}"

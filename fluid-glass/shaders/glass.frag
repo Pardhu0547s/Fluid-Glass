@@ -752,7 +752,7 @@ void main() {
 
     float specularDot = max(dot(reflectDir, viewDir), 0.0);
     float specularLight = pow(specularDot, max(shininess, 1.0)) * specular_intensity * response;
-    float specMask = mix(0.25, 1.0, insideMask) * clamp(edgeBand + insideMask * 0.65, 0.0, 1.0);
+    float specMask = mix(0.25, 1.0, insideMask) * edgeBand;
     specularLight *= specMask;
 
     float idleRim = edgeBand * 0.008;

@@ -4,7 +4,8 @@ import Gtk from 'gi://Gtk';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {resolveAccentColor, syncGreeterPrefs, syncGreeterWallpaper} from './distroColors.js';
+import {resolveAccentColor, syncGreeterPrefs} from './distroColors.js';
+import {exportGreeterSnapshot} from './greeterSync.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
 
@@ -146,10 +147,17 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         this.sGlass = this._safeGetSettings(SCHEMA_GLASS, LEGACY_GLASS);
         this.sDock = this._safeGetSettings(SCHEMA_DOCK, LEGACY_DOCK);
 
+        this._syncLoginScreen();
+        window.connect('close-request', () => {
+            this._syncLoginScreen();
+            return false;
+        });
+
         this._buildPresetsPage(window);
         this._buildGlassPage(window);
         this._buildControlCenterPage(window);
         this._buildDockPage(window);
+        this._buildAppGridPage(window);
         this._buildTopBarPage(window);
         this._buildAboutPage(window);
     }
@@ -369,73 +377,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         if (this.sLintel)
             this.sLintel.connect('changed::system-menu-icon', updateAccentSubtitle);
 
-        if (this.sMaster) {
-            const groupLogin = new Adw.PreferencesGroup({
-                title: _('Login Screen'),
-                description: _('Applies only to the GDM login screen'),
-            });
-            page.add(groupLogin);
-
-            const wallRow = new Adw.ActionRow({
-                title: _('Login Screen Wallpaper'),
-            });
-            const chooseBtn = new Gtk.Button({
-                label: _('Choose…'),
-                valign: Gtk.Align.CENTER,
-            });
-            const resetBtn = new Gtk.Button({
-                icon_name: 'edit-clear-symbolic',
-                tooltip_text: _('Reset to system default'),
-                valign: Gtk.Align.CENTER,
-                css_classes: ['flat'],
-            });
-
-            const syncWallUi = () => {
-                const cur = (this.sMaster.get_string('login-wallpaper') ?? '').trim();
-                if (cur) {
-                    wallRow.set_subtitle(GLib.path_get_basename(cur));
-                    resetBtn.set_sensitive(true);
-                } else {
-                    wallRow.set_subtitle(_('System default (only affects login screen)'));
-                    resetBtn.set_sensitive(false);
-                }
-            };
-            syncWallUi();
-            this.sMaster.connect('changed::login-wallpaper', syncWallUi);
-
-            chooseBtn.connect('clicked', () => {
-                const filter = new Gtk.FileFilter();
-                filter.set_name(_('Images'));
-                filter.add_mime_type('image/png');
-                filter.add_mime_type('image/jpeg');
-                filter.add_mime_type('image/webp');
-                filter.add_mime_type('image/svg+xml');
-                const dialog = new Gtk.FileDialog({
-                    title: _('Choose Login Screen Wallpaper'),
-                    default_filter: filter,
-                });
-                dialog.open(window, null, (_dlg, res) => {
-                    try {
-                        const file = dialog.open_finish(res);
-                        const path = file?.get_path();
-                        if (!path)
-                            return;
-                        this.sMaster.set_string('login-wallpaper', path);
-                        syncGreeterWallpaper(path);
-                    } catch (_e) {}
-                });
-            });
-
-            resetBtn.connect('clicked', () => {
-                this.sMaster.set_string('login-wallpaper', '');
-                syncGreeterWallpaper('');
-            });
-
-            wallRow.add_suffix(chooseBtn);
-            wallRow.add_suffix(resetBtn);
-            groupLogin.add(wallRow);
-        }
-
         const groupActions = new Adw.PreferencesGroup({title: _('Maintenance')});
         page.add(groupActions);
 
@@ -457,6 +398,28 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         });
         reloadRow.add_suffix(reloadBtn);
         groupActions.add(reloadRow);
+
+        const syncGreeterRow = new Adw.ActionRow({
+            title: _('Sync Login Screen'),
+            subtitle: _('Match GDM login screen icons, logo, top bar and liquid glass'),
+        });
+        const syncGreeterBtn = new Gtk.Button({
+            label: _('Sync Now'),
+            valign: Gtk.Align.CENTER,
+        });
+        syncGreeterBtn.connect('clicked', () => {
+            const ok = this._syncLoginScreen();
+            if (window.add_toast) {
+                window.add_toast(new Adw.Toast({
+                    title: ok
+                        ? _('Login screen icons and liquid glass synchronized')
+                        : _('Could not write login screen snapshot'),
+                    timeout: 2,
+                }));
+            }
+        });
+        syncGreeterRow.add_suffix(syncGreeterBtn);
+        groupActions.add(syncGreeterRow);
     }
 
     _buildGlassPage(window) {
@@ -475,7 +438,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             page.add(groupShaders);
 
             const setAll = (suffix, fn) => {
-                for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd']) {
+                for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd', 'desktop-menu']) {
                     const key = `${prefix}-${suffix}`;
                     if (this._hasKey(this.sGlass, key))
                         fn(key);
@@ -485,8 +448,8 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             this._scaleRow(groupShaders, {
                 title: _('Blur Radius'),
                 subtitle: _('Backdrop blur strength (px)'),
-                min: 4, max: 32, step: 1, digits: 0,
-                value: this.sGlass.get_int('dock-blur-radius') || 10,
+                min: 0, max: 32, step: 1, digits: 0,
+                value: this.sGlass.get_int('dock-blur-radius'),
                 onChange: v => setAll('blur-radius', k => this.sGlass.set_int(k, Math.round(v))),
             });
             this._scaleRow(groupShaders, {
@@ -541,7 +504,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 ['enable-desktop-menu-glass', _('Desktop Context Menu'), null],
                 ['enable-notification-glass', _('Notifications'), null],
                 ['enable-osd-glass', _('Volume and Brightness OSD'), null],
-                ['enable-application-glass', _('Application Windows'), _('Supported translucent apps only')],
             ];
             for (const [key, title, subtitle] of targets)
                 this._switchRow(groupTargets, this.sGlass, key, title, subtitle);
@@ -662,36 +624,261 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             _('Hide Only When Overlapped'), _('Hide only when a window covers the dock'));
         if (hideRow && dodgeRow)
             hideRow.bind_property('active', dodgeRow, 'sensitive', 2 );
+    }
 
-        const groupLook = new Adw.PreferencesGroup({title: _('Appearance')});
-        page.add(groupLook);
-        const transRow = new Adw.SwitchRow({
-            title: _('Transparent Background'),
-            subtitle: _('Remove the solid dock fill so only the glass shows'),
+    _buildAppGridPage(window) {
+        const page = new Adw.PreferencesPage({
+            name: 'appgrid',
+            title: _('App Grid'),
+            icon_name: 'view-app-grid-symbolic',
         });
-        let syncingTrans = false;
-        const syncTransSwitch = () => {
-            syncingTrans = true;
-            try {
-                const bg = this.sDock.get_value('background-color').deep_unpack();
-                transRow.set_active((bg?.[3] ?? 0) <= 0.001);
-            } catch (_e) {
-                transRow.set_active(true);
-            }
-            syncingTrans = false;
-        };
-        syncTransSwitch();
-        this.sDock.connect('changed::background-color', syncTransSwitch);
-        transRow.connect('notify::active', r => {
-            if (syncingTrans)
-                return;
-            if (r.get_active()) {
-                this.sDock.set_value('background-color', new GLib.Variant('(dddd)', [0.0, 0.0, 0.0, 0.0]));
-            } else {
-                this.sDock.set_value('background-color', new GLib.Variant('(dddd)', [0.12, 0.12, 0.14, 0.35]));
-            }
+        window.add(page);
+
+        if (!this.sGlass)
+            return;
+
+        const groupLw = new Adw.PreferencesGroup({
+            title: _('LaunchWindow (macOS Tahoe Apps)'),
+            description: _('Floating Liquid Glass Applications window replacing the App Grid'),
         });
-        groupLook.add(transRow);
+        page.add(groupLw);
+
+        this._switchRow(groupLw, this.sGlass, 'enable-launchwindow',
+            _('Enable LaunchWindow'),
+            _('Open floating Liquid Glass Apps window from the Dock and Super+A'));
+
+        const lwModes = ['scroll', 'page', 'list'];
+        const lwViewRow = new Adw.ComboRow({
+            title: _('Default View Mode'),
+            subtitle: _('Scroll grid, horizontal pages, or flowing list view'),
+            model: Gtk.StringList.new([
+                _('Scroll Grid View'),
+                _('Page View'),
+                _('Flowing List View'),
+            ]),
+        });
+        const curViewIdx = lwModes.indexOf(this.sGlass.get_string('launchwindow-view-mode'));
+        lwViewRow.set_selected(curViewIdx >= 0 ? curViewIdx : 0);
+        lwViewRow.connect('notify::selected', r => {
+            this.sGlass.set_string('launchwindow-view-mode', lwModes[r.get_selected()] || 'scroll');
+        });
+        groupLw.add(lwViewRow);
+
+        const lwSortRow = new Adw.ComboRow({
+            title: _('Sort Order'),
+            subtitle: _('Order of applications inside LaunchWindow'),
+            model: Gtk.StringList.new([
+                _('Custom Order (Drag and Drop)'),
+                _('Alphabetical (A-Z)'),
+                _('Most Used'),
+            ]),
+        });
+        lwSortRow.set_selected(this.sGlass.get_int('launchwindow-sort-mode'));
+        lwSortRow.connect('notify::selected', r => {
+            this.sGlass.set_int('launchwindow-sort-mode', r.get_selected());
+        });
+        groupLw.add(lwSortRow);
+
+        this._switchRow(groupLw, this.sGlass, 'launchwindow-show-categories',
+            _('Show Category Folder Chips'),
+            _('Display All Apps and folder category pills below the search bar'));
+
+        this._scaleRow(groupLw, {
+            title: _('Columns'),
+            subtitle: _('Number of columns in LaunchWindow (0 = Auto)'),
+            min: 0, max: 10, step: 1, digits: 0,
+            value: this.sGlass.get_int('launchwindow-columns'),
+            onChange: v => this.sGlass.set_int('launchwindow-columns', Math.round(v)),
+        });
+
+        this._scaleRow(groupLw, {
+            title: _('Rows per Page (Page View)'),
+            subtitle: _('Number of rows per page in Page View (0 = Auto)'),
+            min: 0, max: 8, step: 1, digits: 0,
+            value: this.sGlass.get_int('launchwindow-rows'),
+            onChange: v => this.sGlass.set_int('launchwindow-rows', Math.round(v)),
+        });
+
+        this._scaleRow(groupLw, {
+            title: _('Window Width (%)'),
+            subtitle: _('Percentage of screen width'),
+            min: 50, max: 90, step: 2, digits: 0,
+            value: this.sGlass.get_int('launchwindow-width-scale'),
+            onChange: v => this.sGlass.set_int('launchwindow-width-scale', Math.round(v)),
+        });
+
+        this._scaleRow(groupLw, {
+            title: _('Window Height (%)'),
+            subtitle: _('Percentage of screen height'),
+            min: 50, max: 90, step: 2, digits: 0,
+            value: this.sGlass.get_int('launchwindow-height-scale'),
+            onChange: v => this.sGlass.set_int('launchwindow-height-scale', Math.round(v)),
+        });
+
+        this._scaleRow(groupLw, {
+            title: _('Gaussian Blur'),
+            subtitle: _('Gaussian blur radius behind LaunchWindow (0 = Clear Liquid Glass)'),
+            min: 0, max: 64, step: 2, digits: 0,
+            value: this.sGlass.get_int('launchwindow-blur-radius'),
+            onChange: v => this.sGlass.set_int('launchwindow-blur-radius', Math.round(v)),
+        });
+
+        this._scaleRow(groupLw, {
+            title: _('Glass Tint Strength'),
+            subtitle: _('Dark glass tint contrast behind app labels'),
+            min: 0.0, max: 0.85, step: 0.02, digits: 2,
+            value: this.sGlass.get_double('launchwindow-tint-strength'),
+            onChange: v => this.sGlass.set_double('launchwindow-tint-strength', v),
+        });
+
+        const groupBg = new Adw.PreferencesGroup({
+            title: _('Overview Wallpaper Background'),
+            description: _('Blurred desktop wallpaper behind Overview window previews'),
+        });
+        page.add(groupBg);
+
+        this._switchRow(groupBg, this.sGlass, 'app-grid-wallpaper-bg',
+            _('Show Wallpaper Background'),
+            _('Replace flat dark overview background with your blurred desktop wallpaper'));
+
+        this._scaleRow(groupBg, {
+            title: _('Wallpaper Blur'),
+            subtitle: _('Blur sigma applied to the overview wallpaper'),
+            min: 0, max: 100, step: 2, digits: 0,
+            value: this.sGlass.get_int('app-grid-bg-blur'),
+            onChange: v => this.sGlass.set_int('app-grid-bg-blur', Math.round(v)),
+        });
+
+        this._scaleRow(groupBg, {
+            title: _('Wallpaper Brightness'),
+            subtitle: _('Brightness of the blurred overview wallpaper'),
+            min: 0.2, max: 1.0, step: 0.05, digits: 2,
+            value: this.sGlass.get_double('app-grid-bg-brightness'),
+            onChange: v => this.sGlass.set_double('app-grid-bg-brightness', v),
+        });
+
+        const groupMode = new Adw.PreferencesGroup({
+            title: _('Fallback Full-Screen Grid (when LaunchWindow is off)'),
+            description: _('macOS Launchpad and V-Shell style overview grid layout'),
+        });
+        page.add(groupMode);
+
+        this._switchRow(groupMode, this.sGlass, 'enable-v-app-grid',
+            _('Enable V-Shell App Grid'),
+            _('Customize columns, rows, icon size, active folders, sorting, and wallpaper background'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-apple-style',
+            _('Liquid Glass Styling'),
+            _('Squircle glass folders, hover pills, and pill search bar'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-active-previews',
+            _('Active Folder Previews'),
+            _('Interactive clickable app icons inside folder tiles'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-hide-ws-thumbnails',
+            _('Hide Workspace Thumbnails in App Grid'),
+            _('Expand the app grid vertically like macOS Launchpad'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-show-page-arrows',
+            _('Show Page Navigation Arrows'),
+            _('Show left and right arrows beside the app grid'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-hide-page-indicators',
+            _('Hide Page Indicators'),
+            _('Hide pagination dots at the bottom of the app grid'));
+
+        const groupBehavior = new Adw.PreferencesGroup({
+            title: _('Sorting and Labels'),
+        });
+        page.add(groupBehavior);
+
+        const orderRow = new Adw.ComboRow({
+            title: _('Sort Order'),
+            subtitle: _('How apps and folders are ordered in the grid'),
+            model: Gtk.StringList.new([
+                _('Custom (Drag and Drop)'),
+                _('Alphabetical (Folders First)'),
+                _('Alphabetical (Folders Last)'),
+                _('Frequent Usage'),
+            ]),
+        });
+        orderRow.set_selected(this.sGlass.get_int('app-grid-order'));
+        orderRow.connect('notify::selected', r => {
+            this.sGlass.set_int('app-grid-order', r.get_selected());
+        });
+        groupBehavior.add(orderRow);
+
+        const namesRow = new Adw.ComboRow({
+            title: _('App Labels'),
+            subtitle: _('How multi-word app names are displayed'),
+            model: Gtk.StringList.new([
+                _('Single Line (Expand on Hover)'),
+                _('Always Full Multi-line'),
+                _('Show Only on Hover'),
+            ]),
+        });
+        namesRow.set_selected(this.sGlass.get_int('app-grid-names-mode'));
+        namesRow.connect('notify::selected', r => {
+            this.sGlass.set_int('app-grid-names-mode', r.get_selected());
+        });
+        groupBehavior.add(namesRow);
+
+        const groupLayout = new Adw.PreferencesGroup({
+            title: _('Grid Dimensions and Sizing'),
+            description: _('Set 0 for automatic sizing'),
+        });
+        page.add(groupLayout);
+
+        this._scaleRow(groupLayout, {
+            title: _('Columns per Page'),
+            subtitle: _('Number of app columns per page (0 = Auto)'),
+            min: 0, max: 12, step: 1, digits: 0,
+            value: this.sGlass.get_int('app-grid-columns'),
+            onChange: v => this.sGlass.set_int('app-grid-columns', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Rows per Page'),
+            subtitle: _('Number of app rows per page (0 = Auto)'),
+            min: 0, max: 8, step: 1, digits: 0,
+            value: this.sGlass.get_int('app-grid-rows'),
+            onChange: v => this.sGlass.set_int('app-grid-rows', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Icon Size'),
+            subtitle: _('App icon size in pixels (0 = Auto)'),
+            min: 0, max: 144, step: 4, digits: 0,
+            value: this.sGlass.get_int('app-grid-icon-size'),
+            onChange: v => this.sGlass.set_int('app-grid-icon-size', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Grid Spacing'),
+            subtitle: _('Space between icons in pixels'),
+            min: 8, max: 64, step: 2, digits: 0,
+            value: this.sGlass.get_int('app-grid-spacing'),
+            onChange: v => this.sGlass.set_int('app-grid-spacing', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Page Width (%)'),
+            subtitle: _('Horizontal screen width used by the app grid'),
+            min: 50, max: 100, step: 5, digits: 0,
+            value: this.sGlass.get_int('app-grid-page-width-scale'),
+            onChange: v => this.sGlass.set_int('app-grid-page-width-scale', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Page Height (%)'),
+            subtitle: _('Vertical height used by the app grid'),
+            min: 50, max: 100, step: 5, digits: 0,
+            value: this.sGlass.get_int('app-grid-page-height-scale'),
+            onChange: v => this.sGlass.set_int('app-grid-page-height-scale', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Search Bar Width'),
+            subtitle: _('Width of the overview search entry in pixels'),
+            min: 240, max: 960, step: 20, digits: 0,
+            value: this.sGlass.get_int('app-grid-search-width'),
+            onChange: v => this.sGlass.set_int('app-grid-search-width', Math.round(v)),
+        });
     }
 
     _buildTopBarPage(window) {
@@ -927,7 +1114,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         this.sLintel.connect('changed::system-menu-icon', () => {
             const val = this.sLintel.get_string('system-menu-icon');
-            syncGreeterPrefs({'system-menu-icon': val});
+            this._syncLoginScreen();
             previewRow.set_subtitle(this._formatLogoSubtitle(val));
             this._updateLogoPreview(previewImg, val);
             updateActiveDistro(val);
@@ -999,7 +1186,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         const setGlass = (suffix, val, isInt = false) => {
             if (!this.sGlass)
                 return;
-            for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd']) {
+            for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd', 'desktop-menu']) {
                 const key = `${prefix}-${suffix}`;
                 if (this._hasKey(this.sGlass, key)) {
                     if (isInt)
@@ -1014,7 +1201,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         const keepAuto = curAcc === 'auto' || curAcc === '' || curAcc === 'system';
 
         if (presetId === 'tahoe-crystal') {
-            setGlass('blur-radius', 4, true);
+            setGlass('blur-radius', 0, true);
             setGlass('tint-strength', 0.06);
             setGlass('saturation', 1.0);
             setGlass('brightness', 1.0);
@@ -1046,10 +1233,24 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         if (this.sMaster)
             this.sMaster.set_string('glass-preset', presetId);
+        this._syncLoginScreen();
     }
 
     _setAccentColor(hexCode) {
         if (this.sMaster)
             this.sMaster.set_string('accent-color', hexCode);
+        this._syncLoginScreen();
+    }
+
+    _syncLoginScreen() {
+        try {
+            return exportGreeterSnapshot({
+                masterSettings: this.sMaster,
+                glassSettings: this.sGlass,
+                topbarSettings: this.sLintel,
+            });
+        } catch (_e) {
+            return false;
+        }
     }
 }

@@ -3,6 +3,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as DateMenu from 'resource:///org/gnome/shell/ui/dateMenu.js';
 import { UIManager } from './uiManager.js';
+import { isActorValid } from './actors.js';
 const PANEL_MENU_PREFIX = 'panel-menu';
 const LEGACY_KEYS = {
     keyboard: 'enable-keyboard-menu-glass',
@@ -134,10 +135,12 @@ export class PanelMenuManager {
             try { menu.disconnect(entry.openSignalId); } catch (_e) {}
         }
         try {
-            menu.actor?.remove_style_class_name?.('fluid-glass-status-menu');
+            if (isActorValid(menu.actor))
+                menu.actor.remove_style_class_name?.('fluid-glass-status-menu');
         } catch (_e) {}
         try {
-            menu.box?.remove_style_class_name?.('fluid-glass-extra-status-menu-content');
+            if (isActorValid(menu.box))
+                menu.box.remove_style_class_name?.('fluid-glass-extra-status-menu-content');
         } catch (_e) {}
     }
 

@@ -128,7 +128,7 @@ export class DialogManager {
             owner: 'dialogManager',
             outline: 'panel-menu',
             cornerRadius,
-            blurRadius: s ? s.get_int('panel-menu-blur-radius') : 4,
+            blurRadius: s ? s.get_int('panel-menu-blur-radius') : 0,
             tintColor: s ? s.get_string('panel-menu-tint-color') : '#ffffff',
             tintStrength: s ? s.get_double('panel-menu-tint-strength') : 0.04,
             brightness: s ? s.get_double('panel-menu-brightness') : 1.0,
@@ -283,7 +283,7 @@ export class DialogManager {
             }
         }
 
-        if (menu.sourceActor && Main.panel?.contains?.(menu.sourceActor))
+        if (menu.sourceActor && isActorValid(menu.sourceActor) && Main.panel?.contains?.(menu.sourceActor))
             return true;
 
         const actor = menu.actor;

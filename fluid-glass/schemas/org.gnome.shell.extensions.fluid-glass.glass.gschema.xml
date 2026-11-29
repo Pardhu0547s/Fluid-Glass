@@ -30,7 +30,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="dock-blur-radius" type="i">
-      <default>4</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="dock-brightness" type="d">
@@ -126,7 +126,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="menu-blur-radius" type="i">
-      <default>10</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="enable-keyboard-menu-glass" type="b">
@@ -245,7 +245,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="panel-menu-blur-radius" type="i">
-      <default>10</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="panel-menu-brightness" type="d">
@@ -373,7 +373,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="notification-blur-radius" type="i">
-      <default>10</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="notification-corner-radius" type="d">
@@ -455,7 +455,7 @@
       <description>Which text color to settle on when the background does not clearly favour either one: "auto", "light" or "dark".</description>
     </key>
     <key name="quick-settings-sample-per-element" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Sample per element</summary>
     </key>
     <key name="quick-settings-sample-interval-ms" type="i">
@@ -472,15 +472,15 @@
       <description>How strongly quick-settings-tint-color is applied. Independent of quick-settings-toggle-tint-strength.</description>
     </key>
     <key name="quick-settings-blur-radius" type="i">
-      <default>5</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="quick-settings-corner-radius" type="d">
-      <default>42.0</default>
+      <default>24.0</default>
       <summary>Corner radius</summary>
     </key>
     <key name="quick-settings-glass-expand" type="i">
-      <default>12</default>
+      <default>4</default>
       <summary>Glass expand pixels</summary>
     </key>
     <key name="quick-settings-y-offset" type="i">
@@ -548,7 +548,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="osd-blur-radius" type="i">
-      <default>5</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="osd-corner-radius" type="d">
@@ -618,7 +618,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="application-blur-radius" type="i">
-      <default>12</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="application-corner-radius" type="d">
@@ -659,7 +659,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="desktop-menu-blur-radius" type="i">
-      <default>8</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="desktop-menu-corner-radius" type="d">
@@ -750,7 +750,7 @@
     </key>
 
     <key name="glass-specular-intensity" type="d">
-      <default>0.22</default>
+      <default>0.0</default>
       <summary>Specular intensity</summary>
       <description>The brightness of specular highlights on the glass surface.</description>
     </key>
@@ -852,7 +852,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="top-bar-blur-radius" type="i">
-      <default>5</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="top-bar-corner-radius" type="d">
@@ -997,7 +997,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="desktop-widget-blur-radius" type="i">
-      <default>8</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="desktop-widget-corner-radius" type="d">
@@ -1086,7 +1086,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="glass-clock-blur-radius" type="i">
-      <default>2</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="glass-clock-brightness" type="d">
@@ -1202,7 +1202,7 @@
       <summary>Tint strength</summary>
     </key>
     <key name="launcher-blur-radius" type="i">
-      <default>12</default>
+      <default>0</default>
       <summary>Blur radius</summary>
     </key>
     <key name="launcher-corner-radius" type="d">
@@ -1430,6 +1430,157 @@
     <key name="launcher-outline-color" type="s">
       <default>"#000000"</default>
       <summary>Outline color on Launcher (Hex)</summary>
+    </key>
+    <key name="enable-v-app-grid" type="b">
+      <default>true</default>
+      <summary>Enable V-Shell style App Grid</summary>
+    </key>
+    <key name="app-grid-columns" type="i">
+      <default>6</default>
+      <range min="0" max="12"/>
+      <summary>App Grid columns per page (0 = Auto)</summary>
+    </key>
+    <key name="app-grid-rows" type="i">
+      <default>3</default>
+      <range min="0" max="8"/>
+      <summary>App Grid rows per page (0 = Auto)</summary>
+    </key>
+    <key name="app-grid-icon-size" type="i">
+      <default>0</default>
+      <range min="0" max="144"/>
+      <summary>App Grid max icon size in pixels (0 = Auto)</summary>
+    </key>
+    <key name="app-grid-spacing" type="i">
+      <default>20</default>
+      <range min="8" max="64"/>
+      <summary>App Grid spacing in pixels</summary>
+    </key>
+    <key name="app-grid-active-previews" type="b">
+      <default>false</default>
+      <summary>Show clickable active app previews inside folder icons</summary>
+    </key>
+    <key name="app-grid-search-width" type="i">
+      <default>340</default>
+      <range min="240" max="960"/>
+      <summary>Overview search bar width</summary>
+    </key>
+    <key name="app-grid-hide-page-indicators" type="b">
+      <default>false</default>
+      <summary>Hide App Grid page indicator dots</summary>
+    </key>
+    <key name="app-grid-apple-style" type="b">
+      <default>true</default>
+      <summary>Apply Apple Launchpad Liquid Glass styling to the App Grid</summary>
+    </key>
+    <key name="app-grid-wallpaper-bg" type="b">
+      <default>true</default>
+      <summary>Show blurred desktop wallpaper behind the App Grid</summary>
+    </key>
+    <key name="app-grid-bg-blur" type="i">
+      <default>40</default>
+      <range min="0" max="100"/>
+      <summary>App Grid wallpaper blur radius</summary>
+    </key>
+    <key name="app-grid-bg-brightness" type="d">
+      <default>0.75</default>
+      <range min="0.2" max="1.0"/>
+      <summary>App Grid wallpaper brightness</summary>
+    </key>
+    <key name="app-grid-page-width-scale" type="i">
+      <default>72</default>
+      <range min="50" max="100"/>
+      <summary>App Grid page width percentage</summary>
+    </key>
+    <key name="app-grid-page-height-scale" type="i">
+      <default>92</default>
+      <range min="50" max="100"/>
+      <summary>App Grid page height percentage</summary>
+    </key>
+    <key name="app-grid-order" type="i">
+      <default>0</default>
+      <range min="0" max="3"/>
+      <summary>App Grid sort order (0=Custom, 1=A-Z Folders First, 2=A-Z Folders Last, 3=Usage)</summary>
+    </key>
+    <key name="app-grid-names-mode" type="i">
+      <default>1</default>
+      <range min="0" max="2"/>
+      <summary>App label mode (0=Single line expand on hover, 1=Multi-line, 2=Show on hover)</summary>
+    </key>
+    <key name="app-grid-show-page-arrows" type="b">
+      <default>true</default>
+      <summary>Show left/right page navigation arrows in App Grid</summary>
+    </key>
+    <key name="app-grid-hide-ws-thumbnails" type="b">
+      <default>false</default>
+      <summary>Hide workspace thumbnails in App Grid view</summary>
+    </key>
+    <key name="enable-launchwindow" type="b">
+      <default>true</default>
+      <summary>Replace App Grid with floating Liquid Glass LaunchWindow</summary>
+    </key>
+    <key name="launchwindow-view-mode" type="s">
+      <default>"scroll"</default>
+      <summary>LaunchWindow layout mode ("scroll" or "page")</summary>
+    </key>
+    <key name="launchwindow-sort-mode" type="i">
+      <default>1</default>
+      <range min="0" max="2"/>
+      <summary>LaunchWindow sort mode (0=Custom, 1=A-Z, 2=Most Used)</summary>
+    </key>
+    <key name="launchwindow-show-categories" type="b">
+      <default>true</default>
+      <summary>Show folder category chips bar in LaunchWindow</summary>
+    </key>
+    <key name="launchwindow-columns" type="i">
+      <default>0</default>
+      <range min="0" max="10"/>
+      <summary>LaunchWindow columns (0 = Auto)</summary>
+    </key>
+    <key name="launchwindow-rows" type="i">
+      <default>0</default>
+      <range min="0" max="8"/>
+      <summary>LaunchWindow rows per page in Page View (0 = Auto)</summary>
+    </key>
+    <key name="launchwindow-width-scale" type="i">
+      <default>70</default>
+      <range min="50" max="90"/>
+      <summary>LaunchWindow width percentage of screen</summary>
+    </key>
+    <key name="launchwindow-height-scale" type="i">
+      <default>74</default>
+      <range min="50" max="90"/>
+      <summary>LaunchWindow height percentage of screen</summary>
+    </key>
+    <key name="launchwindow-blur-radius" type="i">
+      <default>0</default>
+      <range min="0" max="64"/>
+      <summary>LaunchWindow Liquid Glass Gaussian blur radius</summary>
+    </key>
+    <key name="launchwindow-tint-strength" type="d">
+      <default>0.22</default>
+      <range min="0.0" max="0.85"/>
+      <summary>LaunchWindow dark glass tint strength</summary>
+    </key>
+    <key name="launchwindow-custom-order" type="as">
+      <default>[]</default>
+      <summary>LaunchWindow custom application ordering</summary>
+    </key>
+    <key name="launchwindow-exclusive-folders" type="b">
+      <default>false</default>
+      <summary>Hide apps assigned to category folders from All Apps</summary>
+    </key>
+    <key name="launchwindow-folder-sort" type="i">
+      <default>0</default>
+      <range min="0" max="1"/>
+      <summary>LaunchWindow folder chip sort mode (0=Custom, 1=A-Z)</summary>
+    </key>
+    <key name="launchwindow-folder-order" type="as">
+      <default>[]</default>
+      <summary>LaunchWindow custom folder chip ordering</summary>
+    </key>
+    <key name="launchwindow-icon-style" type="s">
+      <default>"default"</default>
+      <summary>Unused legacy LaunchWindow icon style key</summary>
     </key>
   </schema>
 </schemalist>

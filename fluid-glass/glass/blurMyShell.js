@@ -11,7 +11,6 @@ const PARTS = [
     { name: 'popups', schema: 'popup', keys: POPUP_GLASS_KEYS, conflict: 'blur-my-shell-popup-blur' },
     { name: 'panel', schema: 'panel', keys: ['top-bar-style'], conflict: 'blur-my-shell-panel-blur' },
     { name: 'dock', schema: 'dash-to-dock', keys: ['enable-dock-glass'], conflict: 'blur-my-shell-dock-blur' },
-    { name: 'applications', schema: 'applications', keys: ['enable-application-glass'], conflict: 'blur-my-shell-applications-blur' },
 ];
 
 function hasGlass(settings, keys) {

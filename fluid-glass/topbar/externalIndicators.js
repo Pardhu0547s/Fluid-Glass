@@ -40,9 +40,23 @@ export class ExternalIndicators {
 
     release() {
         this._teardown();
+        this._suppressCorruptedDuplicateNetwork();
         const container = PanelAdapter.containerOf(PanelAdapter.quickSettings);
         if (container && !container.visible)
             container.show();
+    }
+
+    _suppressCorruptedDuplicateNetwork() {
+        const qs = PanelAdapter.quickSettings;
+        if (!qs?._network || !qs?._bluetooth)
+            return;
+        if (qs._network !== qs._bluetooth && qs._network.constructor === qs._bluetooth.constructor) {
+            qs._bluetooth.visible = false;
+            for (const child of qs._bluetooth.get_children?.() ?? [])
+                child.visible = false;
+            for (const item of qs._bluetooth.quickSettingsItems ?? [])
+                item.visible = false;
+        }
     }
 
     destroy() {

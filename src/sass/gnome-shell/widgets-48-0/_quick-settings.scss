@@ -32,7 +32,6 @@ $toggle_shadow: if($trans =='true', inset 0 0 4px rgba(white, 0.35), 0 5px 10px 
 
 .quick-toggle, .quick-toggle-has-menu {
   min-width: 0;
-  max-width: none;
   min-height: 36px;
   height: 36px;
   border: none;
@@ -141,8 +140,7 @@ $toggle_shadow: if($trans =='true', inset 0 0 4px rgba(white, 0.35), 0 5px 10px 
   }
 
   & .quick-toggle {
-    min-width: auto;
-    max-width: auto;
+    min-width: 0;
     min-height: 36px;
     height: 36px;
     padding: 0 4px 0 10px !important;

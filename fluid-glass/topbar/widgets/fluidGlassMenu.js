@@ -15,7 +15,7 @@ const PRESETS = [
     {
         id: 'tahoe-crystal',
         title: _('Tahoe Crystal'),
-        blur: 4,
+        blur: 0,
         tint: 0.06,
         sat: 1.0,
         bright: 1.0,
@@ -180,10 +180,10 @@ export const FluidGlassMenu = GObject.registerClass({
         matHeader.add_style_class_name('fluid-glass-status-section-title');
         this.menu.addMenuItem(matHeader);
 
-        const currentBlur = this._glassSettings?.get_int('dock-blur-radius') || 10;
+        const currentBlur = this._glassSettings?.get_int('dock-blur-radius') ?? 0;
         this._blurSlider = new SliderItem(
             _('Blur Radius'),
-            4, 32,
+            0, 32,
             currentBlur,
             v => `${Math.round(v)}px`,
             v => {
@@ -288,7 +288,7 @@ export const FluidGlassMenu = GObject.registerClass({
     _setGlassInt(suffix, val) {
         if (!this._glassSettings)
             return;
-        for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd']) {
+        for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd', 'desktop-menu']) {
             const k = `${prefix}-${suffix}`;
             if (this._glassSettings.settings_schema.has_key(k))
                 this._glassSettings.set_int(k, val);
@@ -298,7 +298,7 @@ export const FluidGlassMenu = GObject.registerClass({
     _setGlassDouble(suffix, val) {
         if (!this._glassSettings)
             return;
-        for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd']) {
+        for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd', 'desktop-menu']) {
             const k = `${prefix}-${suffix}`;
             if (this._glassSettings.settings_schema.has_key(k))
                 this._glassSettings.set_double(k, val);

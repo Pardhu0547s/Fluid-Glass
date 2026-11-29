@@ -8,8 +8,9 @@ import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {_} from '../i18n.js';
 
-export const CCTile = GObject.registerClass(
-class CCTile extends St.Button {
+export const CCTile = GObject.registerClass({
+    GTypeName: 'FluidGlass_CCTile',
+}, class CCTile extends St.Button {
     _init(iconName, title, styleClass = '') {
         const classes = ['fluid-glass-cc-tile', styleClass]
             .filter(Boolean).join(' ');
@@ -121,6 +122,7 @@ function _sfIcon(filename, fallbackName = '') {
 }
 
 export const CCMediaCard = GObject.registerClass({
+    GTypeName: 'FluidGlass_CCMediaCard',
     Signals: {
         previous: {},
         'play-pause': {},
@@ -273,6 +275,7 @@ class CCMediaCard extends St.BoxLayout {
 });
 
 export const CCSlider = GObject.registerClass({
+    GTypeName: 'FluidGlass_CCSlider',
     Signals: {
         'moved': {param_types: [GObject.TYPE_DOUBLE]},
         'icon-clicked': {},

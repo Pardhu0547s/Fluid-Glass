@@ -97,6 +97,7 @@ export class FluidGlassNotificationCenter {
         this._enabled = false;
         this._adaptive = null;
         this._glassSettingsIds = [];
+        this._masterSettingsIds = [];
     }
 
     get isOpen() {
@@ -270,30 +271,17 @@ export class FluidGlassNotificationCenter {
         this._syncNotifications();
         this._position();
 
-        try {
-            this._glassHandle = attachMultiRegionGlass(
-                this._column,
-                () => this._getVisibleGlassTargets(),
-                {
-                    owner: 'notificationCenter',
-                    cornerRadius: 24.0,
-                    blurRadius: 10,
-                    tintColor: '#ffffff',
-                    tintStrength: 0.12,
-                }
-            );
-        } catch (e) {
-            logError(e, 'fluid-glass: attachMultiRegionGlass notificationCenter');
-        }
+        this._rebuildGlass();
 
         this._adaptive = new AdaptiveClassContrast({
             label: 'notificationCenter',
             logger: console,
-            perElement: false,
-            intervalMs: 320,
+            perElement: true,
+            intervalMs: 280,
             lightClass: 'fluid-glass-nc-light',
             darkClass: 'fluid-glass-nc-dark',
-            getTargets: () => (this._column ? [this._column] : []),
+            getRoot: () => this._column,
+            getTargets: () => this._getAdaptiveTargets(),
             getGlasses: () => (this._glassHandle?.glass ? [this._glassHandle.glass] : []),
             fallbackIsDark: () => this._isSystemDark(),
             getEnabled: () => this._isAdaptiveTextEnabled(),
@@ -327,11 +315,140 @@ export class FluidGlassNotificationCenter {
                 if (glassSettings.settings_schema.has_key(k))
                     this._glassSettingsIds.push(glassSettings.connect(`changed::${k}`, onAdaptiveSetting));
             }
+
+            const updateGlassParams = () => {
+                if (!this._glassHandle)
+                    return;
+                const cornerRadius = glassSettings.get_double('notification-corner-radius') || 24.0;
+                this._glassHandle.update({
+                    blurRadius: glassSettings.get_int('notification-blur-radius'),
+                    tintColor: glassSettings.get_string('notification-tint-color') || '#ffffff',
+                    tintStrength: glassSettings.get_double('notification-tint-strength'),
+                    brightness: glassSettings.get_double('notification-brightness'),
+                    contrast: glassSettings.get_double('notification-contrast'),
+                    saturation: glassSettings.get_double('notification-saturation'),
+                    cornerRadius,
+                    getCornerRadius: (item, uw, uh) => {
+                        if (item.has_style_class_name?.('fluid-glass-nc-edit-button') ||
+                            item.has_style_class_name?.('fluid-glass-nc-clear-button'))
+                            return Math.min(uw, uh) * 0.5;
+                        return Math.min(cornerRadius, 24.0);
+                    },
+                });
+            };
+            for (const k of [
+                'notification-blur-radius',
+                'notification-tint-color',
+                'notification-tint-strength',
+                'notification-brightness',
+                'notification-contrast',
+                'notification-saturation',
+                'notification-corner-radius',
+            ]) {
+                if (glassSettings.settings_schema.has_key(k))
+                    this._glassSettingsIds.push(glassSettings.connect(`changed::${k}`, updateGlassParams));
+            }
+            if (glassSettings.settings_schema.has_key('enable-notification-glass')) {
+                this._glassSettingsIds.push(
+                    glassSettings.connect('changed::enable-notification-glass', () => this._rebuildGlass())
+                );
+            }
         }
+
+        const masterSettings = this._extension?.getMasterSettings?.();
+        if (masterSettings?.settings_schema?.has_key?.('enable-glass-shaders')) {
+            this._masterSettingsIds.push(
+                masterSettings.connect('changed::enable-glass-shaders', () => this._rebuildGlass())
+            );
+        }
+    }
+
+    _rebuildGlass() {
+        if (this._glassHandle) {
+            try {
+                this._glassHandle.destroy();
+            } catch (_e) {}
+            this._glassHandle = null;
+        }
+
+        const masterSettings = this._extension?.getMasterSettings?.();
+        const glassSettings = this._extension?.getGlassSettings?.();
+        const shadersEnabled = masterSettings?.get_boolean?.('enable-glass-shaders') ?? true;
+        const ncGlassEnabled = glassSettings?.settings_schema?.has_key?.('enable-notification-glass')
+            ? glassSettings.get_boolean('enable-notification-glass')
+            : true;
+        if (!shadersEnabled || !ncGlassEnabled || !this._column)
+            return;
+
+        const blurRadius = glassSettings?.get_int('notification-blur-radius') ?? 0;
+        const tintColor = glassSettings?.get_string('notification-tint-color') || '#ffffff';
+        const tintStrength = glassSettings?.get_double('notification-tint-strength') ?? 0.06;
+        const brightness = glassSettings?.get_double('notification-brightness') ?? 1.0;
+        const contrast = glassSettings?.get_double('notification-contrast') ?? 1.0;
+        const saturation = glassSettings?.get_double('notification-saturation') ?? 1.0;
+        const cornerRadius = glassSettings?.get_double('notification-corner-radius') || 24.0;
+
+        try {
+            this._glassHandle = attachMultiRegionGlass(
+                this._column,
+                () => this._getVisibleGlassTargets(),
+                {
+                    owner: 'notificationCenter',
+                    outline: 'notification',
+                    extensionPath: this._extension?.path,
+                    settings: glassSettings,
+                    cornerRadius,
+                    blurRadius,
+                    tintColor,
+                    tintStrength,
+                    brightness,
+                    contrast,
+                    saturation,
+                    getCornerRadius: (item, uw, uh) => {
+                        if (item.has_style_class_name?.('fluid-glass-nc-edit-button') ||
+                            item.has_style_class_name?.('fluid-glass-nc-clear-button'))
+                            return Math.min(uw, uh) * 0.5;
+                        return Math.min(cornerRadius, 24.0);
+                    },
+                }
+            );
+            if (this._open)
+                this._glassHandle?.show();
+        } catch (e) {
+            logError(e, 'fluid-glass: attachMultiRegionGlass notificationCenter');
+        }
+    }
+
+    _isWithinScrollViewport(actor) {
+        if (!actor || !this._columnScroll || !this._columnScroll.mapped)
+            return true;
+        const [, sy] = this._columnScroll.get_transformed_position();
+        const [, sh] = this._columnScroll.get_size();
+        if (!Number.isFinite(sy) || !(sh > 1))
+            return true;
+        const [, ay] = actor.get_transformed_position();
+        const [, ah] = actor.get_size();
+        if (!Number.isFinite(ay) || !(ah > 0))
+            return true;
+        return (ay + ah) > (sy + 2) && ay < (sy + sh - 2);
+    }
+
+    _getAdaptiveTargets() {
+        const targets = [];
+        if (this._header?.visible)
+            targets.push(this._header);
+        for (const item of this._getVisibleGlassTargets()) {
+            if (item !== this._clearButton)
+                targets.push(item);
+        }
+        return targets;
     }
 
     _getVisibleGlassTargets() {
         const targets = [];
+
+        if (this._header?.visible && this._clearButton?.visible && this._isWithinScrollViewport(this._clearButton))
+            targets.push(this._clearButton);
 
         if (this._notificationScroll?.visible) {
             for (const message of this._notificationMessages.keys()) {
@@ -340,7 +457,8 @@ export class FluidGlassNotificationCenter {
                 if (message.has_style_pseudo_class('second-in-stack') ||
                     message.has_style_pseudo_class('lower-in-stack'))
                     continue;
-                targets.push(message);
+                if (this._isWithinScrollViewport(message))
+                    targets.push(message);
             }
         }
 
@@ -350,14 +468,14 @@ export class FluidGlassNotificationCenter {
             const card = slot._lintelWidget?.visible
                 ? slot._lintelWidget
                 : slot._lintelPlaceholder;
-            if (card && card.visible)
+            if (card && card.visible && this._isWithinScrollViewport(card))
                 targets.push(card);
         }
 
-        if (this._gallery?.visible)
+        if (this._gallery?.visible && this._isWithinScrollViewport(this._gallery))
             targets.push(this._gallery);
 
-        if (this._editButton?.visible)
+        if (this._editButton?.visible && this._isWithinScrollViewport(this._editButton))
             targets.push(this._editButton);
 
         return targets;
@@ -913,6 +1031,10 @@ export class FluidGlassNotificationCenter {
         }
         this._gallery.visible = this._editing && disabled.length > 0;
         this._position();
+        if (this._open && this._adaptive?.isEnabled()) {
+            this._adaptive.applyPending(this._getAdaptiveTargets());
+            this._adaptive.invalidate();
+        }
     }
 
     _moveWidget(id, delta) {
@@ -944,6 +1066,10 @@ export class FluidGlassNotificationCenter {
             this._syncSlot(slot);
         this._gallery.visible = editing && this._gallery.get_n_children() > 0;
         this._position();
+        if (this._open && this._adaptive?.isEnabled()) {
+            this._adaptive.applyPending(this._getAdaptiveTargets());
+            this._adaptive.invalidate();
+        }
     }
 
     _refreshWidgets() {
@@ -1113,6 +1239,10 @@ export class FluidGlassNotificationCenter {
         for (const id of this._glassSettingsIds)
             gs?.disconnect(id);
         this._glassSettingsIds = [];
+        const ms = this._extension?.getMasterSettings?.();
+        for (const id of this._masterSettingsIds)
+            ms?.disconnect(id);
+        this._masterSettingsIds = [];
         this._glassHandle?.destroy();
         this._glassHandle = null;
         this._removeClockHook();

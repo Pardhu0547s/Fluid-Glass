@@ -22,6 +22,7 @@ import { AutoHide } from './autohide.js';
 import { Animator } from './animator.js';
 import { DockGlass } from './dockGlass.js';
 import { DockTooltip } from './dockTooltip.js';
+import { LaunchWindow } from '../glass/launchWindowManager.js';
 import {
   get_distance_sqr,
   get_distance,
@@ -737,6 +738,12 @@ export let Dock = GObject.registerClass(
             icon.connectObject(
               'button-press-event',
               () => {
+                if (LaunchWindow.instance?.isEnabled?.()) {
+                  if (Main.overview?.visible)
+                    Main.overview.hide();
+                  LaunchWindow.instance.toggle();
+                  return Clutter.EVENT_STOP;
+                }
                 let overview = Main.uiGroup
                   .get_children()
                   .find((c) => c.name == 'overviewGroup')

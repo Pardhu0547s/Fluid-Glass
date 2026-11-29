@@ -432,12 +432,21 @@ export const ToggleBackdropGlass = safeRegisterClass(paintNodeWithContext(class 
         this._composed = null;
         this._composeSerial = 0;
         this._composeBase = null;
+        this._serialAtMap = 0;
     }
 
     vfunc_map() {
         super.vfunc_map();
+        this._serialAtMap = this.reader?.copier?.lastCopy?.serial ?? 0;
         this.reader.show();
         this._relays.redrawArea();
+    }
+
+    backdropCopy() {
+        const copy = this.reader?.copier?.lastCopy;
+        if (!copy?.rect || copy.serial <= this._serialAtMap)
+            return null;
+        return { texture: copy.texture, rect: copy.rect };
     }
 
     vfunc_unmap() {

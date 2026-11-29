@@ -194,7 +194,7 @@ export class GlassHandle {
 
 function applyGlassParameters(glass, options) {
     const cornerRadius = options.cornerRadius ?? 22.0;
-    const blurRadius = options.blurRadius ?? 10;
+    const blurRadius = options.blurRadius ?? 0;
     const tintColor = options.tintColor ?? '#ffffff';
     const tintStrength = options.tintStrength ?? 0.12;
     const brightness = options.brightness ?? 1.0;

@@ -65,46 +65,46 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
 }
 
 .quick-settings {
-  min-width: 370px !important;
-  width: 370px !important;
-  max-width: 370px !important;
-  padding: 14px !important;
-  margin: 6px !important;
-  border-radius: 28px !important;
+  min-width: 308px !important;
+  width: 308px !important;
+  max-width: 308px !important;
+  padding: 8px !important;
+  margin: 4px !important;
+  border-radius: 24px !important;
   background-color: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  color: $lg_fg !important;
+  color: $lg_fg;
   transition: none !important;
   transition-duration: 0ms !important;
 
   .icon-button,
   .button {
-    color: $lg_fg !important;
+    color: $lg_fg;
     transition: none !important;
     transition-duration: 0ms !important;
   }
 }
 
 .quick-settings-grid {
-  min-width: 342px !important;
-  width: 342px !important;
-  max-width: 342px !important;
-  spacing-rows: 10px !important;
-  spacing-columns: 10px !important;
+  min-width: 292px !important;
+  width: 292px !important;
+  max-width: 292px !important;
+  spacing-rows: 7px !important;
+  spacing-columns: 7px !important;
   transition: none !important;
   transition-duration: 0ms !important;
 }
 
 .quick-toggle,
 .quick-toggle-has-menu {
-  color: $lg_fg !important;
+  color: $lg_fg;
   background-color: $lg_fill !important;
-  border: 1px solid if($lg_light, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.26)) !important;
+  border: 1px solid if($lg_light, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.24)) !important;
   border-radius: 9999px !important;
-  min-height: 52px !important;
-  height: 52px !important;
-  max-height: 52px !important;
+  min-height: 40px !important;
+  height: 40px !important;
+  max-height: 40px !important;
   min-width: 0 !important;
   box-shadow: $lg_glow !important;
   transition: none !important;
@@ -115,35 +115,35 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
     padding: 0 !important;
   }
   & .quick-toggle-title {
-    font-size: 13px !important;
-    font-weight: 700 !important;
-    color: $lg_fg !important;
+    font-size: 9pt !important;
+    font-weight: 600 !important;
+    color: $lg_fg;
   }
   & .quick-toggle-subtitle {
-    font-size: 11px !important;
+    font-size: 7.5pt !important;
     font-weight: 500 !important;
-    color: $lg_fg_dim !important;
+    color: $lg_fg_dim;
   }
 
   & .quick-toggle-icon {
-    background-color: if($lg_light, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.20)) !important;
+    background-color: if($lg_light, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.18)) !important;
     border: none !important;
     border-radius: 9999px !important;
-    min-width: 34px !important;
-    min-height: 34px !important;
-    width: 34px !important;
-    height: 34px !important;
-    icon-size: 16px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    width: 26px !important;
+    height: 26px !important;
+    icon-size: 14px !important;
     padding: 0 !important;
     margin: 0 !important;
-    color: $lg_fg !important;
+    color: $lg_fg;
   }
 
   & > StBoxLayout,
   &:ltr > StBoxLayout,
   &:rtl > StBoxLayout {
-    spacing: 10px !important;
-    padding: 0 4px !important;
+    spacing: 7px !important;
+    padding: 0 2px !important;
     margin: 0 !important;
   }
 
@@ -159,18 +159,19 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
   &:checked {
     background-color: if($lg_light, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.22)) !important;
     border-color: if($lg_light, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.36)) !important;
-    color: $lg_fg !important;
+    color: $lg_fg;
     box-shadow: $lg_glow_strong !important;
 
     & .quick-toggle-title {
-      color: $lg_fg !important;
+      color: $lg_fg;
     }
     & .quick-toggle-subtitle {
-      color: $lg_fg_dim !important;
+      color: $lg_fg_dim;
     }
     & .quick-toggle-icon {
       background-color: #ffffff !important;
       color: $lg_accent !important;
+      -st-icon-foreground-color: $lg_accent !important;
     }
 
     &:hover {
@@ -180,7 +181,7 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
 }
 
 .quick-toggle {
-  padding: 0 12px 0 8px !important;
+  padding: 0 9px 0 6px !important;
 }
 
 .quick-toggle-has-menu {
@@ -193,41 +194,42 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
     border: none !important;
     box-shadow: none !important;
     border-radius: 9999px 0 0 9999px !important;
-    padding: 0 4px 0 8px !important;
+    padding: 0 2px 0 6px !important;
     margin: 0 !important;
-    min-height: 52px !important;
-    height: 52px !important;
-    max-height: 52px !important;
+    min-height: 40px !important;
+    height: 40px !important;
+    max-height: 40px !important;
 
     & > StBoxLayout,
     &:ltr > StBoxLayout,
     &:rtl > StBoxLayout {
-      spacing: 10px !important;
-      padding: 0 2px !important;
+      spacing: 7px !important;
+      padding: 0 !important;
       margin: 0 !important;
     }
 
     .quick-toggle-icon {
-      background-color: if($lg_light, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.20)) !important;
+      background-color: if($lg_light, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.18)) !important;
       border: none !important;
       border-radius: 9999px !important;
       box-shadow: none !important;
-      min-width: 34px !important;
-      min-height: 34px !important;
-      width: 34px !important;
-      height: 34px !important;
-      icon-size: 16px !important;
+      min-width: 26px !important;
+      min-height: 26px !important;
+      width: 26px !important;
+      height: 26px !important;
+      icon-size: 14px !important;
       padding: 0 !important;
       margin: 0 !important;
-      color: $lg_fg !important;
+      color: $lg_fg;
     }
 
     &:checked .quick-toggle-icon {
       background-color: #ffffff !important;
       color: $lg_accent !important;
+      -st-icon-foreground-color: $lg_accent !important;
     }
     &:checked .quick-toggle-title {
-      color: $lg_fg !important;
+      color: $lg_fg;
     }
   }
 
@@ -238,6 +240,7 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
     & .quick-toggle .quick-toggle-icon {
       background-color: #ffffff !important;
       color: $lg_accent !important;
+      -st-icon-foreground-color: $lg_accent !important;
     }
   }
 
@@ -247,15 +250,15 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
     border: none !important;
     box-shadow: none !important;
     border-radius: 0 9999px 9999px 0 !important;
-    color: $lg_fg_dim !important;
-    padding: 0 10px 0 4px !important;
+    color: $lg_fg_dim;
+    padding: 0 6px 0 2px !important;
     margin: 0 !important;
-    min-width: 24px !important;
-    min-height: 52px !important;
-    height: 52px !important;
+    min-width: 18px !important;
+    min-height: 40px !important;
+    height: 40px !important;
 
     StIcon {
-      icon-size: 12px !important;
+      icon-size: 10px !important;
     }
 
     &:hover {
@@ -272,34 +275,37 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
 .quick-slider,
 .liquid-glass-qs-root .quick-slider {
   background-color: $lg_fill !important;
-  border: none !important;
+  border: 1px solid if($lg_light, rgba(255, 255, 255, 0.60), rgba(255, 255, 255, 0.22)) !important;
   border-radius: 9999px !important;
-  min-height: 40px !important;
-  height: 40px !important;
-  max-height: 40px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  max-height: 32px !important;
   box-shadow: $lg_glow !important;
-  color: $lg_fg !important;
-  padding: 0 12px !important;
+  color: $lg_fg;
+  padding: 0 10px !important;
   margin: 0 !important;
   transition: none !important;
   transition-duration: 0ms !important;
 
   & > StBoxLayout {
-    spacing: 8px !important;
+    spacing: 6px !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
   .icon-button {
     background-color: transparent !important;
+    border: none !important;
     box-shadow: none !important;
-    padding: 0 4px !important;
+    padding: 0 !important;
     margin: 0 !important;
-    min-height: 32px !important;
-    height: 32px !important;
+    width: 24px !important;
+    min-width: 24px !important;
+    min-height: 24px !important;
+    height: 24px !important;
 
     StIcon {
-      icon-size: 16px !important;
+      icon-size: 14px !important;
     }
   }
 
@@ -309,28 +315,45 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
   }
 
   .slider {
-    -barlevel-height: 6px !important;
-    -barlevel-background-color: if($lg_light, rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.22)) !important;
-    -barlevel-active-background-color: if($lg_light, #ffffff, #ffffff) !important;
+    -barlevel-height: 5px !important;
+    -barlevel-background-color: if($lg_light, rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.22)) !important;
+    -barlevel-active-background-color: if($lg_light, #1d1d1f, #ffffff) !important;
     -barlevel-border-radius: 9999px !important;
-    -slider-handle-radius: 9px !important;
-    color: #ffffff !important;
+    -slider-handle-radius: 7px !important;
+    color: if($lg_light, #1d1d1f, #ffffff) !important;
   }
 }
 
 .quick-toggle-menu {
-  background-color: if($lg_light, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.12)) !important;
-  border: none !important;
-  border-radius: 22px !important;
+  background-color: if($lg_light, rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.14)) !important;
+  border: 1px solid if($lg_light, rgba(0, 0, 0, 0.10), rgba(255, 255, 255, 0.22)) !important;
+  border-radius: 18px !important;
   box-shadow: $lg_glow !important;
-  padding: 8px !important;
-  margin: 6px 0 !important;
-  color: $lg_fg !important;
+  padding: 6px !important;
+  margin: 4px 0 !important;
+  color: $lg_fg;
+
+  .header {
+    spacing: 8px !important;
+    padding: 4px 6px 6px 6px !important;
+
+    .title {
+      font-size: 9.5pt !important;
+      font-weight: 700 !important;
+    }
+
+    .subtitle {
+      font-size: 8pt !important;
+      font-weight: 500 !important;
+    }
+  }
 
   .popup-menu-item {
-    border-radius: 12px !important;
-    min-height: 30px !important;
-    color: $lg_fg !important;
+    border-radius: 10px !important;
+    min-height: 26px !important;
+    padding: 5px 10px !important;
+    font-size: 9pt !important;
+    color: $lg_fg;
     transition: none !important;
     transition-duration: 0ms !important;
 
@@ -338,7 +361,7 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
     &:hover,
     &:selected {
       background-color: $lg_fill_hover !important;
-      color: $lg_fg !important;
+      color: $lg_fg;
       box-shadow: none !important;
     }
 
@@ -348,8 +371,12 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
   }
 
   .header .icon {
+    width: 28px !important;
+    height: 28px !important;
+    icon-size: 15px !important;
+    border-radius: 9999px !important;
     background-color: $lg_fill !important;
-    color: $lg_fg !important;
+    color: $lg_fg;
 
     &.active {
       background-color: $lg_accent !important;
@@ -360,29 +387,28 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
 
 .quick-settings-system-item {
   & > StBoxLayout {
-    spacing: 10px !important;
+    spacing: 6px !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
-  .icon-button,
-  .button {
+  .icon-button {
     background-color: $lg_fill !important;
-    border: none !important;
+    border: 1px solid if($lg_light, rgba(255, 255, 255, 0.60), rgba(255, 255, 255, 0.22)) !important;
     border-radius: 9999px !important;
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
     padding: 0 !important;
     margin: 0 !important;
     box-shadow: $lg_glow !important;
-    color: $lg_fg !important;
+    color: $lg_fg;
     transition: none !important;
     transition-duration: 0ms !important;
 
     StIcon {
-      icon-size: 16px !important;
+      icon-size: 14px !important;
     }
 
     &:hover {
@@ -397,19 +423,30 @@ $lg_glow_strong:  inset 0 0 6px if($lg_light, rgba(255, 255, 255, 0.90), rgba(25
 
   .power-item {
     border-radius: 9999px !important;
-    min-height: 40px !important;
-    height: 40px !important;
-    padding: 0 14px !important;
+    min-width: 0 !important;
+    min-height: 30px !important;
+    height: 30px !important;
+    max-height: 30px !important;
+    padding: 0 9px 0 4px !important;
     margin: 0 !important;
-    font-size: 12px !important;
+    font-size: 8.75pt !important;
     font-weight: 600 !important;
     background-color: $lg_fill !important;
-    border: none !important;
+    border: 1px solid if($lg_light, rgba(255, 255, 255, 0.60), rgba(255, 255, 255, 0.22)) !important;
     box-shadow: $lg_glow !important;
-    color: $lg_fg !important;
+    color: $lg_fg;
 
-    StIcon {
-      icon-size: 16px !important;
+    .quick-toggle-icon {
+      min-width: 22px !important;
+      min-height: 22px !important;
+      width: 22px !important;
+      height: 22px !important;
+      icon-size: 13px !important;
+    }
+
+    .quick-toggle-title {
+      font-size: 8.75pt !important;
+      font-weight: 600 !important;
     }
   }
 }

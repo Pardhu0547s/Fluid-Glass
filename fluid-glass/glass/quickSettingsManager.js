@@ -7,11 +7,11 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import { BackdropGlass } from './rendering/backdropGlass.js';
 import { ContentLens } from './rendering/pipelines.js';
-import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
+import { StageContrastSampler, AdaptiveContrastConfig, AdaptiveClassContrast, isSystemDark, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
 import { LayoutOpaqueActor, ensureGlassAllocated, isActorValid, resolveMonitorGeometry, getAllocatedSize, getTransformedRect, placeScreenGlass, resolveGlassOrigin, applyGlassScale, GLASS_SHADOW_MAX_RADIUS, setPositionIfChanged, setScaleIfChanged } from './actors.js';
-import { MENU_NO_ANIMATION } from './shellVersion.js';
+import { MENU_NO_ANIMATION, QS_MENU_TOGGLE_CLASS } from './shellVersion.js';
 const SHADER_PADDING = 20;
-const SAMPLE_PER_ELEMENT = false;
+const SAMPLE_PER_ELEMENT = true;
 const BUTTON_ALPHA = 0.8;
 const MORPH_WAIT_FRAMES = 30;
 const INTRO_FIRST_STEP_S = 1 / 60;
@@ -187,6 +187,27 @@ export class QuickSettingsManager {
         this._adaptiveTimerId = 0;
         this._adaptiveInFlight = false;
         this._styledActors = new Map();
+        this._adaptiveClass = new AdaptiveClassContrast({
+            label: 'quickSettings',
+            logger: this._logger,
+            perElement: () => Boolean(this._adaptiveConfig?.samplePerElement ?? SAMPLE_PER_ELEMENT),
+            intervalMs: 260,
+            lightClass: 'fluid-glass-qs-light',
+            darkClass: 'fluid-glass-qs-dark',
+            getRoot: () => this.menu?.box ?? this.menu?.actor ?? null,
+            getTargets: () => this._collectAdaptivePods(this.menu?.box ?? this.menu?.actor),
+            getGlasses: () => (this.glass && isActorValid(this.glass) ? [this.glass] : []),
+            fallbackIsDark: () => isSystemDark(),
+            getEnabled: () => Boolean(this._adaptiveConfig?.enabled),
+            getPreference: () => this._adaptiveConfig?.preference ?? 'auto',
+            shouldDefer: () => !this.menu?.isOpen || this._tickId !== 0 || this._morphTickId !== 0 || !!this._intro?.running,
+            getInitialRect: () => {
+                const body = this._menuBodyRect();
+                if (!body || body[2] < 2 || body[3] < 2)
+                    return null;
+                return { x: Math.round(body[0]), y: Math.round(body[1]), width: Math.round(body[2]), height: Math.round(body[3]) };
+            },
+        });
         this._settingsSignals = [];
         this._buttonTimerId = 0;
         this._styledButtons = new Map();
@@ -235,6 +256,13 @@ export class QuickSettingsManager {
             return;
         this.targetActor.translation_y = this._menuYoffset;
         this.targetActor.translation_x = this._menuXoffset;
+    }
+
+    _readSamplePerElement() {
+        const key = this._key('sample-per-element');
+        if (this._settings?.settings_schema?.has_key?.(key))
+            return this._settings.get_boolean(key);
+        return SAMPLE_PER_ELEMENT;
     }
 
     _bindSettings() {
@@ -336,10 +364,11 @@ export class QuickSettingsManager {
             }
         });
         connectSetting(this._key('enable-adaptive-text-color'), () => {
-            this._adaptiveConfig.enabled = this._settings.get_boolean(this._key('enable-adaptive-text-color'));
-            if (this._adaptiveConfig.enabled) {
+            if (this._adaptiveConfig)
+                this._adaptiveConfig.enabled = this._settings.get_boolean(this._key('enable-adaptive-text-color'));
+            if (this._adaptiveConfig?.enabled) {
                 if (this._isEffectActive && this.menu?.isOpen)
-                    this._startAdaptiveColorSampling();
+                    this._startAdaptiveColorSampling(false);
                 return;
             }
             this._stopAdaptiveColorSampling();
@@ -348,10 +377,22 @@ export class QuickSettingsManager {
                 this._updateButtonAlpha();
         });
         connectSetting(this._key('adaptive-text-preference'), () => {
-            this._adaptiveConfig.preference = sanitizeColorPreference(this._settings.get_string(this._key('adaptive-text-preference')));
+            if (this._adaptiveConfig)
+                this._adaptiveConfig.preference = sanitizeColorPreference(this._settings.get_string(this._key('adaptive-text-preference')));
+            if (this._isEffectActive && this.menu?.isOpen && this._adaptiveConfig?.enabled)
+                this._adaptiveClass?.invalidate();
         });
+        if (this._settings?.settings_schema?.has_key?.(this._key('sample-per-element'))) {
+            connectSetting(this._key('sample-per-element'), () => {
+                if (this._adaptiveConfig)
+                    this._adaptiveConfig.samplePerElement = this._readSamplePerElement();
+                if (this._isEffectActive && this.menu?.isOpen && this._adaptiveConfig?.enabled)
+                    this._adaptiveClass?.invalidate();
+            });
+        }
         connectSetting(this._key('sample-interval-ms'), () => {
-            this._adaptiveConfig.sampleIntervalMs = this._settings.get_int(this._key('sample-interval-ms'));
+            if (this._adaptiveConfig)
+                this._adaptiveConfig.sampleIntervalMs = this._settings.get_int(this._key('sample-interval-ms'));
         });
         connectSetting(this._key('brightness'), () => {
             if (this.glass) {
@@ -403,7 +444,7 @@ export class QuickSettingsManager {
         this._adaptiveConfig = {
             ...AdaptiveContrastConfig,
             enabled: this._settings.get_boolean(this._key('enable-adaptive-text-color')),
-            samplePerElement: SAMPLE_PER_ELEMENT,
+            samplePerElement: this._readSamplePerElement(),
             sampleIntervalMs: this._settings.get_int(this._key('sample-interval-ms')),
             preference: sanitizeColorPreference(this._settings.get_string(this._key('adaptive-text-preference'))),
         };
@@ -506,7 +547,7 @@ export class QuickSettingsManager {
         this._adaptiveConfig = {
             ...AdaptiveContrastConfig,
             enabled: this._settings.get_boolean('quick-settings-enable-adaptive-text-color'),
-            samplePerElement: SAMPLE_PER_ELEMENT,
+            samplePerElement: this._readSamplePerElement(),
             sampleIntervalMs: this._settings.get_int('quick-settings-sample-interval-ms'),
             preference: sanitizeColorPreference(this._settings.get_string('quick-settings-adaptive-text-preference')),
         };
@@ -934,124 +975,44 @@ export class QuickSettingsManager {
         return actor instanceof St.Widget && actor.has_style_class_name(className);
     }
 
-    _collectAdaptiveTextTargets(actor = this.menu?.actor, targets = []) {
-        if (!actor)
-            return targets;
-        return this._findAllTextActors(this.menu?.actor);
-    }
-
-    _findAllTextActors(actor, foundActors = []) {
-        if (!actor)
-            return foundActors;
-        if (actor instanceof St.Label || actor instanceof Clutter.Text ||
-            actor instanceof St.Button || actor instanceof St.Icon) {
-            if (actor.visible)
-                foundActors.push(actor);
+    _collectAdaptivePods(actor, pods = [], inSystemItem = false) {
+        if (!actor || !isActorValid(actor) || !actor.visible)
+            return pods;
+        if (actor instanceof St.Widget) {
+            if (actor.has_style_class_name('quick-toggle-has-menu') ||
+                actor.has_style_class_name(QS_MENU_TOGGLE_CLASS) ||
+                actor.has_style_class_name('quick-toggle') ||
+                actor.has_style_class_name('quick-slider') ||
+                actor.has_style_class_name('quick-toggle-menu')) {
+                pods.push(actor);
+                return pods;
+            }
+            if (inSystemItem && (actor instanceof St.Button ||
+                actor.has_style_class_name('icon-button') ||
+                actor.has_style_class_name('power-item') ||
+                actor.has_style_class_name('button'))) {
+                pods.push(actor);
+                return pods;
+            }
         }
+        const nextSystemItem = inSystemItem ||
+            (actor instanceof St.Widget && actor.has_style_class_name('quick-settings-system-item'));
         for (const child of actor.get_children())
-            this._findAllTextActors(child, foundActors);
-        return foundActors;
-    }
-
-    _setActorColor(actor, color, skipAnimations = false, batchStart) {
-        if (!(actor instanceof St.Widget))
-            return;
-        if (!this._styledActors.has(actor)) {
-            this._styledActors.set(actor, actor.get_style() || '');
-            actor.connect('destroy', () => {
-                adaptiveColorTweener.cancel(actor);
-                this._styledActors.delete(actor);
-            });
-        }
-        let isInsensitive = false;
-        if (actor instanceof St.Button) {
-            isInsensitive = !actor.reactive || actor.has_style_pseudo_class('insensitive');
-        }
-        if (actor._currentTargetColor === color && actor._currentInsensitiveState === isInsensitive)
-            return;
-        actor._currentTargetColor = color;
-        actor._currentInsensitiveState = isInsensitive;
-        this._animateActorColor(actor, color, isInsensitive, 380, skipAnimations, batchStart);
+            this._collectAdaptivePods(child, pods, nextSystemItem);
+        return pods;
     }
 
     _clearAdaptiveStyles() {
+        this._adaptiveClass?.clearClasses();
         this._clearBackdropTracking();
         for (const [actor, originalStyle] of this._styledActors.entries()) {
             adaptiveColorTweener.cancel(actor);
             actor._currentTargetColor = undefined;
             actor._currentInsensitiveState = undefined;
-            actor.set_style(originalStyle || null);
+            if (isActorValid(actor))
+                actor.set_style(originalStyle || null);
         }
         this._styledActors.clear();
-    }
-
-    _applyAdaptiveColorMap(colorMap, skipAnimations = false) {
-        if (!colorMap || colorMap.size === 0)
-            return;
-        this._sampleColors = colorMap;
-        const batchStart = GLib.get_monotonic_time();
-        for (const [actor, color] of colorMap.entries()) {
-            if (!this._backdropColors.has(actor)) {
-                this._watchBackdrop(actor);
-                this._backdropColors.set(actor, this._contrastSampler._backdropColorFor(actor, this._adaptiveConfig, this.menu.actor));
-            }
-            const backdrop = this._backdropColors.get(actor);
-            this._setActorColor(actor, backdrop ?? color, backdrop !== null || skipAnimations, batchStart);
-        }
-    }
-
-    _watchBackdrop(actor) {
-        for (let node = actor; node; node = node.get_parent()) {
-            const holder = node;
-            if (holder instanceof St.Widget && !this._backdropSignals.has(holder)) {
-                this._backdropSignals.set(holder, [
-                    holder.connect('style-changed', () => {
-                        if (!this._applyingForeground)
-                            this._queueBackdropColors(holder);
-                    }),
-                    holder.connect('notify::parent', () => {
-                        this._watchBackdrop(holder);
-                        this._queueBackdropColors(holder);
-                    }),
-                    holder.connect('destroy', () => {
-                        this._backdropSignals.delete(holder);
-                        this._backdropColors.delete(holder);
-                        this._sampleColors.delete(holder);
-                        this._dirtyBackdropRoots.delete(holder);
-                    }),
-                ]);
-            }
-            if (holder === this.menu.actor)
-                break;
-        }
-    }
-
-    _queueBackdropColors(root) {
-        if (!this.menu?.isOpen || !this._adaptiveConfig.enabled)
-            return;
-        this._dirtyBackdropRoots.add(root);
-        if (this._backdropRefreshId)
-            return;
-        this._backdropRefreshId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
-            this._backdropRefreshId = 0;
-            const dirty = new Set(this._dirtyBackdropRoots);
-            this._dirtyBackdropRoots.clear();
-            if (!this.menu?.isOpen || !this._adaptiveConfig.enabled)
-                return GLib.SOURCE_REMOVE;
-            for (const [actor, fallback] of this._sampleColors) {
-                for (let node = actor; node; node = node.get_parent()) {
-                    if (dirty.has(node)) {
-                        const color = this._contrastSampler._backdropColorFor(actor, this._adaptiveConfig, this.menu.actor);
-                        this._backdropColors.set(actor, color);
-                        this._setActorColor(actor, color ?? fallback, true);
-                        break;
-                    }
-                    if (node === this.menu.actor)
-                        break;
-                }
-            }
-            return GLib.SOURCE_REMOVE;
-        });
     }
 
     _clearBackdropTracking() {
@@ -1060,8 +1021,10 @@ export class QuickSettingsManager {
             global.compositor.get_laters().remove(this._backdropRefreshId);
         this._backdropRefreshId = 0;
         for (const [actor, ids] of this._backdropSignals) {
-            for (const id of ids)
-                actor.disconnect(id);
+            if (isActorValid(actor)) {
+                for (const id of ids)
+                    actor.disconnect(id);
+            }
         }
         this._backdropSignals.clear();
         this._backdropColors.clear();
@@ -1070,50 +1033,15 @@ export class QuickSettingsManager {
     }
 
     _startAdaptiveColorSampling(skipAnimations = false) {
-        if (!this._adaptiveConfig.enabled)
+        if (!this._adaptiveConfig?.enabled) {
+            this._adaptiveClass?.stop(true);
             return;
-        if (skipAnimations) {
-            this._contrastSampler.reset();
-            this._awaitingOpenColors = true;
-            if (this._openSampleId === 0) {
-                this._openSampleId = GLib.idle_add(GLib.PRIORITY_HIGH, () => {
-                    this._openSampleId = 0;
-                    this._updateAdaptiveTextColors(true);
-                    return GLib.SOURCE_REMOVE;
-                });
-            }
         }
-        else {
-            this._updateAdaptiveTextColors(false);
-        }
-        if (!this._adaptiveUnsubscribe) {
-            this._adaptiveUnsubscribe = subscribeContrastEvents((reason) => {
-                if (!this.menu?.isOpen || !this._adaptiveConfig.enabled)
-                    return;
-                if (reason === 'theme')
-                    this._contrastSampler.resetThemePreference();
-                else
-                    this._contrastSampler.invalidate();
-                this._updateAdaptiveTextColors(false);
-            });
-        }
-        if (this._adaptiveTimerId !== 0)
-            return;
-        this._adaptiveTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 240, () => {
-            if (!this.menu?.isOpen) {
-                this._adaptiveTimerId = 0;
-                return GLib.SOURCE_REMOVE;
-            }
-            const opening = this._tickId !== 0 || this._morphTickId !== 0 || !!this._intro?.running;
-            if (opening)
-                return GLib.SOURCE_CONTINUE;
-            this._adaptiveTimerId = 0;
-            this._updateAdaptiveTextColors(this._awaitingOpenColors);
-            return GLib.SOURCE_REMOVE;
-        });
+        this._adaptiveClass?.start(skipAnimations);
     }
 
     _stopAdaptiveColorSampling() {
+        this._adaptiveClass?.stop(false);
         this._clearBackdropTracking();
         if (this._adaptiveUnsubscribe) {
             this._adaptiveUnsubscribe();
@@ -1127,62 +1055,6 @@ export class QuickSettingsManager {
             GLib.source_remove(this._openSampleId);
             this._openSampleId = 0;
         }
-    }
-
-    _updateAdaptiveTextColors(skipAnimations = false) {
-        if (!this._adaptiveConfig.enabled || this._adaptiveInFlight)
-            return;
-        const targets = this._collectAdaptiveTextTargets();
-        if (targets.length === 0)
-            return;
-        this._adaptiveInFlight = true;
-        const generation = this._adaptiveGeneration;
-        this._contrastSampler
-            .chooseColorsForActors(targets, this._adaptiveConfig, this.menu?.actor,
-        () => this._activeMode === 'background' ? this.glass?.paintCount ?? NaN : NaN,
-        () => this._activeMode === 'background' && this.glass instanceof BackdropGlass ? [this.glass] : [])
-            .then(colorMap => {
-            if (generation !== this._adaptiveGeneration || !this._adaptiveConfig.enabled)
-                return;
-            this._applyAdaptiveColorMap(colorMap, skipAnimations);
-            if (colorMap.size > 0)
-                this._awaitingOpenColors = false;
-        })
-            .catch(e => {
-            this._logger.error(`[Liquid Glass] Quick Settings adaptive color update failed: ${e}`);
-        })
-            .finally(() => {
-            this._adaptiveInFlight = false;
-        });
-    }
-
-    _animateActorColor(actor, targetHexColor, isInsensitive, durationMs = 380, skipAnimations = false, batchStart) {
-        let themeNode = actor.get_theme_node();
-        let startColor = themeNode.get_foreground_color();
-        let targetRgb = hexToRgb(targetHexColor);
-        let targetAlpha = isInsensitive ? 0.5 : 1.0;
-        let startAlpha = startColor.alpha / 255.0;
-        const apply = (r, g, b, a) => {
-            const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            const base = (actor.get_style() || '').split(';')
-                .filter(rule => !/^\s*(color|-st-icon-foreground-color)\s*:/.test(rule)).join(';').trim();
-            this._applyingForeground = true;
-            actor.set_style(`${base}${base.endsWith(';') || !base ? '' : ';'} color: ${rgba}; -st-icon-foreground-color: ${rgba};`);
-            this._applyingForeground = false;
-        };
-        if (skipAnimations) {
-            adaptiveColorTweener.cancel(actor);
-            apply(targetRgb.r, targetRgb.g, targetRgb.b, targetAlpha);
-            return;
-        }
-        const startRgb = { r: startColor.red, g: startColor.green, b: startColor.blue };
-        adaptiveColorTweener.add(actor, {
-            startRgb, startAlpha,
-            targetRgb, targetAlpha,
-            crossFade: resolveCrossFade(startRgb, targetRgb),
-            durationMs,
-            apply,
-        }, batchStart);
     }
 
     _findAllButtons(actor, foundButtons = []) {
@@ -1208,7 +1080,7 @@ export class QuickSettingsManager {
         if (!(button instanceof St.Widget) || !button.has_style_class_name('quick-toggle'))
             return false;
         for (const child of button.get_children()) {
-            if (!(child instanceof St.Widget))
+            if (!(child instanceof St.Widget) || child.has_style_class_name('quick-toggle-icon'))
                 continue;
             if (child.get_theme_node().get_background_color().alpha > 0)
                 return true;
@@ -1747,6 +1619,7 @@ export class QuickSettingsManager {
 
     cleanup() {
         this._stopFrameSync();
+        this._adaptiveClass?.destroy();
         for (let sigId of this._settingsSignals)
             this._settings.disconnect(sigId);
         this._settingsSignals = [];

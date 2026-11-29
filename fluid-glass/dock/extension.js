@@ -140,6 +140,132 @@ export default class FluidGlassDockExt extends Extension {
     Main.overview.dash._showAppsIcon.child.track_hover = show;
   }
 
+  _getOverviewControlsLayout() {
+    const controls =
+      Main.overview?._overview?._controls ?? Main.overview?._controls ?? null;
+    return controls?.layout_manager ?? null;
+  }
+
+  _notifyOverviewLayout() {
+    try {
+      this._getOverviewControlsLayout()?.layout_changed?.();
+    } catch (_e) {}
+  }
+
+  _patchOverviewLayout() {
+    const layout = this._getOverviewControlsLayout();
+    if (!layout || this._origComputeWorkspacesBox)
+      return;
+    const origCompute = layout._computeWorkspacesBoxForState;
+    if (typeof origCompute !== 'function')
+      return;
+
+    this._origComputeWorkspacesBox = origCompute;
+    this._patchedControlsLayout = layout;
+    const ext = this;
+
+    layout._computeWorkspacesBoxForState = function (
+      state,
+      box,
+      searchHeight,
+      dashHeight,
+      thumbnailsHeight,
+      spacing
+    ) {
+      const workspaceBox = origCompute.call(
+        this,
+        state,
+        box,
+        searchHeight,
+        dashHeight,
+        thumbnailsHeight,
+        spacing
+      );
+      if (state !== 1 || !workspaceBox)
+        return workspaceBox;
+
+      const primaryIdx = Main.layoutManager.primaryIndex;
+      const dock =
+        (ext.docks || []).find((d) => d && d._monitorIndex === primaryIdx) ??
+        ext.docks?.[0] ??
+        null;
+      if (!dock)
+        return workspaceBox;
+
+      const scaleFactor =
+        St.ThemeContext.get_for_stage(global.stage).scale_factor || 1;
+      const iconSz = dock._iconSizeScaledDown || 52;
+      const spread = ext.animation_spread ?? 0.75;
+      const iconSlot = (iconSz + 2 + 8 * spread) * scaleFactor;
+      const pad = iconSz * 0.1 * (ext.dock_padding || 0) * scaleFactor;
+      const edgeDist = ext.panel_mode
+        ? 0
+        : (ext.edge_distance || 0) * 20 * scaleFactor;
+      let glassExpand = 0;
+      try {
+        glassExpand =
+          (ext.getGlassSettings?.()?.get_int('dock-glass-expand') ?? 0) *
+          scaleFactor;
+      } catch (_e) {}
+      const restingDockSpan = Math.ceil(
+        iconSlot + pad + edgeDist + glassExpand + 10 * scaleFactor
+      );
+
+      const pos = dock._position || 'bottom';
+      if (pos === 'bottom') {
+        const captionClearance = Math.round(64 * scaleFactor);
+        const maxBottom = box.y2 - restingDockSpan - captionClearance;
+        if (
+          workspaceBox.y2 > maxBottom &&
+          maxBottom > workspaceBox.y1 + Math.round(120 * scaleFactor)
+        ) {
+          workspaceBox.y2 = maxBottom;
+        }
+      } else if (pos === 'top') {
+        const minTop = box.y1 + restingDockSpan + Math.round(20 * scaleFactor);
+        if (
+          minTop > workspaceBox.y1 &&
+          workspaceBox.y2 > minTop + Math.round(120 * scaleFactor)
+        ) {
+          workspaceBox.y1 = minTop;
+        }
+      } else if (pos === 'left') {
+        const minLeft = box.x1 + restingDockSpan + Math.round(20 * scaleFactor);
+        if (
+          workspaceBox.x1 < minLeft &&
+          workspaceBox.x2 > minLeft + Math.round(160 * scaleFactor)
+        ) {
+          workspaceBox.x1 = minLeft;
+        }
+      } else if (pos === 'right') {
+        const maxRight =
+          box.x2 - restingDockSpan - Math.round(20 * scaleFactor);
+        if (
+          workspaceBox.x2 > maxRight &&
+          maxRight > workspaceBox.x1 + Math.round(160 * scaleFactor)
+        ) {
+          workspaceBox.x2 = maxRight;
+        }
+      }
+
+      return workspaceBox;
+    };
+
+    this._notifyOverviewLayout();
+  }
+
+  _unpatchOverviewLayout() {
+    if (this._patchedControlsLayout && this._origComputeWorkspacesBox) {
+      this._patchedControlsLayout._computeWorkspacesBoxForState =
+        this._origComputeWorkspacesBox;
+      try {
+        this._patchedControlsLayout.layout_changed?.();
+      } catch (_e) {}
+    }
+    this._patchedControlsLayout = null;
+    this._origComputeWorkspacesBox = null;
+  }
+
   enable() {
     Main.overview.fluidGlassDock = this;
 
@@ -174,6 +300,7 @@ export default class FluidGlassDockExt extends Extension {
 
     Main.overview.dash.__box = Main.overview.dash._box;
     this._showMainOverviewDash(false);
+    this._patchOverviewLayout();
     this.docks = [];
 
     this.icon_theme = St.IconTheme.new();
@@ -219,6 +346,7 @@ export default class FluidGlassDockExt extends Extension {
     this._updateAutohide(true);
     this._unloadConfig();
 
+    this._unpatchOverviewLayout();
     this._showMainOverviewDash(true);
 
     this.destroyDocks();
@@ -268,9 +396,11 @@ export default class FluidGlassDockExt extends Extension {
 
   startUp() {
     this.createTheDocks();
+    this._patchOverviewLayout();
     this._loTimer.runOnce(() => {
       this._updateWidgetStyle();
       this.animate({ refresh: true });
+      this._notifyOverviewLayout();
       this.docks.forEach((dock) => {
         dock._beginAnimation();
         dock._debounceEndAnimation();
@@ -814,6 +944,8 @@ export default class FluidGlassDockExt extends Extension {
 
   _onOverviewShowing() {
     this._showMainOverviewDash(false);
+    this._patchOverviewLayout();
+    this._notifyOverviewLayout();
     this._inOverview = true;
     this._autohiders().forEach((autohider) => {
       autohider._debounceCheckHide();
@@ -1050,6 +1182,8 @@ export default class FluidGlassDockExt extends Extension {
     this.docks.forEach((dock) => {
       dock.layout();
     });
+    if (!disable)
+      this._notifyOverviewLayout();
   }
 
   _updateIconSpacing(disable) {
