@@ -1051,8 +1051,15 @@ export let Dock = GObject.registerClass(
       this._projectedWidth = projectedWidth;
       this._margin = iconMargins;
 
-      this._edge_distance =
-        (this.extension.edge_distance || 0) * 20 * scaleFactor;
+      const bgOverhang =
+        (1.5 * iconSize * 0.1 * (this.extension.dock_padding || 0) + 2) *
+        scaleFactor;
+      const rawEdgeDist =
+        (this.extension.edge_distance ?? 0.72) * 20 * scaleFactor;
+      this._edge_distance = Math.max(
+        bgOverhang + 6 * scaleFactor,
+        rawEdgeDist
+      );
 
       if (this.extension.panel_mode) {
         this._edge_distance = 0;

@@ -281,6 +281,13 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
     [[ -f "${REPO_DIR}/fluid-glass/presets/dock.dconf" ]] && dconf load /org/gnome/shell/extensions/fluid-glass/dock/ < "${REPO_DIR}/fluid-glass/presets/dock.dconf" || true
   fi
 
+  if [[ "${APPLY}" == "true" ]] && command -v dconf >/dev/null; then
+    cur_edge="$(dconf read /org/gnome/shell/extensions/fluid-glass/dock/edge-distance 2>/dev/null || true)"
+    if [[ "${cur_edge}" == "0.0" || "${cur_edge}" == "0" ]]; then
+      dconf reset /org/gnome/shell/extensions/fluid-glass/dock/edge-distance 2>/dev/null || true
+    fi
+  fi
+
   if [[ "${APPLY}" == "true" ]]; then
     export_greeter_snapshot "${EXT_DEST}"
   fi

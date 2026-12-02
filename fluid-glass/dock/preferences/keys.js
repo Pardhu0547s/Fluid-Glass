@@ -253,7 +253,7 @@ export const SettingsKeys = (patch) => {
       widget_type: 'switch',
     },
     'edge-distance': {
-      default_value: 0,
+      default_value: 0.72,
       widget_type: 'scale',
       test: { values: [-1, 0, 1] },
     },

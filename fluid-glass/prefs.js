@@ -618,6 +618,15 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             value: this.sDock.get_double('animation-magnify'),
             onChange: v => this.sDock.set_double('animation-magnify', Number(v.toFixed(2))),
         });
+        if (this._hasKey(this.sDock, 'edge-distance')) {
+            this._scaleRow(groupDock, {
+                title: _('Screen Edge Gap'),
+                subtitle: _('Floating distance between the dock and the screen edge'),
+                min: 0.35, max: 1.50, step: 0.05, digits: 2,
+                value: Math.max(0.35, this.sDock.get_double('edge-distance') || 0.72),
+                onChange: v => this.sDock.set_double('edge-distance', Number(v.toFixed(2))),
+            });
+        }
         const hideRow = this._switchRow(groupDock, this.sDock, 'autohide-dash',
             _('Auto-hide'), _('Slide the dock away when not in use'));
         const dodgeRow = this._switchRow(groupDock, this.sDock, 'autohide-dodge',
