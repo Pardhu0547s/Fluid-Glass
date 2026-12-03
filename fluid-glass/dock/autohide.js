@@ -3,12 +3,7 @@
 import Meta from 'gi://Meta';
 
 import { DockPosition } from './dock.js';
-import {
-  get_distance_sqr,
-  get_distance,
-  isInRect,
-  isOverlapRect,
-} from './utils.js';
+import { isInRect, isOverlapRect } from './utils.js';
 
 const DEBOUNCE_HIDE_TIMEOUT = 120;
 const PRESSURE_SENSE_DISTANCE = 40;

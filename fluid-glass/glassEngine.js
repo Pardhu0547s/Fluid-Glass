@@ -16,7 +16,6 @@ import {AppGridManager} from './glass/appGridManager.js';
 import {LaunchWindow} from './glass/launchWindowManager.js';
 import {Logger, setUtilsLogger} from './glass/logger.js';
 import {adaptiveColorTweener} from './glass/animation.js';
-import {installGlassDiagnostics, removeGlassDiagnostics, DumpShortcut} from './glass/diagnostics.js';
 import {trackViewPaints, untrackViewPaints} from './glass/rendering/backdropGlass.js';
 import {clearShaderSources} from './glass/rendering/pipelines.js';
 
@@ -32,7 +31,6 @@ export class GlassEngine {
 
   enable() {
     setUtilsLogger(this._logger);
-    installGlassDiagnostics();
     trackViewPaints();
 
     const path = this._path;
@@ -86,15 +84,9 @@ export class GlassEngine {
       this._quickSettingsManager.setup();
       return GLib.SOURCE_REMOVE;
     });
-
-    this._dumpShortcut = new DumpShortcut(settings);
-    this._dumpShortcut.setup();
   }
 
   disable() {
-    this._dumpShortcut?.cleanup();
-    this._dumpShortcut = null;
-
     adaptiveColorTweener.stopAll();
 
     if (this._quickSettingsTimeoutId) {
@@ -143,6 +135,5 @@ export class GlassEngine {
 
     untrackViewPaints();
     clearShaderSources();
-    removeGlassDiagnostics();
   }
 }

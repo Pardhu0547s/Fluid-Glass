@@ -1,8 +1,8 @@
 import Cogl from 'gi://Cogl';
 import { BlurRenderer, ShaderPipelines, SHAPE_LAYER, RenderPasses, clearSharedPipelines } from './pipelines.js';
 import { setUniformArray } from '../shellVersion.js';
-import { hexToColorArray } from '../animation.js';
-export const MAX_GLASS_REGIONS = 64;
+
+const MAX_GLASS_REGIONS = 64;
 
 export class GlassRenderer {
     passes;
@@ -28,7 +28,7 @@ export class GlassRenderer {
         this.blur = new BlurRenderer(this.pipelines, this.passes, () => this._repaint());
         this.uniforms = new UniformState();
         this.geometry = new GlassGeometry(this.uniforms.values);
-        this.material = new MaterialSettings(params.settings, this.uniforms, this.blur, params.setDiagnostics, () => this._repaintIfDirty());
+        this.material = new MaterialSettings(params.settings, this.uniforms, this.blur, () => this._repaintIfDirty());
         this.material.initialize();
         if (params.settings && params.outline) {
             this._outline = new OutlineBinding(params.settings, params.outline, this.uniforms, () => this._repaintIfDirty());
@@ -577,19 +577,17 @@ export class UniformState {
     }
 }
 
-export class MaterialSettings {
+class MaterialSettings {
     _settings;
     _uniforms;
     _blur;
-    _setDiagnostics;
     _repaintIfDirty;
     _settingsIds = [];
 
-    constructor(_settings, _uniforms, _blur, _setDiagnostics, _repaintIfDirty) {
+    constructor(_settings, _uniforms, _blur, _repaintIfDirty) {
         this._settings = _settings;
         this._uniforms = _uniforms;
         this._blur = _blur;
-        this._setDiagnostics = _setDiagnostics;
         this._repaintIfDirty = _repaintIfDirty;
     }
 
@@ -728,12 +726,6 @@ export class MaterialSettings {
         applyBlurMethod();
         const blurMethodId = settings.connect('changed::blur-method', applyBlurMethod);
         this._settingsIds.push(blurMethodId);
-        const applyDiagFlag = () => {
-            this._setDiagnostics(settings.get_boolean('glass-debug-diagnostics'));
-        };
-        applyDiagFlag();
-        const diagId = settings.connect('changed::glass-debug-diagnostics', applyDiagFlag);
-        this._settingsIds.push(diagId);
     }
 
     setAnimationScale(scale) {

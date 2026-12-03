@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-export const DISTRO_ACCENT_COLORS = {
+const DISTRO_ACCENT_COLORS = {
     'fedora': '#007aff',
     'ubuntu': '#ff9500',
     'manjaro': '#34c759',
@@ -59,7 +59,7 @@ const YARU_ACCENT_COLORS = {
     'orange': '#ff9500',
 };
 
-export const GNOME_ACCENT_COLORS = {
+const GNOME_ACCENT_COLORS = {
     'blue': '#007aff',
     'teal': '#21a499',
     'green': '#34c759',
@@ -95,7 +95,29 @@ export function resolveDistroLogoFile(extensionDir, value) {
     return null;
 }
 
-export function getDistroAccentColor(distroNameOrLogo) {
+const ICON_SEARCH_ROOTS = () => [
+    GLib.build_filenamev([GLib.get_user_data_dir(), 'icons']),
+    GLib.build_filenamev([GLib.get_home_dir(), '.icons']),
+    '/usr/local/share/icons',
+    '/usr/share/icons',
+];
+
+export function findIconThemeIndex(themeName) {
+    if (!themeName)
+        return null;
+    for (const root of ICON_SEARCH_ROOTS()) {
+        const idx = GLib.build_filenamev([root, themeName, 'index.theme']);
+        if (GLib.file_test(idx, GLib.FileTest.EXISTS))
+            return idx;
+    }
+    return null;
+}
+
+export function isIconThemeInstalled(themeName) {
+    return Boolean(findIconThemeIndex(themeName));
+}
+
+function getDistroAccentColor(distroNameOrLogo) {
     if (!distroNameOrLogo)
         return null;
     const clean = distroNameOrLogo.toLowerCase().replace(/[-_]?(logo|symbolic|icon)/g, '').trim();
@@ -106,7 +128,7 @@ export function getDistroAccentColor(distroNameOrLogo) {
     return null;
 }
 
-export function getHostSystemAccentColor() {
+function getHostSystemAccentColor() {
     try {
         const iface = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
         const schema = iface.settings_schema;

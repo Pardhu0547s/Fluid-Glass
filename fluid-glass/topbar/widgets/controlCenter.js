@@ -424,7 +424,6 @@ export const ControlCenter = GObject.registerClass({
             darkClass: 'fluid-glass-cc-dark',
             getTargets: () => this._getVisibleModules(),
             getGlasses: () => (this._glassHandle?.glass ? [this._glassHandle.glass] : []),
-            fallbackIsDark: () => this._isSystemDark(),
             getEnabled: () => this._isAdaptiveTextEnabled(),
             getPreference: () => this._getAdaptiveTextPreference(),
             shouldDefer: () => {
@@ -1109,16 +1108,6 @@ export const ControlCenter = GObject.registerClass({
         }
     }
 
-    _isSystemDark() {
-        if (Main.sessionMode?.isGreeter || Main.sessionMode?.isLocked)
-            return true;
-        try {
-            return this._iface?.get_string('color-scheme') === 'prefer-dark';
-        } catch (_e) {
-            return true;
-        }
-    }
-
     _isAdaptiveTextEnabled() {
         const gs = this._extension?.getGlassSettings?.();
         if (!gs)
@@ -1157,16 +1146,11 @@ export const ControlCenter = GObject.registerClass({
             this._adaptive.applyPending(this._getVisibleModules());
         } else {
             this._adaptive?.clearClasses();
-            const dark = this._isSystemDark();
-            this.menu.box.remove_style_class_name(
-                dark ? 'fluid-glass-cc-light' : 'fluid-glass-cc-dark');
-            this.menu.box.add_style_class_name(
-                dark ? 'fluid-glass-cc-dark' : 'fluid-glass-cc-light');
+            this.menu.box.remove_style_class_name('fluid-glass-cc-light');
+            this.menu.box.add_style_class_name('fluid-glass-cc-dark');
             if (this.menu.actor) {
-                this.menu.actor.remove_style_class_name(
-                    dark ? 'fluid-glass-cc-light' : 'fluid-glass-cc-dark');
-                this.menu.actor.add_style_class_name(
-                    dark ? 'fluid-glass-cc-dark' : 'fluid-glass-cc-light');
+                this.menu.actor.remove_style_class_name('fluid-glass-cc-light');
+                this.menu.actor.add_style_class_name('fluid-glass-cc-dark');
             }
         }
         const useBackGlass = this._settings?.get_boolean(BACK_GLASS_KEY) ?? false;

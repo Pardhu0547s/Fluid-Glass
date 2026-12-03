@@ -1,11 +1,10 @@
 'use strict';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { tempPath, trySpawnCommandLine } from './utils.js';
+import { tempPath } from './utils.js';
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import Graphene from 'gi://Graphene';
 
 import { Clock } from './apps/clock.js';
 import { Calendar } from './apps/calendar.js';

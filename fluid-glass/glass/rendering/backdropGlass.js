@@ -1,4 +1,3 @@
-import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import GLib from 'gi://GLib';
@@ -10,18 +9,15 @@ import Mtk from 'gi://Mtk';
 import { GlassRenderer } from './glassRenderer.js';
 import { coglContext, paintNodeWithContext, canCloneSource, undoCloneScale, newRootNode, offscreenFormat, safeRegisterClass } from '../shellVersion.js';
 import { windowMayCover, UnpickableActor, setTranslationIfChanged, setScaleIfChanged } from '../actors.js';
-import { registerGlass, unregisterGlass } from '../diagnostics.js';
 
 export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Actor {
     _init(params = {}) {
         super._init({ name: 'fluid-glass-bg-actor', reactive: false });
         Shell.util_set_hidden_from_pick(this, true);
         this._owner = params.owner ?? '?';
-        this._diagOwnerLabel = '';
         this._extensionPath = params.extensionPath;
         this._logger = params.logger;
         this._shadersLoaded = false;
-        this._diagEnabled = false;
         this._liveGeometryHook = null;
         this._inLiveGeometry = false;
         this._batchDepth = 0;
@@ -30,17 +26,13 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         this._paints = 0;
         this._blurRuns = 0;
         this._blurSkips = 0;
-        this._diagLast = null;
-        this._diagLastSnapshotAt = 0;
         this._renderer = new GlassRenderer({
             settings: params.settings,
             logger: params.logger,
             repaint: () => this._queueRepaint(),
-            setDiagnostics: enabled => { this._diagEnabled = enabled; },
             shapeTexture: params.shapeTexture,
             outline: params.outline,
         });
-        registerGlass(this);
         this._loadShaders();
     }
 
@@ -182,31 +174,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         this.queue_redraw();
     }
 
-    _snapshot(fields) {
-        const now = GLib.get_monotonic_time();
-        if (!this._diagEnabled && now - this._diagLastSnapshotAt < 1000 * 1000)
-            return;
-        this._diagLastSnapshotAt = now;
-        this._diagLast = {
-            owner: this._owner,
-            ...fields(),
-            ...this._renderer.blur.describe(),
-            paintOpacity: this.get_paint_opacity(),
-        };
-    }
-
-    describe() {
-        return {
-            ...(this._diagLast ?? { owner: this._owner, state: 'never composited' }),
-            label: this._diagOwnerLabel || undefined,
-            paints: this._paints,
-            blurRuns: this._blurRuns,
-            blurSkips: this._blurSkips,
-            mapped: this.mapped,
-            opacity: this.opacity,
-        };
-    }
-
     get paintCount() {
         return this._paints;
     }
@@ -236,7 +203,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
     cleanup() {
         this._shaderLoad.cancel();
         this._liveGeometryHook = null;
-        unregisterGlass(this);
         this._renderer.cleanup();
     }
 
@@ -406,32 +372,7 @@ export const BackdropGlass = safeRegisterClass(paintNodeWithContext(class Backdr
         if (!blurRect)
             return;
         this._runBlur(root, ctx, copy.texture, blurRect, [copy.texture, copy.serial]);
-        const compositeRect = this._composite(root, copy.texture, blurRect, kx, ky, resW, resH);
-        this._snapshot(() => {
-            const round = (v) => +v.toFixed(2);
-            return {
-                mode: 'backdrop',
-                copy: `${copy.width}x${copy.height}${copy.format === null ? '' : ` fmt=${copy.format}`}`,
-                copyStageRect: copy.rect?.map(round) ?? null,
-                blurRect: blurRect.map(round),
-                compositeRect: compositeRect.map(round),
-            };
-        });
-    }
-
-    get stats() {
-        const c = this._copier;
-        return { paints: this._paints, copies: c.copyCount, reuses: c.reuseCount, misses: c.missCount, offStage: c.offStageCount };
-    }
-
-    describe() {
-        return {
-            ...super.describe(),
-            ...this.stats,
-            relays: this._relays.names(),
-            relayChanges: this._relays.changes,
-            sampleArea: this._relays.areaRect(),
-        };
+        this._composite(root, copy.texture, blurRect, kx, ky, resW, resH);
     }
 
     cleanup() {

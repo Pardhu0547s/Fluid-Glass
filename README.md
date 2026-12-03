@@ -35,9 +35,9 @@ cd Fluid-Glass
 ```
 
 The installer will:
-1. Install the **Fluid Glass** extension to `~/.local/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io`.
-2. Compile and install all GSettings schemas.
-3. Install and configure the GTK4 / Libadwaita themes.
+1. Install the **Fluid Glass** extension to `~/.local/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io` and compile GSettings schemas.
+2. Install and apply the **MacTahoe Icon Theme** (`MacTahoe`, `MacTahoe-dark`, `MacTahoe-light`) to `~/.local/share/icons`.
+3. Install and apply the **Fluid Glass** GTK4 / Libadwaita, GNOME Shell, and Legacy Applications (GTK2, GTK3, and Flatpak) themes and icons.
 
 ---
 

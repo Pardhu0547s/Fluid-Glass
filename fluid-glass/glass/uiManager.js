@@ -598,9 +598,6 @@ export class UIManager {
         this.menu?._boxPointer?.bin?.add_style_class_name?.('fluid-glass-transparent');
         this.animActor.add_style_class_name('fluid-glass-transparent');
         this.animActor.add_style_class_name('fluid-glass-menu-root');
-        this._syncStyleVariant();
-        const settings = St.Settings.get();
-        this._signals.push({ target: settings, id: settings.connect('notify::color-scheme', () => this._syncStyleVariant()) });
         this._menuXoffset = this._settings.get_int(this._key('x-offset'));
         this._menuYoffset = this._settings.get_int(this._key('y-offset'));
         this.animActor.translation_x = this._menuXoffset;
@@ -1445,13 +1442,6 @@ export class UIManager {
         }
     }
 
-    _syncStyleVariant() {
-        if (St.Settings.get().color_scheme !== St.SystemColorScheme.PREFER_DARK)
-            this.animActor.add_style_class_name('fluid-glass-light');
-        else
-            this.animActor.remove_style_class_name('fluid-glass-light');
-    }
-
     _restoreMenuActors() {
         if (!this._actorDestroyed) {
             this.targetActor.remove_style_class_name('fluid-glass-transparent');
@@ -1460,7 +1450,6 @@ export class UIManager {
         if (!this._actorDestroyed && this.animActor) {
             this.animActor.remove_style_class_name('fluid-glass-transparent');
             this.animActor.remove_style_class_name('fluid-glass-menu-root');
-            this.animActor.remove_style_class_name('fluid-glass-light');
             this.animActor.translation_x = 0;
             this.animActor.translation_y = 0;
             this.animActor.set_scale(1.0, 1.0);

@@ -31,7 +31,7 @@ function isFolderGrid(grid) {
 
 const SETTINGS_KEYS = [
     'enable-launchwindow',
-    'enable-v-app-grid',
+    'enable-custom-app-grid',
     'app-grid-columns',
     'app-grid-rows',
     'app-grid-icon-size',
@@ -1093,7 +1093,7 @@ export class AppGridManager {
         this._captureOriginals(appDisplay);
 
         const lwEnabled = this._settings.get_boolean('enable-launchwindow');
-        const vGridEnabled = this._settings.get_boolean('enable-v-app-grid');
+        const customGridEnabled = this._settings.get_boolean('enable-custom-app-grid');
 
         if (lwEnabled) {
             this._restoreGridOnly();
@@ -1101,7 +1101,7 @@ export class AppGridManager {
             return;
         }
 
-        if (!vGridEnabled) {
+        if (!customGridEnabled) {
             this._restoreGridOnly();
             this._restoreOverviewStyling();
             return;

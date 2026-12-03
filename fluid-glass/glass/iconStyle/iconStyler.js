@@ -5,7 +5,6 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
-import GObject from 'gi://GObject';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { hexToColorArray, startSyncLoop, stopStageLoop } from '../animation.js';
 import { accentColors, watchAccentColor, coglContext, safeRegisterClass } from '../shellVersion.js';

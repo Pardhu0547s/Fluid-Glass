@@ -144,16 +144,6 @@
       <summary>Glass for additional top panel menus</summary>
       <description>Automatically apply glass to detected panel dropdowns. Calendar and Quick Settings have separate controls.</description>
     </key>
-    <key name="enable-dump-shortcut" type="b">
-      <default>false</default>
-      <summary>Enable the diagnostic dump shortcut</summary>
-      <description>Registers dump-loop-keybinding (Ctrl+Alt+L by default). Off by default so it cannot collide with the user's own shortcuts; turn it on only when capturing a problem for a bug report.</description>
-    </key>
-    <key name="dump-loop-keybinding" type="as">
-      <default><![CDATA[['<Control><Alt>l']]]></default>
-      <summary>Toggle the periodic diagnostic dump</summary>
-      <description>Starts a 100 ms interval dump of every live glass into the journal for 60 seconds, or stops one already running.</description>
-    </key>
     <key name="disabled-extra-menus" type="as">
       <default>['fluid-glass-control-center']</default>
       <summary>Panel menus excluded from glass</summary>
@@ -579,76 +569,10 @@
       <description>Adjusts the saturation of the on-screen displays.</description>
     </key>
 
-    <key name="enable-application-glass" type="b">
-      <default>false</default>
-      <summary>Enable glass effect for application windows</summary>
-      <description>Apply the liquid glass effect to whitelisted application windows.</description>
-    </key>
-    <key name="application-glass-all-windows" type="b">
-      <default>true</default>
-      <summary>Apply to all windows</summary>
-      <description>Apply the glass effect to all application windows, bypassing the whitelist.</description>
-    </key>
-    <key name="application-window-whitelist" type="as">
-      <default>[]</default>
-      <summary>Whitelisted window classes</summary>
-      <description>WM_CLASS names (from xprop) that receive the glass effect. Only listed windows are affected when "apply to all windows" is off.</description>
-    </key>
-    <key name="application-window-blacklist" type="as">
-      <default>[]</default>
-      <summary>Blacklisted window classes</summary>
-      <description>WM_CLASS names that never receive the glass effect. Only consulted when "apply to all windows" is on.</description>
-    </key>
-    <key name="application-corner-on-maximized" type="b">
-      <default>false</default>
-      <summary>Corner on maximized windows</summary>
-      <description>Whether the glass effect should be applied to the corners of the screen when the window is maximized.</description>
-    </key>
-    <key name="application-glass-on-maximized" type="b">
-      <default>true</default>
-      <summary>Glass on maximized windows</summary>
-      <description>Whether the glass effect should be applied to the window when it is maximized.</description>
-    </key>
-    <key name="application-tint-color" type="s">
-      <default>"#ffffff"</default>
-      <summary>Tint color (Hex)</summary>
-    </key>
-    <key name="application-tint-strength" type="d">
-      <default>0.20</default>
-      <summary>Tint strength</summary>
-    </key>
-    <key name="application-blur-radius" type="i">
-      <default>0</default>
-      <summary>Blur radius</summary>
-    </key>
-    <key name="application-corner-radius" type="d">
-      <default>30.0</default>
-      <summary>Corner radius</summary>
-    </key>
-    <key name="application-content-opacity" type="d">
-      <default>0.85</default>
-      <summary>Window content opacity</summary>
-      <description>Opacity of the window content layer to let the glass effect show through (0.0 to 1.0).</description>
-    </key>
-    <key name="application-brightness" type="d">
-      <default>1.0</default>
-      <summary>Brightness</summary>
-      <description>Adjusts the brightness of the glass effect behind application windows.</description>
-    </key>
-    <key name="application-contrast" type="d">
-      <default>1.0</default>
-      <summary>Contrast</summary>
-      <description>Adjusts the contrast of the glass effect behind application windows.</description>
-    </key>
-    <key name="application-saturation" type="d">
-      <default>1.0</default>
-      <summary>Saturation</summary>
-      <description>Adjusts the saturation of the glass effect behind application windows.</description>
-    </key>
     <key name="enable-desktop-menu-glass" type="b">
       <default>false</default>
       <summary>Enable glass effect for the desktop menu</summary>
-      <description>Apply the liquid glass effect to the menu that opens when you right-click the desktop. Independent of the application window glass.</description>
+      <description>Apply the liquid glass effect to the menu that opens when you right-click the desktop.</description>
     </key>
     <key name="desktop-menu-tint-color" type="s">
       <default>"#ffffff"</default>
@@ -830,12 +754,6 @@
       <default>false</default>
       <summary>Output logs</summary>
       <description>Output logs to the terminal.</description>
-    </key>
-
-    <key name="glass-debug-diagnostics" type="b">
-      <default>false</default>
-      <summary>Per-paint render diagnostics</summary>
-      <description>Collect the per-paint state that global._lgGlass.dump() reports (backdrop copy, blur and composite rects, texture pool, blur result). This runs on every paint of every glass surface, so it costs performance even when logging is off. Leave this disabled unless you are debugging a rendering problem.</description>
     </key>
 
     <key name="top-bar-style" type="s">
@@ -1361,20 +1279,6 @@
       <default>"#000000"</default>
       <summary>Outline color on Volume and brightness (Hex)</summary>
     </key>
-    <key name="application-outline-enabled" type="b">
-      <default>false</default>
-      <summary>Outline on Application windows</summary>
-      <description>Draws a line along the visible edge of the glass, inside the shadow, to make it easier to see.</description>
-    </key>
-    <key name="application-outline-width" type="d">
-      <default>1.0</default>
-      <range min="0.5" max="10"/>
-      <summary>Outline width on Application windows</summary>
-    </key>
-    <key name="application-outline-color" type="s">
-      <default>"#000000"</default>
-      <summary>Outline color on Application windows (Hex)</summary>
-    </key>
     <key name="desktop-menu-outline-enabled" type="b">
       <default>false</default>
       <summary>Outline on Desktop menu</summary>
@@ -1431,9 +1335,9 @@
       <default>"#000000"</default>
       <summary>Outline color on Launcher (Hex)</summary>
     </key>
-    <key name="enable-v-app-grid" type="b">
+    <key name="enable-custom-app-grid" type="b">
       <default>true</default>
-      <summary>Enable V-Shell style App Grid</summary>
+      <summary>Enable Custom App Grid</summary>
     </key>
     <key name="app-grid-columns" type="i">
       <default>6</default>
@@ -1577,10 +1481,6 @@
     <key name="launchwindow-folder-order" type="as">
       <default>[]</default>
       <summary>LaunchWindow custom folder chip ordering</summary>
-    </key>
-    <key name="launchwindow-icon-style" type="s">
-      <default>"default"</default>
-      <summary>Unused legacy LaunchWindow icon style key</summary>
     </key>
   </schema>
 </schemalist>

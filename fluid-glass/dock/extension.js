@@ -5,10 +5,8 @@ import * as Fav from 'resource:///org/gnome/shell/ui/appFavorites.js';
 
 import St from 'gi://St';
 import Shell from 'gi://Shell';
-import Graphene from 'gi://Graphene';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import { tempPath, trySpawnCommandLine } from './utils.js';
 import { loadFile } from './utils.js';
 
 import { Timer } from './timer.js';
@@ -16,7 +14,6 @@ import { Style } from './style.js';
 import { Dock } from './dock.js';
 import { Services } from './services.js';
 import { Integrations } from './integrations.js';
-import { runTests } from './diagnostics.js';
 
 import {
   Extension,
@@ -336,7 +333,6 @@ export default class FluidGlassDockExt extends Extension {
     this._timer?.shutdown();
     this._hiTimer?.shutdown();
     this._loTimer?.shutdown();
-    this._diagnosticTimer?.shutdown();
 
     this._removeEvents();
     this._disableSettings();
@@ -1216,23 +1212,6 @@ export default class FluidGlassDockExt extends Extension {
 
     if (this.animate_icons && !disable) {
       this.animate();
-    }
-  }
-
-  runDiagnostics() {
-    if (!this._diagnosticTimer) {
-      this._diagnosticTimer = new Timer('diagnostics');
-      this._diagnosticTimer.initialize(50);
-    }
-    runTests(this, this._settingsKeys);
-  }
-
-  dumpTimers() {
-    this._timer.dumpSubscribers();
-    this._hiTimer.dumpSubscribers();
-    this._loTimer.dumpSubscribers();
-    if (this._diagnosticTimer) {
-      this._diagnosticTimer.dumpSubscribers();
     }
   }
 

@@ -4,7 +4,7 @@ import Gtk from 'gi://Gtk';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {resolveAccentColor, syncGreeterPrefs} from './distroColors.js';
+import {resolveAccentColor} from './distroColors.js';
 import {exportGreeterSnapshot} from './greeterSync.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
@@ -768,12 +768,12 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         const groupMode = new Adw.PreferencesGroup({
             title: _('Fallback Full-Screen Grid (when LaunchWindow is off)'),
-            description: _('macOS Launchpad and V-Shell style overview grid layout'),
+            description: _('macOS Launchpad overview grid layout'),
         });
         page.add(groupMode);
 
-        this._switchRow(groupMode, this.sGlass, 'enable-v-app-grid',
-            _('Enable V-Shell App Grid'),
+        this._switchRow(groupMode, this.sGlass, 'enable-custom-app-grid',
+            _('Enable Custom App Grid'),
             _('Customize columns, rows, icon size, active folders, sorting, and wallpaper background'));
         this._switchRow(groupMode, this.sGlass, 'app-grid-apple-style',
             _('Liquid Glass Styling'),

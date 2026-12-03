@@ -1,4 +1,3 @@
-import Clutter from 'gi://Clutter';
 import GioUnix from 'gi://GioUnix';
 import GObject from 'gi://GObject';
 import St from 'gi://St';

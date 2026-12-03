@@ -7,7 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {sanitizeFontFamily, sanitizeFontWeight} from './cssValues.js';
 import {resolveAccentColor} from '../distroColors.js';
 import {
-    captureLuminanceStrip,
+    captureBackdropStripSamples,
     decideUseDarkText,
     isHighContrast,
     subscribeContrastEvents,
@@ -15,6 +15,8 @@ import {
 
 const FILE_NAME = 'fluid-glass-dynamic.css';
 const OVERVIEW_CLASS = 'fluid-glass-overview-transparent';
+const SECTION_DARK_CLASS = 'fluid-glass-bar-dark';
+const SECTION_LIGHT_CLASS = 'fluid-glass-bar-light';
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
@@ -38,6 +40,7 @@ export class ThemeManager {
         this._contrastId = 0;
         this._contrastSerial = 0;
         this._autoTextIsDark = null;
+        this._sectionDark = {left: null, center: null, right: null};
         this._unsubscribeContrast = null;
         this._themeContext = null;
         this._themeChangedId = 0;
@@ -61,8 +64,10 @@ export class ThemeManager {
         }
         if (this._settings) {
             this._settingsId = this._settings.connect('changed', () => {
+                if (!this._usesAdaptiveContrast())
+                    this._clearSectionContrastClasses();
                 this._rebuild();
-                this.requestContrastUpdate();
+                this.requestContrastUpdate(80);
             });
         }
 
@@ -75,6 +80,7 @@ export class ThemeManager {
             this._glassSettingsId = this._glassSettings.connect(
                 'changed::top-bar-enable-adaptive-text-color', () => {
                     this._autoTextIsDark = null;
+                    this._clearSectionContrastClasses();
                     this._rebuild();
                     this.requestContrastUpdate(80);
                 });
@@ -91,12 +97,6 @@ export class ThemeManager {
         }
 
         this._desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-        this._desktopId = this._desktop.connect(
-            'changed::color-scheme', () => {
-                this._autoTextIsDark = null;
-                this._rebuild();
-                this.requestContrastUpdate(80);
-            });
         this._desktopAccentId = this._desktop.connect(
             'changed::accent-color', () => {
                 this._rebuild();
@@ -118,9 +118,11 @@ export class ThemeManager {
             'monitors-changed', () => this.requestContrastUpdate(200));
 
         this._unsubscribeContrast = subscribeContrastEvents((reason) => {
-            if (reason === 'theme')
+            if (reason === 'theme') {
                 this._autoTextIsDark = null;
-            this.requestContrastUpdate(reason === 'theme' ? 60 : 180);
+                this._clearSectionContrastClasses();
+            }
+            this.requestContrastUpdate(reason === 'theme' ? 60 : 160);
         });
 
         this._themeContext = St.ThemeContext.get_for_stage(global.stage);
@@ -225,28 +227,77 @@ export class ThemeManager {
                 return false;
         } catch (_e) {
         }
-        return this._settingString('text-mode', 'auto') === 'auto' &&
-            this._panelIsTransparentNow();
+        return this._panelIsTransparentNow();
+    }
+
+    _clearSectionContrastClasses() {
+        this._sectionDark = {left: null, center: null, right: null};
+        const p = Main.panel;
+        if (!p)
+            return;
+        for (const box of [p._leftBox, p._centerBox, p._rightBox]) {
+            box?.remove_style_class_name?.(SECTION_DARK_CLASS);
+            box?.remove_style_class_name?.(SECTION_LIGHT_CLASS);
+        }
+    }
+
+    _applySectionClass(box, useDark) {
+        if (!box)
+            return;
+        if (useDark) {
+            box.remove_style_class_name(SECTION_LIGHT_CLASS);
+            box.add_style_class_name(SECTION_DARK_CLASS);
+        } else {
+            box.remove_style_class_name(SECTION_DARK_CLASS);
+            box.add_style_class_name(SECTION_LIGHT_CLASS);
+        }
     }
 
     async _sampleContrast() {
         const monitor = Main.layoutManager.primaryMonitor;
-        if (!this._enabled || !monitor || !this._usesAdaptiveContrast())
+        if (!this._enabled || !monitor || !this._usesAdaptiveContrast()) {
+            this._clearSectionContrastClasses();
             return;
+        }
 
         const serial = ++this._contrastSerial;
+        const panel = Main.panel;
+        const rawH = panel?.height > 0 ? panel.height : 24;
         const rect = {
             x: monitor.x,
-            y: Math.round(monitor.y + 1),
+            y: Math.round(monitor.y),
             width: Math.max(1, monitor.width),
-            height: 2,
+            height: Math.max(8, Math.min(48, Math.round(rawH))),
         };
-        const luminance = await captureLuminanceStrip(rect, 32);
-        if (!this._enabled || serial !== this._contrastSerial || luminance === null)
+        const samples = await captureBackdropStripSamples(rect, panel ? [panel] : null, 96);
+        if (!this._enabled || serial !== this._contrastSerial || !samples)
             return;
 
-        const preferDarkText = !this._isDark();
-        const darkText = decideUseDarkText(luminance, preferDarkText, this._autoTextIsDark);
+        const darkText = decideUseDarkText(samples.overall, 'auto', this._autoTextIsDark);
+
+        if (panel && rect.width > 0) {
+            const sections = [
+                ['left', panel._leftBox],
+                ['center', panel._centerBox],
+                ['right', panel._rightBox],
+            ];
+            for (const [slot, box] of sections) {
+                if (!box || !box.mapped || box.width <= 0)
+                    continue;
+                let bx = 0;
+                try {
+                    [bx] = box.get_transformed_position();
+                } catch (_e) {
+                    continue;
+                }
+                const rel0 = clamp01((bx - rect.x) / rect.width);
+                const rel1 = clamp01((bx + box.width - rect.x) / rect.width);
+                const secLuma = rel1 > rel0 ? samples.sliceLuminance(rel0, rel1) : samples.overall;
+                const secDark = decideUseDarkText(secLuma, 'auto', this._sectionDark[slot]);
+                this._sectionDark[slot] = secDark;
+                this._applySectionClass(box, secDark);
+            }
+        }
 
         if (darkText === this._autoTextIsDark)
             return;
@@ -270,19 +321,11 @@ export class ThemeManager {
         };
 
         const appearance = gs('appearance', 'tahoe-transparent');
-        const textMode = gs('text-mode', 'auto');
-        const isDark = this._isDark();
         const hc = isHighContrast();
         const lightFg = hc ? '255, 255, 255' : '245, 245, 247';
         const darkFg = hc ? '0, 0, 0' : '29, 29, 31';
 
-        let useDarkFg = !isDark;
-        if (textMode === 'light')
-            useDarkFg = false;
-        else if (textMode === 'dark')
-            useDarkFg = true;
-        else if (this._usesAdaptiveContrast() && this._autoTextIsDark !== null)
-            useDarkFg = this._autoTextIsDark;
+        const useDarkFg = Boolean(this._usesAdaptiveContrast() && this._autoTextIsDark);
         const fg = useDarkFg ? darkFg : lightFg;
 
         const lines = [];
@@ -291,11 +334,11 @@ export class ThemeManager {
         if (appearance === 'tahoe-transparent')
             panel.push('background-color: transparent;');
         else if (appearance === 'translucent') {
-            panel.push(`background-color: ${isDark ? 'rgba(22, 28, 38, 0.45)' : 'rgba(255, 255, 255, 0.48)'};`);
-            panel.push(`border-bottom: 1px solid ${isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.70)'};`);
-            panel.push(`box-shadow: 0 4px 16px ${isDark ? 'rgba(0, 0, 0, 0.28)' : 'rgba(20, 45, 80, 0.10)'};`);
+            panel.push('background-color: rgba(22, 28, 38, 0.45);');
+            panel.push('border-bottom: 1px solid rgba(255, 255, 255, 0.18);');
+            panel.push('box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);');
         } else if (appearance === 'solid')
-            panel.push(`background-color: ${isDark ? '#000000' : '#FAFAFB'};`);
+            panel.push('background-color: #12141a;');
 
         panel.push(`color: rgb(${fg}) !important;`);
 
@@ -320,6 +363,7 @@ export class ThemeManager {
         if (fw)
             buttonText.push(`font-weight: ${fw};`);
         lines.push(`#panel.fluid-glass .panel-button { ${buttonText.join(' ')} }`);
+        lines.push(`#panel.fluid-glass .panel-button StLabel, #panel.fluid-glass .fluid-glass-system-logo-glyph, #panel.fluid-glass .fluid-glass-system-logo-silhouette { color: rgb(${fg}) !important; }`);
         lines.push('#panel.fluid-glass .panel-button .fluid-glass-active-app ' +
             `{ font-weight: 600; color: rgb(${fg}) !important; }`);
         lines.push(`#panel.fluid-glass .system-status-icon, #panel.fluid-glass StIcon { color: rgb(${fg}) !important; }`);
@@ -356,12 +400,26 @@ export class ThemeManager {
 
         const hov = clamp01(gd('hover-opacity', 0.12));
         const act = clamp01(gd('active-opacity', 0.20));
+        const showMenuBg = gb('show-menu-background', true);
         lines.push(`#panel.fluid-glass .panel-button:hover { background-color: rgba(${fg}, ${hov}); }`);
-        if (gb('show-menu-background', true)) {
+        if (showMenuBg) {
             lines.push(`#panel.fluid-glass .panel-button:active, #panel.fluid-glass .panel-button:checked, #panel.fluid-glass .panel-button:focus { background-color: rgba(${fg}, ${act}); }`);
             lines.push(`#panel.fluid-glass .panel-button:checked:hover, #panel.fluid-glass .panel-button:active:hover { background-color: rgba(${fg}, ${clamp01(act + 0.04)}); }`);
         } else {
             lines.push('#panel.fluid-glass .panel-button:active, #panel.fluid-glass .panel-button:checked { background-color: transparent; }');
+        }
+
+        for (const [cls, col, sh] of [
+            [SECTION_DARK_CLASS, darkFg, 'none'],
+            [SECTION_LIGHT_CLASS, lightFg, '0 1px 2px rgba(0, 0, 0, 0.34)'],
+        ]) {
+            lines.push(`#panel.fluid-glass .${cls}, #panel.fluid-glass .${cls} .panel-button, #panel.fluid-glass .${cls} .panel-button StLabel, #panel.fluid-glass .${cls} .panel-button .fluid-glass-active-app, #panel.fluid-glass .${cls} .fluid-glass-system-logo-glyph, #panel.fluid-glass .${cls} .fluid-glass-system-logo-silhouette, #panel.fluid-glass .${cls} .system-status-icon, #panel.fluid-glass .${cls} StIcon, #panel.fluid-glass .${cls} .clock-display-box .clock, #panel.fluid-glass .${cls} .fluid-glass-battery-percentage, #panel.fluid-glass .${cls} .fluid-glass-control-center-icon { color: rgb(${col}) !important; text-shadow: ${sh}; }`);
+            lines.push(`#panel.fluid-glass .${cls} StIcon { icon-shadow: ${sh}; }`);
+            lines.push(`#panel.fluid-glass .${cls} .panel-button:hover { background-color: rgba(${col}, ${hov}); }`);
+            if (showMenuBg) {
+                lines.push(`#panel.fluid-glass .${cls} .panel-button:active, #panel.fluid-glass .${cls} .panel-button:checked, #panel.fluid-glass .${cls} .panel-button:focus { background-color: rgba(${col}, ${act}); }`);
+                lines.push(`#panel.fluid-glass .${cls} .panel-button:checked:hover, #panel.fluid-glass .${cls} .panel-button:active:hover { background-color: rgba(${col}, ${clamp01(act + 0.04)}); }`);
+            }
         }
 
         const accent = resolveAccentColor(this._masterSettings, this._settings);
@@ -486,16 +544,6 @@ export class ThemeManager {
         return lines.join('\n');
     }
 
-    _isDark() {
-        if (Main.sessionMode?.isGreeter || Main.sessionMode?.isLocked)
-            return true;
-        try {
-            return this._desktop.get_string('color-scheme') === 'prefer-dark';
-        } catch (_e) {
-            return false;
-        }
-    }
-
     _setOverview(showing) {
         const panel = Main.panel;
         if (!panel)
@@ -538,10 +586,6 @@ export class ThemeManager {
             this._masterSettings.disconnect(this._masterSettingsId);
             this._masterSettingsId = 0;
         }
-        if (this._desktopId && this._desktop) {
-            this._desktop.disconnect(this._desktopId);
-            this._desktopId = 0;
-        }
         if (this._desktopAccentId && this._desktop) {
             this._desktop.disconnect(this._desktopAccentId);
             this._desktopAccentId = 0;
@@ -575,6 +619,7 @@ export class ThemeManager {
             this._overviewHidingId = 0;
         }
 
+        this._clearSectionContrastClasses();
         Main.panel?.remove_style_class_name(OVERVIEW_CLASS);
 
         const theme = this._themeContext?.get_theme();

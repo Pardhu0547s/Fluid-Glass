@@ -1,7 +1,6 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
-import GObject from 'gi://GObject';
 import Cogl from 'gi://Cogl';
 import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';

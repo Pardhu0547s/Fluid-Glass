@@ -1,6 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {isGreeterProcess, readGreeterPrefs} from './distroColors.js';
+import {findIconThemeIndex, isGreeterProcess, readGreeterPrefs} from './distroColors.js';
 
 const GREETER_SYNC_PATHS = [
     '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io/greeter-prefs.json',
@@ -77,23 +77,6 @@ function applySchemaValues(settings, dumped, overrides = null) {
     }
 }
 
-function findIndexThemePath(themeName) {
-    if (!themeName)
-        return null;
-    const roots = [
-        GLib.build_filenamev([GLib.get_user_data_dir(), 'icons']),
-        GLib.build_filenamev([GLib.get_home_dir(), '.icons']),
-        '/usr/local/share/icons',
-        '/usr/share/icons',
-    ];
-    for (const root of roots) {
-        const p = GLib.build_filenamev([root, themeName, 'index.theme']);
-        if (GLib.file_test(p, GLib.FileTest.EXISTS))
-            return p;
-    }
-    return null;
-}
-
 function collectIconThemeChain(startTheme) {
     const chain = [];
     const visited = new Set();
@@ -107,7 +90,7 @@ function collectIconThemeChain(startTheme) {
         if (lower !== 'hicolor' && lower !== 'locolor')
             chain.push(trimmed);
 
-        const idxPath = findIndexThemePath(trimmed);
+        const idxPath = findIconThemeIndex(trimmed);
         if (!idxPath)
             return;
         try {

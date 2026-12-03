@@ -12,6 +12,7 @@ import { coglContext, paintStageToContent } from './shellVersion.js';
 import { adaptiveColorTweener, hexToRgb, resolveCrossFade } from './animation.js';
 
 const DARK_BG_MAX_LUMA = 0.13;
+const NEUTRAL_BG_LUMA = 0.28;
 const LIGHT_BG_MIN_LUMA = 0.38;
 const LUMA_HYSTERESIS = 0.03;
 const BACKDROP_COVERS_GLASS_ALPHA = 190;
@@ -61,8 +62,6 @@ function _luminanceFromRgb(r, g, b) {
 class _ContrastEventHub {
     _listeners = new Set();
     _attached = false;
-    _desktop = null;
-    _desktopId = 0;
     _a11y = null;
     _a11yId = 0;
     _background = null;
@@ -75,8 +74,6 @@ class _ContrastEventHub {
     _focusWin = null;
     _focusWinIds = [];
     _sceneTimerId = 0;
-    _themeSettleTimerId = 0;
-    _cachedSystemDark = null;
     _cachedHighContrast = null;
 
     isHighContrast() {
@@ -90,22 +87,6 @@ class _ContrastEventHub {
             return hc;
         } catch (_e) {
             return false;
-        }
-    }
-
-    isSystemDark() {
-        if (Main.sessionMode?.isGreeter || Main.sessionMode?.isLocked)
-            return true;
-        if (this._cachedSystemDark !== null && this._attached)
-            return this._cachedSystemDark;
-        try {
-            const s = this._desktop ?? new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
-            const dark = s.get_string('color-scheme') === 'prefer-dark';
-            if (this._attached)
-                this._cachedSystemDark = dark;
-            return dark;
-        } catch (_e) {
-            return true;
         }
     }
 
@@ -180,23 +161,6 @@ class _ContrastEventHub {
             return;
         this._attached = true;
         try {
-            this._desktop = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
-            this._cachedSystemDark = this._desktop.get_string('color-scheme') === 'prefer-dark';
-            this._desktopId = this._desktop.connect('changed::color-scheme', () => {
-                this._cachedSystemDark = this._desktop.get_string('color-scheme') === 'prefer-dark';
-                this._emit('theme');
-                if (this._themeSettleTimerId)
-                    GLib.Source.remove(this._themeSettleTimerId);
-                this._themeSettleTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 340, () => {
-                    this._themeSettleTimerId = 0;
-                    this._emit('scene');
-                    return GLib.SOURCE_REMOVE;
-                });
-            });
-        } catch (_e) {
-            this._desktop = null;
-        }
-        try {
             this._a11y = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
             this._cachedHighContrast = this._a11y.get_boolean('high-contrast');
             this._a11yId = this._a11y.connect('changed::high-contrast', () => {
@@ -240,22 +204,12 @@ class _ContrastEventHub {
         if (!this._attached)
             return;
         this._attached = false;
-        this._cachedSystemDark = null;
         this._cachedHighContrast = null;
         if (this._sceneTimerId) {
             GLib.Source.remove(this._sceneTimerId);
             this._sceneTimerId = 0;
         }
-        if (this._themeSettleTimerId) {
-            GLib.Source.remove(this._themeSettleTimerId);
-            this._themeSettleTimerId = 0;
-        }
         this._unbindFocusWindow();
-        if (this._desktop && this._desktopId) {
-            this._desktop.disconnect(this._desktopId);
-            this._desktopId = 0;
-        }
-        this._desktop = null;
         if (this._a11y && this._a11yId) {
             this._a11y.disconnect(this._a11yId);
             this._a11yId = 0;
@@ -292,10 +246,6 @@ class _ContrastEventHub {
 
 const _contrastHub = new _ContrastEventHub();
 
-export function isSystemDark() {
-    return _contrastHub.isSystemDark();
-}
-
 export function isHighContrast() {
     return _contrastHub.isHighContrast();
 }
@@ -304,29 +254,20 @@ export function subscribeContrastEvents(listener) {
     return _contrastHub.subscribe(listener);
 }
 
-export function decideUseDarkText(luminance, preferDarkText, prevUseDarkText = null) {
+export function decideUseDarkText(luminance, preference = 'auto', prevUseDarkText = null) {
     const luma = _clamp(luminance, 0, 1);
     const hc = isHighContrast();
-    const darkMax = hc ? 0.17 : DARK_BG_MAX_LUMA;
-    const lightMin = hc ? 0.28 : LIGHT_BG_MIN_LUMA;
-    if (preferDarkText) {
-        if (prevUseDarkText === false)
-            return luma > darkMax + LUMA_HYSTERESIS;
-        const threshold = prevUseDarkText === null ? darkMax : darkMax - LUMA_HYSTERESIS;
-        return luma >= threshold;
-    }
-    if (prevUseDarkText === true)
-        return luma >= lightMin - LUMA_HYSTERESIS;
-    const threshold = prevUseDarkText === null ? lightMin : lightMin + LUMA_HYSTERESIS;
-    return luma > threshold;
-}
+    let pivot = hc ? 0.24 : NEUTRAL_BG_LUMA;
+    if (preference === 'dark' || preference === true)
+        pivot = hc ? 0.17 : DARK_BG_MAX_LUMA;
+    else if (preference === 'light')
+        pivot = hc ? 0.28 : LIGHT_BG_MIN_LUMA;
 
-function _resolvePreferDarkText(preference) {
-    if (preference === 'dark')
-        return true;
-    if (preference === 'light')
-        return false;
-    return !isSystemDark();
+    if (prevUseDarkText === true)
+        return luma >= pivot - LUMA_HYSTERESIS;
+    if (prevUseDarkText === false)
+        return luma > pivot + LUMA_HYSTERESIS;
+    return luma > pivot;
 }
 
 function _trimmedMean(values, trimRatio = 0.2) {
@@ -459,18 +400,36 @@ function _drawAndRead(texture, s0, t0, s1, t1, width, height) {
     return promise;
 }
 
-function _captureViaStage(rect, maxEdge = SAMPLE_MAX_EDGE) {
+function _captureViaStage(rect, maxEdge = SAMPLE_MAX_EDGE, hideActors = null) {
     const x = Math.floor(rect.x);
     const y = Math.floor(rect.y);
     const width = Math.max(1, Math.floor(rect.width));
     const height = Math.max(1, Math.floor(rect.height));
-    const scale = Math.min(1, maxEdge / Math.max(width, height));
+    const minScale = Math.min(1, 2 / Math.max(1, Math.min(width, height)));
+    const scale = Math.min(1, Math.max(minScale, maxEdge / Math.max(width, height)));
+    const saved = [];
+    if (Array.isArray(hideActors)) {
+        for (const actor of hideActors) {
+            if (isActorValid(actor) && actor.opacity > 0) {
+                saved.push([actor, actor.opacity]);
+                actor.opacity = 0;
+            }
+        }
+    }
     let content;
     try {
         content = paintStageToContent(new Mtk.Rectangle({ x, y, width, height }), scale);
     }
     catch {
+        for (const [actor, op] of saved) {
+            if (isActorValid(actor))
+                actor.opacity = op;
+        }
         return Promise.resolve(null);
+    }
+    for (const [actor, op] of saved) {
+        if (isActorValid(actor))
+            actor.opacity = op;
     }
     const texture = content?.get_texture();
     if (!texture)
@@ -478,14 +437,25 @@ function _captureViaStage(rect, maxEdge = SAMPLE_MAX_EDGE) {
     return _drawAndRead(texture, 0, 0, 1, 1, Math.max(1, texture.get_width()), Math.max(1, texture.get_height()));
 }
 
-export async function captureLuminanceStrip(rect, maxEdge = 32) {
+export async function captureBackdropStripSamples(rect, hideActors = null, maxEdge = 96) {
     if (!rect || rect.width <= 0 || rect.height <= 0)
         return null;
-    const shot = await _captureViaStage(rect, maxEdge);
-    if (!shot)
+    const shot = await _captureViaStage(rect, maxEdge, hideActors);
+    if (!shot || shot.width <= 0 || shot.height <= 0)
         return null;
-    const values = luminanceSamplesInRect(shot, undefined, 0, 0, shot.width, shot.height, 1);
-    return values.length > 0 ? _trimmedMean(values, 0.25) : null;
+    const allValues = luminanceSamplesInRect(shot, undefined, 0, 0, shot.width, shot.height, 1);
+    const overall = allValues.length > 0 ? _trimmedMean(allValues, 0.22) : null;
+    if (overall === null)
+        return null;
+    return {
+        overall,
+        sliceLuminance(relX0, relX1) {
+            const x0 = _clamp(Math.floor(relX0 * shot.width), 0, shot.width - 1);
+            const x1 = _clamp(Math.ceil(relX1 * shot.width), x0 + 1, shot.width);
+            const vals = luminanceSamplesInRect(shot, undefined, x0, 0, x1 - x0, shot.height, 1);
+            return vals.length > 0 ? _trimmedMean(vals, 0.2) : overall;
+        },
+    };
 }
 
 function _imageOf(pixbuf) {
@@ -505,7 +475,7 @@ function _imageOf(pixbuf) {
 
 const LIGHT_FACING = 0.38 / Math.sqrt(1 + 0.38 * 0.38);
 
-export function glassToneOf(values) {
+function glassToneOf(values) {
     const get = (name, fallback) => {
         const v = values.get(name);
         return v !== undefined && Number.isFinite(v) ? v : fallback;
@@ -522,7 +492,7 @@ export function glassToneOf(values) {
     };
 }
 
-export function tonedLuminance(r, g, b, tone) {
+function tonedLuminance(r, g, b, tone) {
     const scb = (c) => 0.5 + ((c / 255) * tone.brightness - 0.5) * tone.contrast;
     let cr = scb(r), cg = scb(g), cb = scb(b);
     const luma = 0.299 * cr + 0.587 * cg + 0.114 * cb;
@@ -586,7 +556,7 @@ function _bestCopy(rect, drawn) {
     return best;
 }
 
-export function backdropLuminance(actor, root = null) {
+function backdropLuminance(actor, root = null) {
     let node = actor;
     for (let depth = 0; node && depth < BACKDROP_SEARCH_DEPTH; depth++) {
         const color = node.get_theme_node?.().get_background_color();
@@ -629,11 +599,10 @@ function _readSignature(paintSignature) {
 }
 
 function _skipKey(rects, config) {
-    const sys = isSystemDark() ? 'd' : 'l';
     const hc = isHighContrast() ? 'h' : 'n';
     return rects
         .map(r => `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)}`)
-        .join(';') + `|${config.samplePerElement ? 'e' : 'm'}|${config.preference ?? 'auto'}|${sys}${hc}|${config.lightTextColor}|${config.darkTextColor}`;
+        .join(';') + `|${config.samplePerElement ? 'e' : 'm'}|${config.preference ?? 'auto'}|${hc}|${config.lightTextColor}|${config.darkTextColor}`;
 }
 
 function _pixelLuminance(data, idx, channels, tone) {
@@ -762,22 +731,22 @@ export class StageContrastSampler {
     decideTextColor(luminance, config = AdaptiveContrastConfig, targetActor = null) {
         if (luminance === null || luminance === undefined || !Number.isFinite(luminance))
             return null;
-        const preferDark = _resolvePreferDarkText(config.preference ?? 'auto');
-        if (this._lastPreferDark !== null && this._lastPreferDark !== preferDark) {
+        const preference = sanitizeColorPreference(config.preference);
+        if (this._lastPreferDark !== null && this._lastPreferDark !== preference) {
             this._lastUseDark = null;
             this._perActorUseDark = new WeakMap();
         }
-        this._lastPreferDark = preferDark;
+        this._lastPreferDark = preference;
 
         if (config.samplePerElement) {
             const prev = targetActor ? (this._perActorUseDark.get(targetActor) ?? null) : null;
-            const useDark = decideUseDarkText(luminance, preferDark, prev);
+            const useDark = decideUseDarkText(luminance, preference, prev);
             if (targetActor)
                 this._perActorUseDark.set(targetActor, useDark);
             return useDark ? config.darkTextColor : config.lightTextColor;
         }
 
-        const useDark = decideUseDarkText(luminance, preferDark, this._lastUseDark);
+        const useDark = decideUseDarkText(luminance, preference, this._lastUseDark);
         this._lastUseDark = useDark;
         return useDark ? config.darkTextColor : config.lightTextColor;
     }
@@ -1150,11 +1119,7 @@ export class AdaptiveClassContrast {
     }
 
     _fallbackIsLight() {
-        try {
-            return this._opts.fallbackIsDark ? !this._opts.fallbackIsDark() : !isSystemDark();
-        } catch (_e) {
-            return false;
-        }
+        return false;
     }
 
     _preference() {

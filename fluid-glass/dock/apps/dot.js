@@ -1,5 +1,4 @@
 import GObject from 'gi://GObject';
-import Clutter from 'gi://Clutter';
 import Cairo from 'gi://cairo';
 import St from 'gi://St';
 

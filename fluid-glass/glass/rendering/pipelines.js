@@ -1,7 +1,6 @@
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
-import GObject from 'gi://GObject';
 import { uniformDeclarations, setUniformVector, getUniformLocation, coglContext, safeRegisterClass } from '../shellVersion.js';
 
 export function splitShader(src, warn) {

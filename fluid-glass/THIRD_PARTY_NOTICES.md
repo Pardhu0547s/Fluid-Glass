@@ -38,7 +38,15 @@ The unified, combined work is distributed under the terms of the **GNU General P
 
 ---
 
-## 5. WhiteSur GTK Theme
+## 5. MacTahoe Icon Theme
+- **Upstream Author**: vinceliuice
+- **Source**: https://github.com/vinceliuice/MacTahoe-icon-theme
+- **License**: GNU General Public License v3.0 (GPL-3.0)
+- **Bundled components**: macOS Tahoe icon & cursor theme suite (`icons/MacTahoe-icon-theme/`, `fluid-glass/icons/mactahoe-apps.svg`).
+
+---
+
+## 6. WhiteSur GTK Theme
 - **Upstream Authors**: vinceliuice and WhiteSur Developers
 - **Source**: https://github.com/vinceliuice/WhiteSur-gtk-theme
 - **License**: MIT License

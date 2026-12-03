@@ -53,10 +53,6 @@ export function resolveMonitorGeometry(candidates) {
     return layoutManager.monitors[layoutManager.primaryIndex] || layoutManager.primaryMonitor;
 }
 
-export function getWindowActors() {
-    return global.get_window_actors();
-}
-
 export function windowMayCover(actor, rect) {
     let top = actor;
     while (top && top.get_parent() !== global.window_group)
@@ -109,7 +105,7 @@ export function setTranslationIfChanged(actor, x, y) {
     });
 }
 
-export function setSizeIfChanged(actor, width, height) {
+function setSizeIfChanged(actor, width, height) {
     return writeIfChanged(actor, 'size', [width, height], () => actor.set_size(width, height));
 }
 
@@ -127,52 +123,6 @@ export function setPositionIfChanged(actor, x, y) {
 
 const _strandedFrames = new WeakMap();
 const STRANDED_FRAMES_BEFORE_RESCUE = 3;
-const _windowActorStrandedFrames = new Map();
-let _windowActorRescueMode = 'two-stage';
-const WINDOW_ACTOR_RESCUE_MODES = ['two-stage', 'remap', 'off'];
-
-export function setWindowActorRescueMode(mode) {
-    _windowActorRescueMode =
-        WINDOW_ACTOR_RESCUE_MODES.includes(mode) ? mode : 'two-stage';
-}
-
-export function getWindowActorRescueMode() {
-    return _windowActorRescueMode;
-}
-
-export function ensureWindowActorAllocated(actor, relayoutFrames, remapFrames) {
-    if (!actor)
-        return '';
-    if (_windowActorRescueMode === 'off')
-        return '';
-    if (!actor.visible || !actor.mapped || actor.has_allocation()) {
-        _windowActorStrandedFrames.delete(actor);
-        return '';
-    }
-    const strandedFor = (_windowActorStrandedFrames.get(actor) ?? 0) + 1;
-    _windowActorStrandedFrames.set(actor, strandedFor);
-    if (_windowActorRescueMode !== 'remap' && strandedFor === relayoutFrames) {
-        let ancestor = actor.get_parent();
-        while (ancestor && isActorValid(ancestor) && !ancestor.has_allocation())
-            ancestor = ancestor.get_parent();
-        if (ancestor && isActorValid(ancestor)) {
-            ancestor.queue_relayout();
-            return 'relayout';
-        }
-    }
-    if (strandedFor >= remapFrames) {
-        _windowActorStrandedFrames.delete(actor);
-        actor.hide();
-        actor.show();
-        return 'remap';
-    }
-    return '';
-}
-
-export function clearStranded(actor) {
-    _strandedFrames.delete(actor);
-    _windowActorStrandedFrames.delete(actor);
-}
 
 export function ensureGlassAllocated(actor, framesBeforeRescue = STRANDED_FRAMES_BEFORE_RESCUE) {
     if (!actor)
@@ -192,19 +142,7 @@ export function ensureGlassAllocated(actor, framesBeforeRescue = STRANDED_FRAMES
     return true;
 }
 
-export function setActorVisible(actor, visible) {
-    if (!actor)
-        return;
-    if (actor.visible === visible)
-        return;
-    actor.visible = visible;
-    if (visible) {
-        actor.queue_relayout();
-        actor.get_parent()?.queue_relayout();
-    }
-}
-
-export const GLASS_CLIP_PADDING = 200;
+const GLASS_CLIP_PADDING = 200;
 export const GLASS_SHADOW_MAX_RADIUS = GLASS_CLIP_PADDING - 20;
 
 export function placeScreenGlass(glass, x, y, screenW, screenH, clip) {

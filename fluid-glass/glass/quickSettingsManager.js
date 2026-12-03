@@ -1,13 +1,11 @@
 import { ToggleStyles, ToggleBackdropGlass } from './quickSettingsToggles.js';
-import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, ToggleIntro, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb } from './animation.js';
+import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, ToggleIntro, adaptiveColorTweener, hexToColorArray } from './animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 import { BackdropGlass } from './rendering/backdropGlass.js';
 import { ContentLens } from './rendering/pipelines.js';
-import { StageContrastSampler, AdaptiveContrastConfig, AdaptiveClassContrast, isSystemDark, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
+import { StageContrastSampler, AdaptiveContrastConfig, AdaptiveClassContrast, sanitizeColorPreference } from './contrastSampler.js';
 import { LayoutOpaqueActor, ensureGlassAllocated, isActorValid, resolveMonitorGeometry, getAllocatedSize, getTransformedRect, placeScreenGlass, resolveGlassOrigin, applyGlassScale, GLASS_SHADOW_MAX_RADIUS, setPositionIfChanged, setScaleIfChanged } from './actors.js';
 import { MENU_NO_ANIMATION, QS_MENU_TOGGLE_CLASS } from './shellVersion.js';
 const SHADER_PADDING = 20;
@@ -197,7 +195,6 @@ export class QuickSettingsManager {
             getRoot: () => this.menu?.box ?? this.menu?.actor ?? null,
             getTargets: () => this._collectAdaptivePods(this.menu?.box ?? this.menu?.actor),
             getGlasses: () => (this.glass && isActorValid(this.glass) ? [this.glass] : []),
-            fallbackIsDark: () => isSystemDark(),
             getEnabled: () => Boolean(this._adaptiveConfig?.enabled),
             getPreference: () => this._adaptiveConfig?.preference ?? 'auto',
             shouldDefer: () => !this.menu?.isOpen || this._tickId !== 0 || this._morphTickId !== 0 || !!this._intro?.running,

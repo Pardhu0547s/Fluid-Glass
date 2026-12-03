@@ -4,7 +4,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { attachGlass, SHADER_PADDING } from '../glass/glassEffect.js';
-import { AdaptiveClassContrast, isSystemDark } from '../glass/contrastSampler.js';
+import { AdaptiveClassContrast } from '../glass/contrastSampler.js';
 import { isActorValid } from '../glass/actors.js';
 
 const POINTER_DEPTH_PX = 9;
@@ -114,7 +114,6 @@ export const DockTooltip = GObject.registerClass(
                         return 'auto';
                     }
                 },
-                fallbackIsDark: () => isSystemDark(),
                 getInitialRect: () => this._currentRect(),
             });
         }

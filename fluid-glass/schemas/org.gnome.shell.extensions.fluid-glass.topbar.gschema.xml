@@ -13,12 +13,6 @@
     <value nick="native" value="2"/>
   </enum>
 
-  <enum id="org.gnome.shell.extensions.fluid-glass.topbar.text-mode">
-    <value nick="auto" value="0"/>
-    <value nick="light" value="1"/>
-    <value nick="dark" value="2"/>
-  </enum>
-
   <enum id="org.gnome.shell.extensions.fluid-glass.topbar.clock-date-mode">
     <value nick="when-space-allows" value="0"/>
     <value nick="always" value="1"/>
@@ -54,7 +48,7 @@
       <summary>Hide the Activities / workspace indicator</summary>
     </key>
     <key name="clock-on-right" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Move the clock (date menu) to the far right, macOS-style</summary>
     </key>
     <key name="fullscreen-reveal" type="b">
@@ -157,11 +151,7 @@
     </key>
     <key name="overview-mode" enum="org.gnome.shell.extensions.fluid-glass.topbar.overview-mode">
       <default>'transparent'</default>
-      <summary>How the Lintel bar behaves in the Overview</summary>
-    </key>
-    <key name="text-mode" enum="org.gnome.shell.extensions.fluid-glass.topbar.text-mode">
-      <default>'auto'</default>
-      <summary>Text/icon colour: auto (sample visible background), light, or dark</summary>
+      <summary>How the menu bar behaves in the Overview</summary>
     </key>
     <key name="panel-height" type="i">
       <default>24</default>

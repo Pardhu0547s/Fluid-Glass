@@ -138,7 +138,7 @@ export class PanelController {
 
         this._fullscreenReveal.enable();
 
-        if (this._settingBool('clock-on-right', false))
+        if (this._settingBool('clock-on-right', true))
             this._notifications.apply();
         else
             this._notifications.restore();
@@ -199,7 +199,7 @@ export class PanelController {
 
     _applyClockPosition() {
         const dateMenu = PanelAdapter.dateMenu;
-        if (this._settingBool('clock-on-right', false)) {
+        if (this._settingBool('clock-on-right', true)) {
             dateMenu?.add_style_class_name(CLOCK_STYLE_CLASS);
             this._moveClockRight();
             this._notifications.apply();

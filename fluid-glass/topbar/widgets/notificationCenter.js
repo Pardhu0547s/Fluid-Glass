@@ -1,5 +1,4 @@
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -57,8 +56,6 @@ export class FluidGlassNotificationCenter {
         this._extension = extension;
         this._settings = null;
         this._settingsIds = [];
-        this._desktop = null;
-        this._desktopId = 0;
         this._monitorsId = 0;
         this._overviewId = 0;
         this._sessionId = 0;
@@ -128,10 +125,6 @@ export class FluidGlassNotificationCenter {
             } catch (_e) {
             }
         }
-
-        this._desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-        this._desktopId = this._desktop.connect(
-            'changed::color-scheme', () => this._syncAppearance());
 
         this._buildOverlay();
         this._installClockHook();
@@ -283,7 +276,6 @@ export class FluidGlassNotificationCenter {
             getRoot: () => this._column,
             getTargets: () => this._getAdaptiveTargets(),
             getGlasses: () => (this._glassHandle?.glass ? [this._glassHandle.glass] : []),
-            fallbackIsDark: () => this._isSystemDark(),
             getEnabled: () => this._isAdaptiveTextEnabled(),
             getPreference: () => this._getAdaptiveTextPreference(),
             shouldDefer: () => !this._open || Math.abs(this._column?.translation_x ?? 0) > 1,
@@ -726,16 +718,6 @@ export class FluidGlassNotificationCenter {
             this._notificationScroll.style = `max-height: ${messageHeight}px;`;
     }
 
-    _isSystemDark() {
-        let dark = true;
-        try {
-            dark = this._desktop?.get_string('color-scheme') === 'prefer-dark';
-        } catch (_e) {
-            dark = true;
-        }
-        return dark;
-    }
-
     _isAdaptiveTextEnabled() {
         const gs = this._extension?.getGlassSettings?.();
         if (!gs)
@@ -763,11 +745,8 @@ export class FluidGlassNotificationCenter {
             return;
         if (this._adaptive?.isEnabled() && this._open)
             return;
-        const dark = this._isSystemDark();
-        this._column.remove_style_class_name(
-            dark ? 'fluid-glass-nc-light' : 'fluid-glass-nc-dark');
-        this._column.add_style_class_name(
-            dark ? 'fluid-glass-nc-dark' : 'fluid-glass-nc-light');
+        this._column.remove_style_class_name('fluid-glass-nc-light');
+        this._column.add_style_class_name('fluid-glass-nc-dark');
     }
 
     _syncNotifications() {
@@ -1250,9 +1229,6 @@ export class FluidGlassNotificationCenter {
         for (const id of this._settingsIds)
             this._settings?.disconnect(id);
         this._settingsIds = [];
-        if (this._desktopId && this._desktop)
-            this._desktop.disconnect(this._desktopId);
-        this._desktopId = 0;
         if (this._monitorsId)
             Main.layoutManager.disconnect(this._monitorsId);
         this._monitorsId = 0;
@@ -1310,8 +1286,6 @@ export class FluidGlassNotificationCenter {
         this._widgetsBox = null;
         this._gallery = null;
         this._editButton = null;
-        this._desktop?.run_dispose();
-        this._desktop = null;
         this._settings = null;
         this._extension = null;
     }

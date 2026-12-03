@@ -14,7 +14,6 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 import {_} from '../i18n.js';
-import {getIface, syncMenuTheme} from './statusMenu.js';
 import {
     resolveDistroLogoFile,
     isGreeterProcess,
@@ -287,6 +286,7 @@ function newColouredSvgLogo(path) {
     let cachedKey = '';
     let cachedSurface = null;
 
+    area.connect('style-changed', () => area.queue_repaint());
     area.connect('repaint', a => {
         const cr = a.get_context();
         try {
@@ -321,6 +321,7 @@ function newLogoSilhouette(path) {
     let cachedMask = null;
     let cachedSvgSurface = null;
 
+    area.connect('style-changed', () => area.queue_repaint());
     area.connect('repaint', a => {
         const cr = a.get_context();
         try {
@@ -509,25 +510,14 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         this.menu.actor.set_style(clearStyle);
         this.menu.box.add_style_class_name('fluid-glass-system-menu-content');
         this.menu.box.add_style_class_name('fluid-glass-transparent');
-        const syncAll = () => {
-            syncMenuTheme(this.menu.box);
-            syncMenuTheme(this.menu.actor);
-        };
-        syncAll();
-
-        const iface = getIface();
-        if (iface) {
-            this._ifaceId = iface.connect('changed::color-scheme', () => syncAll());
-        }
+        this.menu.box.set_style(clearStyle);
 
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open) {
                 this.menu.actor.set_style(clearStyle);
                 this.menu.box.set_style(clearStyle);
-                syncAll();
             }
         });
-
     }
 
     _buildMenu() {
@@ -752,12 +742,6 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         for (const id of this._saNotifyIds)
             this._systemActions.disconnect(id);
         this._saNotifyIds = [];
-        if (this._ifaceId) {
-            const iface = getIface();
-            if (iface)
-                iface.disconnect(this._ifaceId);
-            this._ifaceId = 0;
-        }
         this._userOnlyItems = null;
         this._lockHiddenItems = null;
         this._forceQuitItem = null;

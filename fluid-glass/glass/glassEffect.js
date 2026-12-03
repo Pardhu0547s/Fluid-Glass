@@ -1,8 +1,6 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import St from 'gi://St';
 
 import { BackdropGlass } from './rendering/backdropGlass.js';
 import { hexToColorArray, startSyncLoop, stopStageLoop } from './animation.js';

@@ -6,6 +6,7 @@ control-center-control-sizes={'wifi': 'wide', 'media': 'large', 'bluetooth': 'sm
 control-center-controls=['wifi', 'media', 'bluetooth', 'airdrop', 'focus', 'stage-manager', 'screen-mirroring', 'dark-mode', 'night-light', 'airplane', 'display', 'sound', 'screenshot']
 control-center-mode='custom'
 fullscreen-reveal=true
+notification-center-enabled=true
 notification-center-widgets=['calendar', 'weather', 'system']
 show-active-app=false
 show-menu-background=true

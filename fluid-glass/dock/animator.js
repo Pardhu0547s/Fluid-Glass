@@ -1,9 +1,7 @@
 'use strict';
 
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 import Graphene from 'gi://Graphene';
-import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 const Point = Graphene.Point;
 
@@ -17,12 +15,7 @@ import {
   CubicEaseOut,
   QuadraticEaseOut,
 } from './effects/easing.js';
-import {
-  get_distance_sqr,
-  get_distance,
-  isInRect,
-  isOverlapRect,
-} from './utils.js';
+import { get_distance_sqr } from './utils.js';
 
 const ANIM_POSITION_PER_SEC = 550 / 1000;
 const ANIM_SIZE_PER_SEC = 250 / 1000;
@@ -503,17 +496,17 @@ export let Animator = class {
         let gicon = null;
 
         if (icon === dock.dash?._showAppsIcon) {
-          if (!this._macosAppsGicon) {
+          if (!this._mactahoeAppsGicon) {
             const extPath = dock.extension?.getExtensionPath?.() ?? '';
-            const iconFile = extPath ? Gio.File.new_for_path(`${extPath}/icons/macos-apps.png`) : null;
-            this._macosAppsGicon = new Gio.ThemedIcon({ names: ['macos-apps', 'view-app-grid'] });
-            this._macosAppsFallback = iconFile?.query_exists(null) ? new Gio.FileIcon({ file: iconFile }) : null;
+            const iconFile = extPath ? Gio.File.new_for_path(`${extPath}/icons/mactahoe-apps.svg`) : null;
+            this._mactahoeAppsGicon = new Gio.ThemedIcon({ names: ['view-app-grid', 'mactahoe-apps'] });
+            this._mactahoeAppsFallback = iconFile?.query_exists(null) ? new Gio.FileIcon({ file: iconFile }) : null;
           }
-          gicon = this._macosAppsFallback ?? this._macosAppsGicon;
+          gicon = this._mactahoeAppsFallback ?? this._mactahoeAppsGicon;
           try {
-            const theme = new St.IconTheme();
-            if (theme.has_icon?.('macos-apps'))
-              gicon = this._macosAppsGicon;
+            const theme = dock.extension?.icon_theme ?? new St.IconTheme();
+            if (theme.has_icon?.('view-app-grid'))
+              gicon = this._mactahoeAppsGicon;
           } catch (_e) {}
         }
 

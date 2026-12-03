@@ -16,20 +16,14 @@ import { Dash } from 'resource:///org/gnome/shell/ui/dash.js';
 import { TintEffect } from './effects/tint_effect.js';
 import { MonochromeEffect } from './effects/monochrome_effect.js';
 
-import { DockIcon, DockItemContainer, DockBackground } from './dockItems.js';
+import { DockItemContainer, DockBackground } from './dockItems.js';
 import { DockItemList } from './dockItemMenu.js';
 import { AutoHide } from './autohide.js';
 import { Animator } from './animator.js';
 import { DockGlass } from './dockGlass.js';
 import { DockTooltip } from './dockTooltip.js';
 import { LaunchWindow } from '../glass/launchWindowManager.js';
-import {
-  get_distance_sqr,
-  get_distance,
-  isInRect,
-  isOverlapRect,
-  tempPath,
-} from './utils.js';
+import { isInRect, tempPath } from './utils.js';
 
 const Point = Graphene.Point;
 

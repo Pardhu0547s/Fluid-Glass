@@ -1,6 +1,5 @@
 import 'gi://GnomeBluetooth?version=3.0';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import GnomeBluetooth from 'gi://GnomeBluetooth';
 import GObject from 'gi://GObject';
 

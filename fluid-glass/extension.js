@@ -1,7 +1,6 @@
 import './guard.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {PanelController} from './topbar/panelController.js';
@@ -10,6 +9,7 @@ import FluidGlassDockExt from './dock/extension.js';
 import {initGlassResources} from './glass/glassEffect.js';
 import {isGreeterProcess} from './distroColors.js';
 import {GreeterSyncWatcher, applyGreeterPrefsInGdm} from './greeterSync.js';
+import {LegacyThemeSync} from './legacyThemeSync.js';
 
 class DockSubsystem extends FluidGlassDockExt {
     constructor(parent) {
@@ -87,6 +87,12 @@ export default class FluidGlassExtension extends Extension {
                 this._greeterSync.enable();
             } catch (err) {
                 console.error('[FluidGlass] Failed to start greeter sync watcher:', err);
+            }
+            try {
+                this._legacyThemeSync = new LegacyThemeSync();
+                this._legacyThemeSync.enable();
+            } catch (err) {
+                console.error('[FluidGlass] Failed to start legacy theme sync:', err);
             }
         }
 
@@ -187,6 +193,13 @@ export default class FluidGlassExtension extends Extension {
 
     disable() {
         console.log('[FluidGlass] Disabling Unified Fluid Glass Suite...');
+
+        if (this._legacyThemeSync) {
+            try {
+                this._legacyThemeSync.disable();
+            } catch (_e) {}
+            this._legacyThemeSync = null;
+        }
 
         if (this._greeterSync) {
             try {
