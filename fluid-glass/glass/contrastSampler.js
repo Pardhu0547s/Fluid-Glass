@@ -8,12 +8,13 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { getTransformedRect, isActorValid } from './actors.js';
 import { utilsLog } from './logger.js';
 import { createTarget } from './rendering/backdropGlass.js';
-import { coglContext, paintStageToContent } from './shellVersion.js';
+import { coglContext, paintStageToContent } from './gnomeApi.js';
 import { adaptiveColorTweener, hexToRgb, resolveCrossFade } from './animation.js';
+import {reportError} from '../report.js';
 
-const DARK_BG_MAX_LUMA = 0.22;
-const NEUTRAL_BG_LUMA = 0.40;
-const LIGHT_BG_MIN_LUMA = 0.50;
+const DARK_BG_MAX_LUMA = 0.13;
+const NEUTRAL_BG_LUMA = 0.28;
+const LIGHT_BG_MIN_LUMA = 0.38;
 const LUMA_HYSTERESIS = 0.03;
 const BACKDROP_COVERS_GLASS_ALPHA = 190;
 const BACKDROP_SEARCH_DEPTH = 8;
@@ -106,6 +107,7 @@ class _ContrastEventHub {
             try {
                 fn(reason);
             } catch (_e) {
+                reportError('glass/contrastSampler.js _ContrastEventHub._emit', _e);
             }
         }
     }
@@ -149,6 +151,7 @@ class _ContrastEventHub {
                 try {
                     this._focusWin.disconnect(id);
                 } catch (_e) {
+                    reportError('glass/contrastSampler.js _ContrastEventHub._unbindFocusWindow', _e);
                 }
             }
         }
@@ -268,14 +271,6 @@ export function decideUseDarkText(luminance, preference = 'auto', prevUseDarkTex
     if (prevUseDarkText === false)
         return luma > pivot + LUMA_HYSTERESIS;
     return luma > pivot;
-}
-
-function _legibleLuma(values, quantile = 0.10) {
-    if (values.length === 0)
-        return null;
-    const sorted = [...values].sort((a, b) => a - b);
-    const idx = _clamp(Math.floor((sorted.length - 1) * quantile), 0, sorted.length - 1);
-    return Math.min(sorted[idx], _trimmedMean(sorted, 0.25));
 }
 
 function _trimmedMean(values, trimRatio = 0.2) {
@@ -452,7 +447,7 @@ export async function captureBackdropStripSamples(rect, hideActors = null, maxEd
     if (!shot || shot.width <= 0 || shot.height <= 0)
         return null;
     const allValues = luminanceSamplesInRect(shot, undefined, 0, 0, shot.width, shot.height, 1);
-    const overall = allValues.length > 0 ? _legibleLuma(allValues) : null;
+    const overall = allValues.length > 0 ? _trimmedMean(allValues, 0.22) : null;
     if (overall === null)
         return null;
     return {
@@ -461,7 +456,7 @@ export async function captureBackdropStripSamples(rect, hideActors = null, maxEd
             const x0 = _clamp(Math.floor(relX0 * shot.width), 0, shot.width - 1);
             const x1 = _clamp(Math.ceil(relX1 * shot.width), x0 + 1, shot.width);
             const vals = luminanceSamplesInRect(shot, undefined, x0, 0, x1 - x0, shot.height, 1);
-            return vals.length > 0 ? _legibleLuma(vals) : overall;
+            return vals.length > 0 ? _trimmedMean(vals, 0.2) : overall;
         },
     };
 }
@@ -703,7 +698,7 @@ export class StageContrastSampler {
             _reportCapturePath('capture produced no usable pixels (everything below the alpha cutoff)');
             return null;
         }
-        return _legibleLuma(values);
+        return _trimmedMean(values, 0.25);
     }
 
     _measure(rect, sources) {
@@ -725,17 +720,15 @@ export class StageContrastSampler {
         const covered = _overlap(best.copy.rect, rect);
         const parts = [{ rect: covered, luma: this.sampleBackdropLuminance(best.copy, covered, tone) },
             ..._outside(rect, best.copy.rect).map(strip => ({ rect: strip, luma: this.sampleLuminance(strip, tone) }))];
-        const total = rect.width * rect.height;
-        let darkest = null;
+        let sum = 0, weight = 0;
         for (const part of parts) {
             const luma = await part.luma;
             if (luma === null)
                 return null;
-            if (part.rect.width * part.rect.height < total * 0.10)
-                continue;
-            darkest = darkest === null ? luma : Math.min(darkest, luma);
+            sum += luma * part.rect.width * part.rect.height;
+            weight += part.rect.width * part.rect.height;
         }
-        return darkest ?? await parts[0].luma;
+        return sum / weight;
     }
 
     decideTextColor(luminance, config = AdaptiveContrastConfig, targetActor = null) {
@@ -879,7 +872,7 @@ export class StageContrastSampler {
                     if (sx1 > sx0 && sy1 > sy0) {
                         const values = luminanceSamplesInRect(shot, tone, sx0, sy0, sx1, sy1, 1);
                         if (values.length > 0)
-                            luma = _legibleLuma(values);
+                            luma = _trimmedMean(values, 0.25);
                     }
                 }
                 if (luma === null)

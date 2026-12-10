@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {reportError} from '../../report.js';
 
 const NAME = 'org.gnome.SettingsDaemon.Power';
 const PATH = '/org/gnome/SettingsDaemon/Power';
@@ -58,6 +59,7 @@ export const BrightnessService = GObject.registerClass({
                     this.emit('changed');
                 });
             } catch (_e) {
+                reportError('topbar/services/brightness.js BrightnessService._init', _e);
             }
         }
     }
@@ -183,6 +185,7 @@ export const BrightnessService = GObject.registerClass({
                         this.emit('changed');
                     }
                 } catch (_e) {
+                    reportError('topbar/services/brightness.js BrightnessService._ctlGetAsync', _e);
                 }
             });
         } catch (_e) {

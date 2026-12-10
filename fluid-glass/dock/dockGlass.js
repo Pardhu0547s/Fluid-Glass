@@ -3,7 +3,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { BackdropGlass } from '../glass/rendering/backdropGlass.js';
 import { reportFrameLoopError } from '../glass/logger.js';
 import { ensureGlassAllocated, setClipIfChanged, isActorValid } from '../glass/actors.js';
-import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, hexToColorArray } from '../glass/animation.js';
+import { SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, hexToColorArray } from '../glass/animation.js';
 
 export const SHADER_PADDING = 20;
 const DOCK_MATERIAL = [
@@ -185,7 +185,7 @@ export class DashManager {
         let distTop = y - monitor.y;
         let distBottom = (monitor.y + monitor.height) - (y + h);
         let minEdge = Math.min(distLeft, distRight, distTop, distBottom);
-        let marginStyle = '';
+        let marginStyle;
         if (minEdge === distBottom || minEdge === distTop) {
             if (minEdge === distBottom)
                 marginStyle = `margin-bottom: ${marginBottom}px;`;
@@ -250,9 +250,8 @@ export class DashManager {
         glass.setLiveGeometryHook(() => this._syncGlassGeometryLive());
         glass.show();
         let frameTick = () => {
-            if (!this._isEffectActive || !this.glass || !this.targetActor.mapped)
-                return;
-            if (isFrameSyncFrozen())
+            if (!this._isEffectActive || !this.glass || !isActorValid(this.targetActor) ||
+                !this.targetActor.mapped)
                 return;
             const nowUs = GLib.get_monotonic_time();
             if (nowUs - this._lastTickUs < SAME_FRAME_WINDOW_US)
@@ -292,7 +291,11 @@ export class DashManager {
             this._dashChild = null;
             this._refActor = undefined;
         });
-        this._signals.push(mapSignalId, childAddedId, childRemovedId);
+        // The dock can be destroyed out from under us (e.g. when the shell
+        // shuts down at logout with the extension still enabled); stop
+        // ticking before the next frame touches the disposed actor.
+        let destroyId = this.targetActor.connect('destroy', () => this._stopFrameSync());
+        this._signals.push(mapSignalId, childAddedId, childRemovedId, destroyId);
         this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => {
             this._cachedMonitorIdx = -1;
         });
@@ -448,28 +451,6 @@ export class DashManager {
         let stableBaseW = tW + this._stableDeltaW;
         let stableBaseH = tH + this._stableDeltaH;
         return isMoving ? bounds : insetDockBounds(bounds, monitor, edges, marginValue, stableBaseW, stableBaseH);
-    }
-
-    _syncDockVisibility(bounds, monitor) {
-        const { absX, absY, baseW, baseH } = bounds;
-        const [visibleW, visibleH] = visibleDockSize(bounds, monitor);
-        if (visibleW <= 1 || visibleH <= 1) {
-            if (this._lastHidden !== true) {
-                this._lastHidden = true;
-                this._logger.log(`[Liquid Glass][dock] hiding the glass: visible=(${visibleW.toFixed(1)}x${visibleH.toFixed(1)}) ` +
-                    `base=(${baseW.toFixed(1)}x${baseH.toFixed(1)}) abs=(${absX.toFixed(1)},${absY.toFixed(1)}) ` +
-                    `monitor=(${monitor?.x},${monitor?.y},${monitor?.width}x${monitor?.height}) ` +
-                    `margin=${this._marginValue}`);
-            }
-            this.glass.opacity = 0;
-        }
-        else {
-            if (this._lastHidden === true) {
-                this._lastHidden = false;
-                this._logger.log('[Liquid Glass][dock] glass visible again');
-            }
-            this.glass.opacity = this._getEffectiveOpacity();
-        }
     }
 
     _syncDockGlass(bounds, monitor) {

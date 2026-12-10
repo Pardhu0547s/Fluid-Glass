@@ -3,7 +3,6 @@ import GioUnix from 'gi://GioUnix';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
@@ -34,6 +33,7 @@ export const FluidGlassWifiMenu = GObject.registerClass({
         this._buildMenu();
 
         this._wifiChangedId = this._wifi.connect('changed', () => this._sync());
+        this.connect('destroy', () => this._release());
         this._openStateId = this.menu.connect(
             'open-state-changed', (_menu, open) => {
                 if (open)
@@ -54,6 +54,7 @@ export const FluidGlassWifiMenu = GObject.registerClass({
             state => this._wifi?.setEnabled(state),
             () => this._sync());
         this.menu.addMenuItem(this._toggle);
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._networkHeading = new PopupMenu.PopupMenuItem(_('Networks'), {
             reactive: false,
@@ -138,8 +139,6 @@ export const FluidGlassWifiMenu = GObject.registerClass({
     }
 
     _openWifiSettings() {
-        if (!Main.sessionMode?.allowSettings)
-            return;
         try {
             GioUnix.DesktopAppInfo.new(
                 'gnome-wifi-panel.desktop')?.launch([], null);
@@ -148,7 +147,10 @@ export const FluidGlassWifiMenu = GObject.registerClass({
         }
     }
 
-    destroy() {
+    // Runs on the 'destroy' signal, which also fires when the shell disposes
+    // the menu at logout without calling destroy(); otherwise late Wi-Fi
+    // updates would reach the disposed menu.
+    _release() {
         if (this._wifiChangedId && this._wifi)
             this._wifi.disconnect(this._wifiChangedId);
         if (this._openStateId)
@@ -159,6 +161,5 @@ export const FluidGlassWifiMenu = GObject.registerClass({
         this._toggleBinding = null;
         this._wifi?.destroy();
         this._wifi = null;
-        super.destroy();
     }
 });

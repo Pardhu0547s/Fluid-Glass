@@ -1,0 +1,6 @@
+{
+  "uuid": "fg-test-driver@local",
+  "name": "Fluid Glass test driver",
+  "description": "Scripted end-to-end checks for Fluid Glass. Test use only.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

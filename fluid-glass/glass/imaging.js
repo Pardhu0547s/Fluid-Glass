@@ -90,57 +90,6 @@ export function decodePngRgba(png) {
     return { width, height, data: rgba };
 }
 
-let crcTable = null;
-
-function crc32(bytes) {
-    if (!crcTable) {
-        crcTable = new Uint32Array(256);
-        for (let n = 0; n < 256; n++) {
-            let c = n;
-            for (let k = 0; k < 8; k++)
-                c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-            crcTable[n] = c >>> 0;
-        }
-    }
-    let c = 0xffffffff;
-    for (const b of bytes)
-        c = crcTable[(c ^ b) & 255] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-}
-
-function chunk(type, body) {
-    const out = new Uint8Array(12 + body.length);
-    const view = new DataView(out.buffer);
-    view.setUint32(0, body.length);
-    for (let i = 0; i < 4; i++)
-        out[4 + i] = type.charCodeAt(i);
-    out.set(body, 8);
-    view.setUint32(8 + body.length, crc32(out.subarray(4, 8 + body.length)));
-    return out;
-}
-
-export function encodePngRgba(width, height, rgba) {
-    const header = new Uint8Array(13);
-    const view = new DataView(header.buffer);
-    view.setUint32(0, width);
-    view.setUint32(4, height);
-    header.set([8, 6, 0, 0, 0], 8);
-    const stride = width * 4;
-    const raw = new Uint8Array((stride + 1) * height);
-    for (let y = 0; y < height; y++)
-        raw.set(rgba.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
-    const compressed = convert(raw, new Gio.ZlibCompressor({ format: Gio.ZlibCompressorFormat.ZLIB }));
-    const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', compressed),
-        chunk('IEND', new Uint8Array(0))];
-    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-    let offset = 0;
-    for (const p of parts) {
-        out.set(p, offset);
-        offset += p.length;
-    }
-    return out;
-}
-
 let rsvg = null;
 
 async function librsvg() {

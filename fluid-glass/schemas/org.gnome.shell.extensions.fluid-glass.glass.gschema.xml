@@ -2,12 +2,6 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.fluid-glass.glass" path="/org/gnome/shell/extensions/fluid-glass/glass/">
 
-    <key name="preferences-advanced" type="b">
-      <default>false</default>
-      <summary>Show advanced preferences</summary>
-      <description>Choose between shared controls and individual surface settings.</description>
-    </key>
-
     <key name="enable-dock-glass" type="b">
       <default>true</default>
       <summary>Enable glass effect for Dock</summary>
@@ -148,46 +142,6 @@
       <default>['fluid-glass-control-center']</default>
       <summary>Panel menus excluded from glass</summary>
       <description>Panel indicator names disabled individually in preferences.</description>
-    </key>
-    <key name="enable-blur-my-shell" type="b">
-      <default>false</default>
-      <summary>Blur my Shell</summary>
-      <description>Whether the extension is enabled.</description>
-    </key>
-    <key name="blur-my-shell-popup-blur" type="b">
-      <default>false</default>
-      <summary>Blur my Shell is blurring popups</summary>
-      <description>Written by the shell at runtime while Blur my Shell blurs popups and Liquid Glass draws glass there, so the preferences window can warn that the blur shows through the glass.</description>
-    </key>
-    <key name="blur-my-shell-panel-blur" type="b">
-      <default>false</default>
-      <summary>Blur my Shell is blurring the panel</summary>
-      <description>Written by the shell at runtime while Blur my Shell blurs the panel and Liquid Glass draws glass there, so the preferences window can warn that the blur shows through the glass.</description>
-    </key>
-    <key name="blur-my-shell-dock-blur" type="b">
-      <default>false</default>
-      <summary>Blur my Shell is blurring the dock</summary>
-      <description>Written by the shell at runtime while Blur my Shell blurs the dock and Liquid Glass draws glass there, so the preferences window can warn that the blur shows through the glass.</description>
-    </key>
-    <key name="blur-my-shell-applications-blur" type="b">
-      <default>false</default>
-      <summary>Blur my Shell is blurring the applications</summary>
-      <description>Written by the shell at runtime while Blur my Shell blurs the applications and Liquid Glass draws glass there, so the preferences window can warn that the blur shows through the glass.</description>
-    </key>
-    <key name="blur-my-shell-override" type="b">
-      <default>false</default>
-      <summary>Turn off Blur my Shell's blur where there is glass</summary>
-      <description>While Liquid Glass runs, it turns off Blur my Shell's blur for the parts listed in blur-my-shell-override-parts that also have glass, and turns it back on when this is off, when they lose their glass, or when Liquid Glass is turned off.</description>
-    </key>
-    <key name="blur-my-shell-override-parts" type="as">
-      <default>['popups', 'panel', 'dock']</default>
-      <summary>Parts of Blur my Shell to override</summary>
-      <description>Any of "popups" (menus, Quick Settings, notifications and OSDs; Blur my Shell blurs dialogs and switchers with the same setting), "panel" (the top bar), "dock" (Dash to Dock) and "applications" (application windows).</description>
-    </key>
-    <key name="blur-my-shell-overridden" type="as">
-      <default>[]</default>
-      <summary>Blur my Shell parts turned off by Liquid Glass</summary>
-      <description>Written by the shell at runtime: the parts whose blur Liquid Glass turned off and turns back on, kept here so that a restart of the shell still turns them back on.</description>
     </key>
     <key name="detected-extra-menus" type="as">
       <default>[]</default>
@@ -350,16 +304,12 @@
       <default>200</default>
       <summary>Sample interval (ms)</summary>
     </key>
-    <key name="notification-hide-safety-margin" type="i">
-      <default>7</default>
-      <summary>Hide safety margin</summary>
-    </key>
     <key name="notification-tint-color" type="s">
       <default>"#ffffff"</default>
       <summary>Tint color (Hex)</summary>
     </key>
     <key name="notification-tint-strength" type="d">
-      <default>0.36</default>
+      <default>0.12</default>
       <summary>Tint strength</summary>
     </key>
     <key name="notification-blur-radius" type="i">
@@ -457,7 +407,7 @@
       <summary>Tint color (Hex)</summary>
     </key>
     <key name="quick-settings-tint-strength" type="d">
-      <default>0.36</default>
+      <default>0.12</default>
       <summary>Custom color strength</summary>
       <description>How strongly quick-settings-tint-color is applied. Independent of quick-settings-toggle-tint-strength.</description>
     </key>
@@ -570,45 +520,9 @@
     </key>
 
     <key name="enable-desktop-menu-glass" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Enable glass effect for the desktop menu</summary>
       <description>Apply the liquid glass effect to the menu that opens when you right-click the desktop.</description>
-    </key>
-    <key name="desktop-menu-tint-color" type="s">
-      <default>"#ffffff"</default>
-      <summary>Tint color (Hex)</summary>
-    </key>
-    <key name="desktop-menu-tint-strength" type="d">
-      <default>0.20</default>
-      <summary>Tint strength</summary>
-    </key>
-    <key name="desktop-menu-blur-radius" type="i">
-      <default>0</default>
-      <summary>Blur radius</summary>
-    </key>
-    <key name="desktop-menu-corner-radius" type="d">
-      <default>12.0</default>
-      <summary>Corner radius</summary>
-    </key>
-    <key name="desktop-menu-content-opacity" type="d">
-      <default>0.90</default>
-      <summary>Menu content opacity</summary>
-      <description>Opacity of the menu's own content layer to let the glass effect show through (0.0 to 1.0).</description>
-    </key>
-    <key name="desktop-menu-brightness" type="d">
-      <default>1.0</default>
-      <summary>Brightness</summary>
-      <description>Adjusts the brightness of the glass effect behind the desktop menu.</description>
-    </key>
-    <key name="desktop-menu-contrast" type="d">
-      <default>1.0</default>
-      <summary>Contrast</summary>
-      <description>Adjusts the contrast of the glass effect behind the desktop menu.</description>
-    </key>
-    <key name="desktop-menu-saturation" type="d">
-      <default>1.0</default>
-      <summary>Saturation</summary>
-      <description>Adjusts the saturation of the glass effect behind the desktop menu.</description>
     </key>
 
     <key name="glass-blur-downscale" type="i">
@@ -715,6 +629,18 @@
       <description>Multiplier for the rim light color brightness.</description>
     </key>
 
+    <key name="glass-menu-frost" type="d">
+      <range min="0.0" max="1.0"/>
+      <default>0.5</default>
+      <summary>Menu frost</summary>
+      <description>Minimum blur and dark tint for menus, so text stays readable over busy windows (0 = menus use the glass exactly as configured; 1 = strongly frosted). The dock and other glass are not affected.</description>
+    </key>
+    <key name="glass-legibility" type="d">
+      <range min="0.0" max="1.0"/>
+      <default>0.5</default>
+      <summary>Legibility over bright backdrops</summary>
+      <description>Tones down bright, busy areas seen through the glass so text stays readable (0 = off). Darker areas are not changed.</description>
+    </key>
     <key name="glass-sheen-intensity" type="d">
       <default>0.05</default>
       <summary>Sheen intensity</summary>
@@ -948,7 +874,7 @@
       <description>"light" or "dark" decides when both are equally readable; "auto" favours neither.</description>
     </key>
     <key name="enable-glass-clock" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Show a clock with glass digits on the desktop</summary>
     </key>
     <key name="glass-clock-position" type="s">
@@ -1279,20 +1205,6 @@
       <default>"#000000"</default>
       <summary>Outline color on Volume and brightness (Hex)</summary>
     </key>
-    <key name="desktop-menu-outline-enabled" type="b">
-      <default>false</default>
-      <summary>Outline on Desktop menu</summary>
-      <description>Draws a line along the visible edge of the glass, inside the shadow, to make it easier to see.</description>
-    </key>
-    <key name="desktop-menu-outline-width" type="d">
-      <default>1.0</default>
-      <range min="0.5" max="10"/>
-      <summary>Outline width on Desktop menu</summary>
-    </key>
-    <key name="desktop-menu-outline-color" type="s">
-      <default>"#000000"</default>
-      <summary>Outline color on Desktop menu (Hex)</summary>
-    </key>
     <key name="top-bar-outline-enabled" type="b">
       <default>false</default>
       <summary>Outline on Top bar</summary>
@@ -1336,7 +1248,7 @@
       <summary>Outline color on Launcher (Hex)</summary>
     </key>
     <key name="enable-custom-app-grid" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Enable Custom App Grid</summary>
     </key>
     <key name="app-grid-columns" type="i">
@@ -1374,7 +1286,7 @@
     </key>
     <key name="app-grid-apple-style" type="b">
       <default>true</default>
-      <summary>Apply Apple Launchpad Liquid Glass styling to the App Grid</summary>
+      <summary>Apply full-screen launcher glass styling to the App Grid</summary>
     </key>
     <key name="app-grid-wallpaper-bg" type="b">
       <default>true</default>
@@ -1468,10 +1380,6 @@
     <key name="launchwindow-custom-order" type="as">
       <default>[]</default>
       <summary>LaunchWindow custom application ordering</summary>
-    </key>
-    <key name="launchwindow-exclusive-folders" type="b">
-      <default>false</default>
-      <summary>Hide apps assigned to category folders from All Apps</summary>
     </key>
     <key name="launchwindow-folder-sort" type="i">
       <default>0</default>

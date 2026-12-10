@@ -8,7 +8,7 @@ const GRID_SUPERSET_DAYS = 49;
 let _source = null;
 let _users = 0;
 
-function _addDays(date, days) {
+export function addDays(date, days) {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
@@ -32,9 +32,9 @@ export function releaseEventSource(source) {
 export function requestEventRange(source, now, horizonDays) {
     const first = new Date(now.getFullYear(), now.getMonth(), 1);
     const daysToWeekStart = (7 + first.getDay() - Shell.util_get_week_start()) % 7;
-    const begin = _addDays(first, -(daysToWeekStart + 7));
-    const gridEnd = _addDays(begin, GRID_SUPERSET_DAYS);
-    const horizonEnd = _addDays(now, horizonDays);
+    const begin = addDays(first, -(daysToWeekStart + 7));
+    const gridEnd = addDays(begin, GRID_SUPERSET_DAYS);
+    const horizonEnd = addDays(now, horizonDays);
     source.requestRange(begin, horizonEnd > gridEnd ? horizonEnd : gridEnd);
 }
 

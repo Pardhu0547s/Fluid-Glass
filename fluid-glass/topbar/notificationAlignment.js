@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {reportError} from '../report.js';
 
 export class NotificationAlignment {
     constructor() {
@@ -31,6 +32,7 @@ export class NotificationAlignment {
             if (tray.bannerAlignment !== align)
                 tray.bannerAlignment = align;
         } catch (_e) {
+            reportError('topbar/notificationAlignment.js NotificationAlignment.apply', _e);
         }
     }
 
@@ -41,6 +43,7 @@ export class NotificationAlignment {
         try {
             tray.bannerAlignment = this._original ?? Clutter.ActorAlign.CENTER;
         } catch (_e) {
+            reportError('topbar/notificationAlignment.js NotificationAlignment.restore', _e);
         }
     }
 

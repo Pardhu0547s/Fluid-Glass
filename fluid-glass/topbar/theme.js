@@ -12,6 +12,7 @@ import {
     isHighContrast,
     subscribeContrastEvents,
 } from '../glass/contrastSampler.js';
+import {reportError} from '../report.js';
 
 const FILE_NAME = 'fluid-glass-dynamic.css';
 const OVERVIEW_CLASS = 'fluid-glass-overview-transparent';
@@ -226,6 +227,7 @@ export class ThemeManager {
                 !this._glassSettings.get_boolean('top-bar-enable-adaptive-text-color'))
                 return false;
         } catch (_e) {
+            reportError('topbar/theme.js ThemeManager._usesAdaptiveContrast', _e);
         }
         return this._panelIsTransparentNow();
     }
@@ -284,7 +286,7 @@ export class ThemeManager {
             for (const [slot, box] of sections) {
                 if (!box || !box.mapped || box.width <= 0)
                     continue;
-                let bx = 0;
+                let bx;
                 try {
                     [bx] = box.get_transformed_position();
                 } catch (_e) {
@@ -548,7 +550,7 @@ export class ThemeManager {
         const panel = Main.panel;
         if (!panel)
             return;
-        let mode = 'transparent';
+        let mode;
         try {
             mode = this._settings ? this._settings.get_string('overview-mode') : 'transparent';
         } catch (_e) {
@@ -628,6 +630,7 @@ export class ThemeManager {
             try {
                 theme.unload_stylesheet(this._file);
             } catch (_e) {
+                reportError('topbar/theme.js ThemeManager.destroy', _e);
             } finally {
                 this._applying = false;
             }
@@ -638,6 +641,7 @@ export class ThemeManager {
         try {
             this._file?.delete(null);
         } catch (_e) {
+            reportError('topbar/theme.js ThemeManager.destroy', _e);
         }
 
         this._themeContext = null;

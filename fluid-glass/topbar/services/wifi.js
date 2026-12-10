@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import NM from 'gi://NM';
+import {reportError} from '../../report.js';
 
 const SCAN_INTERVAL_SECONDS = 15;
 const NM80211Mode = NM['80211Mode'];
@@ -25,9 +26,13 @@ export const WifiService = GObject.registerClass({
         this._scanId = 0;
         this._scanning = false;
         this._destroyed = false;
+        // GNOME doesn't disable extensions at logout, and NetworkManager
+        // objects emit signals while they are torn down; let go of them
+        // when the shell starts shutting down.
+        this._shutdownId = global.connect('shutdown', () => this.destroy());
 
         NM.Client.new_async(this._cancellable, (_source, result) => {
-            let client = null;
+            let client;
             try {
                 client = NM.Client.new_finish(result);
             } catch (e) {
@@ -359,10 +364,13 @@ export const WifiService = GObject.registerClass({
     }
 
     _disconnectAll(bucket) {
+        // Not object.disconnect(id): NM.Device has its own disconnect()
+        // method, which takes the device offline.
         for (const [object, id] of bucket) {
             try {
-                object.disconnect(id);
-            } catch (_e) {
+                GObject.signal_handler_disconnect(object, id);
+            } catch (e) {
+                reportError('topbar/services/wifi.js WifiService._disconnectAll', e);
             }
         }
         bucket.length = 0;
@@ -374,6 +382,10 @@ export const WifiService = GObject.registerClass({
     }
 
     destroy() {
+        if (this._shutdownId) {
+            global.disconnect(this._shutdownId);
+            this._shutdownId = 0;
+        }
         if (this._destroyed)
             return;
         this._destroyed = true;

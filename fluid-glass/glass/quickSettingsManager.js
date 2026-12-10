@@ -1,5 +1,5 @@
 import { ToggleStyles, ToggleBackdropGlass } from './quickSettingsToggles.js';
-import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, ToggleIntro, adaptiveColorTweener, hexToColorArray } from './animation.js';
+import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, ToggleIntro, adaptiveColorTweener, hexToColorArray, motionAllowed } from './animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
@@ -7,7 +7,6 @@ import { BackdropGlass } from './rendering/backdropGlass.js';
 import { ContentLens } from './rendering/pipelines.js';
 import { StageContrastSampler, AdaptiveContrastConfig, AdaptiveClassContrast, sanitizeColorPreference } from './contrastSampler.js';
 import { LayoutOpaqueActor, ensureGlassAllocated, isActorValid, resolveMonitorGeometry, getAllocatedSize, getTransformedRect, placeScreenGlass, resolveGlassOrigin, applyGlassScale, GLASS_SHADOW_MAX_RADIUS, setPositionIfChanged, setScaleIfChanged } from './actors.js';
-import { MENU_NO_ANIMATION, QS_MENU_TOGGLE_CLASS } from './shellVersion.js';
 const SHADER_PADDING = 20;
 const SAMPLE_PER_ELEMENT = true;
 const BUTTON_ALPHA = 0.8;
@@ -475,7 +474,7 @@ export class QuickSettingsManager {
         glass.setContrast(contrast);
         glass.setBlurRadius(blurRadius);
         glass.hide();
-        const startFrameSync = () => this._startFrameSync(() => this._syncGeometry(), 'QuickSettingsManager', true);
+        const startFrameSync = () => this._startFrameSync(() => this._syncGeometry(), 'QuickSettingsManager');
         const stopFrameSync = () => this._stopFrameSync();
         this._signals = [];
         this._animSignalId = this.menu.connect('open-state-changed', (menu, isOpen) => {
@@ -584,7 +583,7 @@ export class QuickSettingsManager {
         glass.setBlurRadius(blurRadius);
         glass.setMultiRegionMode(true);
         glass.hide();
-        const startFrameSync = () => this._startFrameSync(() => this._syncToggleRegions(), 'QuickSettingsManager(toggles)', false);
+        const startFrameSync = () => this._startFrameSync(() => this._syncToggleRegions(), 'QuickSettingsManager(toggles)');
         const stopFrameSync = () => this._stopFrameSync();
         this._signals = [];
         this._animSignalId = this.menu.connect('open-state-changed', (menu, isOpen) => {
@@ -622,12 +621,11 @@ export class QuickSettingsManager {
         }
     }
 
-    _startFrameSync(sync, errorTag, honourFreeze) {
+    _startFrameSync(sync, errorTag) {
         if (this._frameSignalId !== 0)
             return;
         startSyncLoop(this._frameSignalSlot, this._frameSlot, {
             alive: () => !!this.glass && this.targetActor.mapped,
-            honourFreeze,
             errorTag,
             step: () => {
                 ensureGlassAllocated(this.glass);
@@ -709,7 +707,7 @@ export class QuickSettingsManager {
 
     _startIntro() {
         this._endIntro();
-        if (!this._toggleAnimation || !St.Settings.get().enable_animations)
+        if (!this._toggleAnimation || !motionAllowed())
             return;
         this._intro = { running: true, motion: null, pods: [], rest: [], saved: [], hidden: new Map(), elapsed: 0, lastUs: 0, waitFrames: 0 };
         this._lastGoodRegions = null;
@@ -977,7 +975,7 @@ export class QuickSettingsManager {
             return pods;
         if (actor instanceof St.Widget) {
             if (actor.has_style_class_name('quick-toggle-has-menu') ||
-                actor.has_style_class_name(QS_MENU_TOGGLE_CLASS) ||
+                actor.has_style_class_name('quick-toggle-has-menu') ||
                 actor.has_style_class_name('quick-toggle') ||
                 actor.has_style_class_name('quick-slider') ||
                 actor.has_style_class_name('quick-toggle-menu')) {
@@ -1211,7 +1209,7 @@ export class QuickSettingsManager {
             this._tickId = 0;
         }
         this._endMorph();
-        if (!this._enableAnimation || !St.Settings.get().enable_animations) {
+        if (!this._enableAnimation || !motionAllowed()) {
             showMenuAtRest(this.glass, this.animActor);
             return;
         }
@@ -1610,7 +1608,7 @@ export class QuickSettingsManager {
             this.menu.actor.translation_x = 0;
             this.menu.actor.translation_y = 0;
             if (this.menu.isOpen)
-                this.menu.close(MENU_NO_ANIMATION);
+                this.menu.close({animate: false});
         }
     }
 

@@ -5,12 +5,12 @@
 
     <key name="enable-topbar" type="b">
       <default>true</default>
-      <summary>Enable Fluid Glass Top Bar (macOS menu bar layout)</summary>
+      <summary>Enable Fluid Glass Top Bar (menu bar layout)</summary>
     </key>
 
     <key name="enable-control-center" type="b">
       <default>true</default>
-      <summary>Enable macOS Tahoe Control Center</summary>
+      <summary>Enable Fluid Glass Control Center</summary>
     </key>
 
     <key name="enable-dock" type="b">
@@ -25,27 +25,12 @@
 
     <key name="glass-preset" type="s">
       <default>'tahoe-crystal'</default>
-      <summary>Glass theme preset (tahoe-crystal, deep-frosted, midnight-glass, vibrant-neon)</summary>
+      <summary>Glass theme preset (tahoe-crystal, deep-frosted, midnight-glass, electric-neon)</summary>
     </key>
 
     <key name="accent-color" type="s">
       <default>'auto'</default>
       <summary>Active toggle accent color ('auto' or hex format)</summary>
-    </key>
-
-    <key name="glass-opacity" type="d">
-      <default>0.22</default>
-      <summary>Luminous glass base opacity</summary>
-    </key>
-
-    <key name="glass-blur-radius" type="i">
-      <default>16</default>
-      <summary>Liquid glass blur radius in px</summary>
-    </key>
-
-    <key name="specular-rim-intensity" type="d">
-      <default>0.45</default>
-      <summary>Luminous rim highlight opacity</summary>
     </key>
 
   </schema>

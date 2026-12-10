@@ -10,8 +10,8 @@ import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import * as IconGrid from 'resource:///org/gnome/shell/ui/iconGrid.js';
 import * as PageIndicators from 'resource:///org/gnome/shell/ui/pageIndicators.js';
-import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {reportError} from '../report.js';
 
 const ICON_SIZES = [256, 224, 208, 192, 176, 160, 144, 128, 112, 96, 80, 64, 48];
 const ITEM_PADDING = 55;
@@ -57,15 +57,12 @@ class AppGridBackgroundController {
         this._settings = settings;
         this._bgGroup = null;
         this._bgManagers = [];
-        this._wsInjection = null;
         this._monitorsConId = 0;
         this._showingConId = 0;
         this._stateConId = 0;
     }
 
     enable() {
-        this._enableWorkspaceSwitchBg();
-
         const overviewGroup = Main.layoutManager?.overviewGroup;
         const controls = Main.overview?._overview?.controls;
         if (!overviewGroup || !controls)
@@ -109,7 +106,9 @@ class AppGridBackgroundController {
         try {
             overviewGroup.set_child_below_sibling(this._bgGroup, Main.overview._overview);
             overviewGroup.set_child_at_index(this._bgGroup, 0);
-        } catch (_e) {}
+        } catch (_e) {
+            reportError('glass/appGridManager.js AppGridBackgroundController._restack', _e);
+        }
     }
 
     _rebuildMonitors() {
@@ -196,7 +195,9 @@ class AppGridBackgroundController {
                 if (bgm._changedId)
                     bgm.disconnect(bgm._changedId);
                 bgm.destroy();
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('glass/appGridManager.js AppGridBackgroundController._destroyManagers', _e);
+            }
         }
         this._bgManagers = [];
     }
@@ -206,109 +207,36 @@ class AppGridBackgroundController {
         if (this._bgGroup) {
             try {
                 this._bgGroup.destroy();
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('glass/appGridManager.js AppGridBackgroundController._destroyBgGroup', _e);
+            }
             this._bgGroup = null;
         }
     }
 
-    _enableWorkspaceSwitchBg() {
-        if (this._wsInjection)
-            return;
-        this._wsInjection = new InjectionManager();
-        if (!WorkspaceAnimation.MonitorGroup?.prototype?._init)
-            return;
-        const controller = this;
-        this._wsInjection.overrideMethod(WorkspaceAnimation.MonitorGroup.prototype, '_init', original => {
-            return function (...args) {
-                original.apply(this, args);
-                controller._attachWorkspaceSwitchBg(this);
-            };
-        });
-    }
-
-    _disableWorkspaceSwitchBg() {
-        if (!this._wsInjection)
-            return;
-        this._wsInjection.clear();
-        this._wsInjection = null;
-    }
-
-    _applyWorkspaceActorBlur(bgm, monitor) {
-        const actor = bgm?.backgroundActor;
-        if (!actor)
-            return;
-        if (actor.content)
-            actor.content.vignette_sharpness = 0;
-        this._applyBlurAndBrightness(bgm);
-        const blur = this._settings.get_int('app-grid-bg-blur');
-        if (blur > 0 && monitor?.width > 0 && monitor?.height > 0) {
-            const padScale = 1 + (blur * 2.4) / Math.min(monitor.width, monitor.height);
-            actor.set_pivot_point(0.5, 0.5);
-            actor.set_scale(padScale, padScale);
-        } else {
-            actor.set_scale(1, 1);
-        }
-    }
-
-    _attachWorkspaceSwitchBg(monitorGroup) {
-        const monitor = monitorGroup?._monitor;
-        if (!monitor)
-            return;
-        monitorGroup.set_style('background-color: #0b0e14 !important;');
-
-        const bgGroup = new Meta.BackgroundGroup({
-            name: 'FluidGlass-WorkspaceSwitch-Background',
-            reactive: false,
-        });
-        const firstChild = monitorGroup.get_first_child();
-        if (firstChild)
-            monitorGroup.insert_child_below(bgGroup, firstChild);
-        else
-            monitorGroup.add_child(bgGroup);
-
-        const bgm = new Background.BackgroundManager({
-            container: bgGroup,
-            monitorIndex: monitor.index,
-            controlPosition: false,
-            vignette: true,
-        });
-        this._applyWorkspaceActorBlur(bgm, monitor);
-
-        const changedId = bgm.connect('changed', () => {
-            GLib.idle_add(GLib.PRIORITY_LOW, () => {
-                if (bgm.backgroundActor)
-                    this._applyWorkspaceActorBlur(bgm, monitor);
-                return GLib.SOURCE_REMOVE;
-            });
-        });
-
-        monitorGroup.connect('destroy', () => {
-            try {
-                if (changedId)
-                    bgm.disconnect(changedId);
-                bgm.destroy();
-            } catch (_e) {}
-        });
-    }
-
     disable() {
-        this._disableWorkspaceSwitchBg();
         if (this._monitorsConId) {
             try {
                 Main.layoutManager.disconnect(this._monitorsConId);
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('glass/appGridManager.js AppGridBackgroundController.disable', _e);
+            }
             this._monitorsConId = 0;
         }
         if (this._showingConId) {
             try {
                 Main.overview.disconnect(this._showingConId);
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('glass/appGridManager.js AppGridBackgroundController.disable', _e);
+            }
             this._showingConId = 0;
         }
         if (this._stateConId) {
             try {
                 Main.overview?._overview?.controls?._stateAdjustment?.disconnect(this._stateConId);
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('glass/appGridManager.js AppGridBackgroundController.disable', _e);
+            }
             this._stateConId = 0;
         }
         this._destroyBgGroup();
@@ -376,7 +304,9 @@ export class AppGridManager {
                             f.icon.update?.();
                     });
                 }
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('glass/appGridManager.js AppGridManager._scheduleRedisplay', _e);
+            }
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -1092,13 +1022,7 @@ export class AppGridManager {
         const gridW = cols * cellSize + Math.max(0, cols - 1) * folderSpacing;
         const gridH = rows * cellSize + Math.max(0, rows - 1) * folderSpacing;
 
-        if (dialog._entry)
-            dialog._entry.set_style('width: 170px; min-width: 0;');
-        const entryMinW = dialog._entryBox
-            ? Math.ceil(dialog._entryBox.get_preferred_width(-1)[0] / scaleFactor) + padH + 12
-            : 340;
-
-        const dialogW = Math.min(maxDialogW, Math.max(340, entryMinW, Math.ceil(gridW + padH + 2 * sideInd + 16)));
+        const dialogW = Math.min(maxDialogW, Math.max(340, Math.ceil(gridW + padH + 2 * sideInd + 16)));
         const dialogH = Math.min(maxDialogH, Math.max(240, Math.ceil(gridH + padV + headerH + dotsH + 16)));
 
         grid.set_style(
@@ -1194,7 +1118,7 @@ export class AppGridManager {
 
         if (!customGridEnabled) {
             this._restoreGridOnly();
-            this._syncOverviewStyling();
+            this._restoreOverviewStyling();
             return;
         }
 
@@ -1295,7 +1219,9 @@ export class AppGridManager {
         if (this._tmbStateConId) {
             try {
                 Main.overview?._overview?.controls?._stateAdjustment?.disconnect(this._tmbStateConId);
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('glass/appGridManager.js AppGridManager._restoreGridOnly', _e);
+            }
             this._tmbStateConId = 0;
         }
         const controls = Main.overview?._overview?.controls;
@@ -1313,7 +1239,9 @@ export class AppGridManager {
         if (this._layoutConId && global.settings) {
             try {
                 global.settings.disconnect(this._layoutConId);
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('glass/appGridManager.js AppGridManager._restoreGridOnly', _e);
+            }
             this._layoutConId = 0;
         }
 
@@ -1392,7 +1320,9 @@ export class AppGridManager {
         for (const id of this._settingsIds) {
             try {
                 this._settings.disconnect(id);
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('glass/appGridManager.js AppGridManager.cleanup', _e);
+            }
         }
         this._settingsIds = [];
         this._restore();

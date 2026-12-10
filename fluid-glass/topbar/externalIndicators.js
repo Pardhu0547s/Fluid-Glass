@@ -2,6 +2,7 @@ import GLib from 'gi://GLib';
 
 import {PanelAdapter} from './compat/panelAdapter.js';
 import {isRepresentableQuickSettingsItem} from './services/quickSettingsBridge.js';
+import {reportError} from '../report.js';
 
 export class ExternalIndicators {
     constructor() {
@@ -122,6 +123,7 @@ export class ExternalIndicators {
         try {
             actor.disconnect(id);
         } catch (_e) {
+            reportError('topbar/externalIndicators.js ExternalIndicators._disconnect', _e);
         }
     }
 

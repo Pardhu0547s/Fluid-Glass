@@ -15,6 +15,7 @@ import {
 } from 'resource:///org/gnome/shell/ui/dash.js';
 
 import { DockPosition, popupSideForPosition } from './dock.js';
+import {reportError} from '../report.js';
 
 class DockItemMenu extends PopupMenu.PopupMenu {
   constructor(sourceActor, side = St.Side.TOP, params = {}) {
@@ -149,7 +150,7 @@ export const DockItemBadgeOverlay = GObject.registerClass(
   class DockItemBadgeOverlay extends DockItemOverlay {
     update(icon, data) {
       let renderer = this.renderer;
-      let { noticesCount, position, vertical, extension, scale } = data;
+      let { noticesCount, extension } = data;
 
       let rw = icon._icon.width;
       let rh = icon._icon.height;
@@ -215,7 +216,7 @@ export const DockIcon = GObject.registerClass(
           try {
             container.showLabel();
           } catch (err) {
-            console.log(err);
+            reportError('dock/dockItems.js:218', err);
           }
         },
         'leave-event',
@@ -223,7 +224,7 @@ export const DockIcon = GObject.registerClass(
           try {
             container.hideLabel();
           } catch (err) {
-            console.log(err);
+            reportError('dock/dockItems.js:226', err);
           }
         },
         'button-press-event',
@@ -243,6 +244,7 @@ export const DockIcon = GObject.registerClass(
 
       return this._iconActor;
     }
+
   }
 );
 
@@ -267,7 +269,7 @@ export const DockItemContainer = GObject.registerClass(
           DesktopAppInfo =
             Shell.AppSystem.get_default().get_installed()[0].constructor;
         } catch (err) {
-          console.log(err);
+          reportError('dock/dockItems.js:270', err);
         }
         Main.overview.fluidGlassDock.DesktopAppInfo = DesktopAppInfo;
       }
@@ -300,8 +302,7 @@ export const DockItemContainer = GObject.registerClass(
         this.setLabelText(desktopApp.get_name());
         dashIcon._default_icon_name = desktopApp.get_icon().get_names()[0];
       } catch (err) {
-        console.log(err);
-        console.log(params);
+        reportError('dock/dockItems.js:303', err);
       }
 
       if (params.appinfo_filename) {
@@ -348,14 +349,15 @@ export const DockBackground = GObject.registerClass(
         iconSize,
         scaleFactor,
         vertical,
-        position,
         panel_mode,
         dock,
       } = params;
 
       this._padding = 0;
 
-      if (!first || !last || first == last) {
+      // A dock with a single item (e.g. only Show Applications when nothing
+      // is pinned or running) still gets its background and glass.
+      if (!first || !last) {
         if (this.opacity !== 0) this.opacity = 0;
         return;
       }

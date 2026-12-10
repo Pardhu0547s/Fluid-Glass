@@ -14,12 +14,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 import {_} from '../i18n.js';
-import {
-    resolveDistroLogoFile,
-    isGreeterProcess,
-    readGreeterPrefs,
-    syncGreeterPrefs,
-} from '../../distroColors.js';
+import {resolveDistroLogoFile} from '../../distroColors.js';
+import {reportError} from '../../report.js';
 
 const FALLBACK_LOGO = 'start-here-symbolic';
 
@@ -398,7 +394,8 @@ export const FluidGlassSystemMenu = GObject.registerClass({
     GTypeName: 'FluidGlass_SystemMenu',
 }, class FluidGlassSystemMenu extends PanelMenu.Button {
     _init(extension) {
-        super._init(0.0, _('Lintel System Menu'), false);
+        super._init(0.0, _('System Menu'), false);
+        this.connect('destroy', () => this._release());
 
         this._extension = extension;
         this._systemActions = SystemActions.getDefault();
@@ -486,18 +483,9 @@ export const FluidGlassSystemMenu = GObject.registerClass({
     }
 
     _logoSetting() {
-        const inGreeter = Boolean(Main.sessionMode?.isGreeter) || isGreeterProcess();
-        if (inGreeter) {
-            const greeterPrefs = readGreeterPrefs();
-            if (greeterPrefs && typeof greeterPrefs['system-menu-icon'] === 'string')
-                return greeterPrefs['system-menu-icon'];
-        }
         try {
             const settings = this._extension?.getSettings?.();
-            const v = settings?.get_string('system-menu-icon') ?? '';
-            if (!inGreeter)
-                syncGreeterPrefs({'system-menu-icon': v});
-            return v.length ? v : '';
+            return settings?.get_string('system-menu-icon') ?? '';
         } catch (_e) {
             return '';
         }
@@ -535,7 +523,7 @@ export const FluidGlassSystemMenu = GObject.registerClass({
             return item;
         };
 
-        const aboutItem = addUserOnly(this._addProgramItem(_('About This System'),
+        const aboutItem = addUserOnly(this._addProgramItem(_('About This Computer'),
             'computer-symbolic',
             'gnome-control-center', ['system', 'about']));
         if (aboutItem) {
@@ -548,8 +536,7 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         addUserOnly(this._addProgramItem(_('System Settings…'),
             'preferences-system-symbolic',
             'gnome-control-center'));
-        addUserOnly(this._addItem(_('App Center…'),
-            this._menuIcon('app-store', 'org.gnome.Software-symbolic'),
+        addUserOnly(this._addItem(_('App Center…'), null,
             () => this._launchAppCenter()));
 
         const sep1 = new PopupMenu.PopupSeparatorMenuItem();
@@ -581,20 +568,10 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         addUserOnly(this._addActionItem(_('Lock Screen'), 'system-lock-screen-symbolic',
             'canLockScreen', 'can-lock-screen',
             () => this._systemActions.activateLockScreen()));
-        addUserOnly(this._addActionItem(_('Log Out %s…').format(this._displayName()),
+        addUserOnly(this._addActionItem(_('Log Out…'),
             'avatar-default-symbolic',
             'canLogout', 'can-logout',
             () => this._systemActions.activateLogout()));
-    }
-
-    _menuIcon(name, fallback) {
-        const file = this._extension?.dir
-            ?.get_child('icons')
-            ?.get_child('systemMenu')
-            ?.get_child(`${name}-symbolic.svg`);
-        if (file?.query_exists(null))
-            return new Gio.FileIcon({file});
-        return Gio.icon_new_for_string(fallback);
     }
 
     _addProgramItem(label, iconName, program, args = []) {
@@ -644,7 +621,9 @@ export const FluidGlassSystemMenu = GObject.registerClass({
                 appInfo.launch([], ctx);
                 return;
             }
-        } catch (_e) {}
+        } catch (_e) {
+            reportError('topbar/widgets/systemMenu.js FluidGlassSystemMenu._launchAppCenter', _e);
+        }
 
         for (const cmd of ['gnome-software', 'snap-store', 'ubuntu-app-center', 'io.elementary.appcenter', 'plasma-discover']) {
             if (GLib.find_program_in_path(cmd)) {
@@ -654,8 +633,9 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         }
     }
 
-    _createItem(label, iconName, activate) {
-        const item = new PopupMenu.PopupImageMenuItem(label, iconName, {
+    // Text only, like the macOS menu this imitates.
+    _createItem(label, _iconName, activate) {
+        const item = new PopupMenu.PopupMenuItem(label, {
             style_class: 'fluid-glass-system-menu-item',
         });
         item.label.x_expand = true;
@@ -685,13 +665,6 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         const id = sa.connect(`notify::${canProp}`, sync);
         this._saNotifyIds.push(id);
         return item;
-    }
-
-    _displayName() {
-        const realName = GLib.get_real_name();
-        if (realName && realName !== 'Unknown')
-            return realName;
-        return GLib.get_user_name();
     }
 
     _forceQuitFocused() {
@@ -734,7 +707,9 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         this.track_hover = !isLockScreen;
     }
 
-    destroy() {
+    // Runs on the 'destroy' signal, which also fires when the shell disposes
+    // the menu at logout without calling destroy().
+    _release() {
         if (this._openStateId) {
             this.menu.disconnect(this._openStateId);
             this._openStateId = 0;
@@ -746,7 +721,5 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         this._lockHiddenItems = null;
         this._forceQuitItem = null;
         this._extension = null;
-
-        super.destroy();
     }
 });

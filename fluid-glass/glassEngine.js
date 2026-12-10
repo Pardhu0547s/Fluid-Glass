@@ -1,10 +1,8 @@
-import './guard.js';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {UIManager} from './glass/uiManager.js';
 import {PanelMenuManager, ExtraDateMenuManager} from './glass/panelMenuManager.js';
-import {BlurMyShellWatch} from './glass/blurMyShell.js';
 import {NotificationManager} from './glass/notificationManager.js';
 import {QuickSettingsManager} from './glass/quickSettingsManager.js';
 import {OsdManager} from './glass/osdManager.js';
@@ -21,119 +19,92 @@ import {clearShaderSources} from './glass/rendering/pipelines.js';
 
 const QUICK_SETTINGS_DELAY_MS = 1500;
 
+// Every glass "manager" exposes setup()/cleanup(). They are created in this
+// order and torn down in reverse; managers flagged `overview` need the
+// overview (absent on the login screen). `delayed` ones start after the panel
+// has settled, because Quick Settings items are added asynchronously.
+const MANAGERS = [
+    {name: 'ui', create: c => new UIManager(c.path, c.settings, c.logger)},
+    {name: 'extraDateMenu', create: c => new ExtraDateMenuManager(c.path, c.settings, c.logger)},
+    {name: 'panelMenu', create: c => new PanelMenuManager(c.path, c.settings, c.logger)},
+    {name: 'desktop', overview: true, create: c => new DesktopLayer(c.path, c.settings, c.logger, c.openPreferences)},
+    {name: 'iconStyler', overview: true, create: c => new IconStyler(c.path, c.settings, c.logger)},
+    {name: 'appGrid', overview: true, create: c => new AppGridManager(c.path, c.settings, c.logger)},
+    {name: 'launchWindow', overview: true, create: c => new LaunchWindow(c.path, c.settings, c.logger, c.openPreferences)},
+    {name: 'launcher', overview: true, create: c => new Launcher(c.path, c.settings, c.logger, c.managers.get('iconStyler'))},
+    {name: 'notification', create: c => new NotificationManager(c.path, c.settings, c.logger)},
+    {name: 'osd', create: c => new OsdManager(c.path, c.settings, c.logger)},
+    {name: 'dialog', create: c => new DialogManager(c.path, c.settings, c.logger)},
+    {name: 'quickSettings', delayed: true, create: c => new QuickSettingsManager(c.path, c.settings, c.logger)},
+];
+
 export class GlassEngine {
-  constructor(extensionPath, settings, openPreferencesFn) {
-    this._path = extensionPath;
-    this._settings = settings;
-    this._openPreferences = openPreferencesFn || (() => {});
-    this._logger = new Logger(this._settings);
-  }
-
-  enable() {
-    setUtilsLogger(this._logger);
-    trackViewPaints();
-
-    const path = this._path;
-    const settings = this._settings;
-    const logger = this._logger;
-
-    this._uiManager = new UIManager(path, settings, logger);
-    this._uiManager.setup();
-
-    this._extraDateMenuManager = new ExtraDateMenuManager(path, settings, logger);
-    this._extraDateMenuManager.setup();
-
-    this._panelMenuManager = new PanelMenuManager(path, settings, logger);
-    this._panelMenuManager.setup();
-
-    const hasOverview = Boolean(Main.overview?._overview?.controls) &&
-      !Main.sessionMode?.isGreeter;
-
-    if (hasOverview) {
-      this._desktopLayer = new DesktopLayer(path, settings, logger, this._openPreferences);
-      this._desktopLayer.setup();
-
-      this._iconStyler = new IconStyler(path, settings, logger);
-      this._iconStyler.setup();
-
-      this._appGridManager = new AppGridManager(path, settings, logger);
-      this._appGridManager.setup();
-
-      this._launchWindow = new LaunchWindow(path, settings, logger, this._openPreferences);
-      this._launchWindow.setup();
-
-      this._launcher = new Launcher(path, settings, logger, this._iconStyler);
-      this._launcher.setup();
+    constructor(extensionPath, settings, openPreferences) {
+        this._ctx = {
+            path: extensionPath,
+            settings,
+            logger: new Logger(settings),
+            openPreferences: openPreferences ?? (() => {}),
+            managers: new Map(),
+        };
+        this._logger = this._ctx.logger;
+        this._delayId = 0;
     }
 
-    this._blurMyShellWatch = new BlurMyShellWatch(settings, logger);
-    this._blurMyShellWatch.setup();
+    enable() {
+        setUtilsLogger(this._logger);
+        trackViewPaints();
 
-    this._notificationManager = new NotificationManager(path, settings, logger);
-    this._notificationManager.setup();
+        const hasOverview = Boolean(Main.overview?._overview?.controls) && !Main.sessionMode?.isGreeter;
+        for (const spec of MANAGERS) {
+            if (!spec.delayed && (hasOverview || !spec.overview))
+                this._start(spec);
+        }
 
-    this._osdManager = new OsdManager(path, settings, logger);
-    this._osdManager.setup();
-
-    this._dialogManager = new DialogManager(path, settings, logger);
-    this._dialogManager.setup();
-
-    this._quickSettingsTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, QUICK_SETTINGS_DELAY_MS, () => {
-      this._quickSettingsTimeoutId = 0;
-      this._quickSettingsManager = new QuickSettingsManager(path, settings, logger);
-      this._quickSettingsManager.setup();
-      return GLib.SOURCE_REMOVE;
-    });
-  }
-
-  disable() {
-    adaptiveColorTweener.stopAll();
-
-    if (this._quickSettingsTimeoutId) {
-      GLib.Source.remove(this._quickSettingsTimeoutId);
-      this._quickSettingsTimeoutId = 0;
+        this._delayId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, QUICK_SETTINGS_DELAY_MS, () => {
+            this._delayId = 0;
+            MANAGERS.filter(spec => spec.delayed).forEach(spec => this._start(spec));
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
-    this._panelMenuManager?.cleanup();
-    this._panelMenuManager = null;
+    disable() {
+        if (this._delayId) {
+            GLib.Source.remove(this._delayId);
+            this._delayId = 0;
+        }
+        adaptiveColorTweener.stopAll();
 
-    this._dialogManager?.cleanup();
-    this._dialogManager = null;
+        const started = [...this._ctx.managers.entries()].reverse();
+        for (const [name, manager] of started) {
+            try {
+                manager.cleanup();
+            } catch (err) {
+                console.error(`[FluidGlass] glass manager ${name} cleanup failed:`, err);
+            }
+        }
+        this._ctx.managers.clear();
 
-    this._desktopLayer?.cleanup();
-    this._desktopLayer = null;
+        untrackViewPaints();
+        clearShaderSources();
+    }
 
-    this._launcher?.cleanup();
-    this._launcher = null;
-
-    this._blurMyShellWatch?.cleanup();
-    this._blurMyShellWatch = null;
-
-    this._uiManager?.cleanup();
-    this._uiManager = null;
-
-    this._extraDateMenuManager?.cleanup();
-    this._extraDateMenuManager = null;
-
-    this._quickSettingsManager?.cleanup();
-    this._quickSettingsManager = null;
-
-    this._launchWindow?.cleanup();
-    this._launchWindow = null;
-
-    this._appGridManager?.cleanup();
-    this._appGridManager = null;
-
-    this._iconStyler?.cleanup();
-    this._iconStyler = null;
-
-    this._notificationManager?.cleanup();
-    this._notificationManager = null;
-
-    this._osdManager?.cleanup();
-    this._osdManager = null;
-
-    untrackViewPaints();
-    clearShaderSources();
-  }
+    _start(spec) {
+        let manager = null;
+        try {
+            manager = spec.create(this._ctx);
+            this._ctx.managers.set(spec.name, manager);
+            manager.setup();
+        } catch (err) {
+            console.error(`[FluidGlass] glass manager ${spec.name} failed to start:`, err);
+            if (manager) {
+                try {
+                    manager.cleanup();
+                } catch (_e) {
+                    // Already reported the root cause above.
+                }
+                this._ctx.managers.delete(spec.name);
+            }
+        }
+    }
 }

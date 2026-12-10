@@ -3,6 +3,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {PanelAdapter} from '../compat/panelAdapter.js';
+import {reportError} from '../../report.js';
 
 const WATCHED_PROPERTIES = [
     'notify::title',
@@ -53,10 +54,6 @@ export const QuickSettingsBridge = GObject.registerClass({
         } catch (e) {
             logError(e, 'fluid-glass: activate third-party quick settings item');
         }
-    }
-
-    hasMenu(item) {
-        return !!item?.menu;
     }
 
     destroy() {
@@ -138,6 +135,7 @@ export const QuickSettingsBridge = GObject.registerClass({
         try {
             object.disconnect(id);
         } catch (_e) {
+            reportError('topbar/services/quickSettingsBridge.js QuickSettingsBridge._disconnect', _e);
         }
     }
 

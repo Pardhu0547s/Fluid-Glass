@@ -1,7 +1,7 @@
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
-import { uniformDeclarations, setUniformVector, getUniformLocation, coglContext, safeRegisterClass } from '../shellVersion.js';
+import { setUniformVector, getUniformLocation, coglContext, safeRegisterClass } from '../gnomeApi.js';
 
 export function splitShader(src, warn) {
     const match = src.match(/void\s+main\s*\(\s*\)\s*\{/);
@@ -180,7 +180,7 @@ export class ShaderPipelines {
             configureSamplerLayer(p, 0);
             if (this._downsampleSource) {
                 const downSnippet = splitShader(this._downsampleSource, message => this._logger?.warn(message));
-                const s = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(downSnippet.decl), null);
+                const s = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, downSnippet.decl, null);
                 s.set_replace(downSnippet.body);
                 p.add_snippet(s);
             }
@@ -194,7 +194,7 @@ export class ShaderPipelines {
             configureSamplerLayer(p, 0);
             if (this._upsampleSource) {
                 const upSnippet = splitShader(this._upsampleSource, message => this._logger?.warn(message));
-                const s = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(upSnippet.decl), null);
+                const s = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, upSnippet.decl, null);
                 s.set_replace(upSnippet.body);
                 p.add_snippet(s);
             }
@@ -213,7 +213,7 @@ export class ShaderPipelines {
         if (!shared.boxDown) {
             const p = Cogl.Pipeline.new(ctx);
             configureSamplerLayer(p, 0);
-            const boxSnip = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations('uniform vec2 inv_size;\n'), null);
+            const boxSnip = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, 'uniform vec2 inv_size;\n', null);
             boxSnip.set_replace('vec2 uv = cogl_tex_coord_in[0].st;\n' +
                 'vec4 c  = texture2D(cogl_sampler0, uv + vec2( 1.0,  1.0) * inv_size);\n' +
                 'c += texture2D(cogl_sampler0, uv + vec2( 1.0, -1.0) * inv_size);\n' +
@@ -252,7 +252,7 @@ export class ShaderPipelines {
         body = body.replace(/\bcogl_sampler\b/g, 'cogl_sampler0');
         if (this._shapeTexture)
             decl = `#define LG_SHAPE_TEXTURE 1\n${decl}`;
-        const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(decl), null);
+        const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, decl, null);
         snippet.set_replace(body);
         pipeline.add_snippet(snippet);
     }
@@ -456,13 +456,13 @@ export class BlurRenderer {
             const h = Cogl.Pipeline.new(ctx);
             configureSamplerLayer(h, 0);
             const hSnippet = buildGaussianSnippet(kernel, 'h');
-            const hSnip = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(hSnippet.decl), null);
+            const hSnip = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, hSnippet.decl, null);
             hSnip.set_replace(hSnippet.body);
             h.add_snippet(hSnip);
             const v = Cogl.Pipeline.new(ctx);
             configureSamplerLayer(v, 0);
             const vSnippet = buildGaussianSnippet(kernel, 'v');
-            const vSnip = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(vSnippet.decl), null);
+            const vSnip = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, vSnippet.decl, null);
             vSnip.set_replace(vSnippet.body);
             v.add_snippet(vSnip);
             pair = { h, v };
@@ -751,7 +751,7 @@ export const ContentLens = safeRegisterClass(class ContentLens extends Clutter.O
             if (!shared.contentLens) {
                 const p = Cogl.Pipeline.new(ctx);
                 configureSamplerLayer(p, 0);
-                const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(DECL), null);
+                const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, DECL, null);
                 snippet.set_replace(BODY);
                 p.add_snippet(snippet);
                 shared.contentLens = p;
