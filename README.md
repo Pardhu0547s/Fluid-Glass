@@ -76,6 +76,7 @@ fluid-glass/                The GNOME Shell extension (installed as fluid-glass@
   shaders/                  GLSL sources
   icons/                    Extension and distribution-logo icons
 install.sh                  Installs or removes the extension
+tests/                      Automated checks (see below)
 INSTALL.md                  Install and usage guide
 ```
 
@@ -83,8 +84,15 @@ INSTALL.md                  Install and usage guide
 
 ## 🧪 Testing
 
-The automated checks (`tests/run-all.sh`) live in the GitHub repository:
-https://github.com/Pardhu0547s/Fluid-Glass
+```bash
+tests/run-all.sh            # every check, including a headless GNOME Shell run (about 3 minutes)
+tests/run-all.sh --quick    # skip the headless shell run
+```
+
+The checks cover JavaScript syntax, imports, settings schemas, the shell
+scripts, unit tests and the extension package. The headless run starts a
+private GNOME Shell with Fluid Glass enabled and exercises every surface,
+without touching your own session.
 
 ---
 
