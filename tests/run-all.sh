@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Run every check for the project.
+#
+#   tests/run-all.sh            all checks, including the headless GNOME Shell run
+#   tests/run-all.sh --quick    skip the headless shell run (~2 minutes)
+set -uo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+EXT="${REPO}/fluid-glass"
+QUICK=false
+[[ "${1:-}" == "--quick" ]] && QUICK=true
+
+TMP="$(mktemp -d -t fluid-glass-checks.XXXXXX)"
+trap 'rm -rf "${TMP}"' EXIT
+failed=()
+step() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
+run() {
+    local name="$1"; shift
+    if "$@"; then echo "PASS: ${name}"; else echo "FAIL: ${name}"; failed+=("${name}"); fi
+}
+
+step "JavaScript syntax"
+syntax() {
+    local bad=0 f
+    while IFS= read -r -d '' f; do
+        node --experimental-default-type=module --check "$f" 2>"${TMP}/err" || { echo "  ${f#"${REPO}/"}"; head -3 "${TMP}/err"; bad=1; }
+    done < <(find "${EXT}" "${REPO}/tests" -name '*.js' -print0)
+    return "${bad}"
+}
+if command -v node >/dev/null; then run "syntax" syntax; else echo "SKIP: node not installed"; fi
+
+step "Imports and runtime assets resolve (source tree)"
+command -v node >/dev/null && run "imports (source)" node "${REPO}/tests/check-imports.mjs" "${EXT}"
+
+step "GSettings schemas"
+run "schemas compile --strict" glib-compile-schemas --strict --targetdir="${TMP}" "${EXT}/schemas"
+
+step "Shell scripts"
+run "bash -n" bash -c "for f in '${REPO}'/*.sh '${EXT}'/pack.sh '${REPO}'/tests/*.sh; do bash -n \"\$f\" || exit 1; done"
+
+step "Unit tests"
+run "unit tests" env GSETTINGS_BACKEND=memory gjs -m "${REPO}/tests/unit.js"
+
+step "Extension package contains everything it imports"
+package_check() {
+    cp -r "${EXT}" "${TMP}/pkg-src"
+    (cd "${TMP}/pkg-src" && bash pack.sh >/dev/null) || return 1
+    mkdir "${TMP}/pkg" && (cd "${TMP}/pkg" && unzip -q "${TMP}"/pkg-src/*.shell-extension.zip) || return 1
+    node "${REPO}/tests/check-imports.mjs" "${TMP}/pkg"
+}
+if command -v gnome-extensions >/dev/null && command -v node >/dev/null; then
+    run "package completeness" package_check
+else
+    echo "SKIP: gnome-extensions or node not installed"
+fi
+
+if ! ${QUICK}; then
+    step "Headless GNOME Shell end-to-end run"
+    run "headless shell" bash -c "'${REPO}/tests/run-headless.sh' 60 >'${TMP}/headless.out' 2>&1; rc=\$?; '${REPO}/tests/summarize.sh'; exit \$rc"
+fi
+
+echo
+if (( ${#failed[@]} )); then
+    echo "FAILED: ${failed[*]}"
+    exit 1
+fi
+echo "All checks passed."
