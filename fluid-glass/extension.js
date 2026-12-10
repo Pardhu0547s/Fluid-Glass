@@ -1,6 +1,8 @@
 import './guard.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {PanelController} from './topbar/panelController.js';
@@ -8,7 +10,12 @@ import {GlassEngine} from './glassEngine.js';
 import FluidGlassDockExt from './dock/extension.js';
 import {initGlassResources} from './glass/glassEffect.js';
 import {isGreeterProcess} from './distroColors.js';
-import {GreeterSyncWatcher, applyGreeterPrefsInGdm} from './greeterSync.js';
+import {
+    GreeterSyncWatcher,
+    applyGreeterPrefsInGdm,
+    resolveGreeterWallpaperStyle,
+    resolveSessionShellStylesheet,
+} from './greeterSync.js';
 import {LegacyThemeSync} from './legacyThemeSync.js';
 
 class DockSubsystem extends FluidGlassDockExt {
@@ -52,6 +59,24 @@ export default class FluidGlassExtension extends Extension {
         }
     }
 
+    _wrapGreeterMemorySettings(baseSettings) {
+        if (!baseSettings?.settings_schema)
+            return baseSettings;
+        try {
+            const schema = baseSettings.settings_schema;
+            const memBackend = Gio.memory_settings_backend_new();
+            const memSettings = Gio.Settings.new_full(schema, memBackend, null);
+            for (const key of schema.list_keys() ?? []) {
+                try {
+                    memSettings.set_value(key, baseSettings.get_value(key));
+                } catch (_e) {}
+            }
+            return memSettings;
+        } catch (_e) {
+            return baseSettings;
+        }
+    }
+
     enable() {
         console.log('[FluidGlass] Enabling Unified Fluid Glass Suite...');
 
@@ -60,8 +85,14 @@ export default class FluidGlassExtension extends Extension {
         this._glassSettings = this._safeGetSettings('org.gnome.shell.extensions.fluid-glass.glass', 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com');
         this._dockSettings = this._safeGetSettings('org.gnome.shell.extensions.fluid-glass.dock', 'org.gnome.shell.extensions.dash2dock-lite');
 
+        this._appliedSessionStylesheet = null;
+        this._greeterBackdropIdleId = 0;
+
         const inGreeter = Boolean(Main.sessionMode?.isGreeter) || isGreeterProcess();
         if (inGreeter) {
+            this._masterSettings = this._wrapGreeterMemorySettings(this._masterSettings);
+            this._topbarSettings = this._wrapGreeterMemorySettings(this._topbarSettings);
+            this._glassSettings = this._wrapGreeterMemorySettings(this._glassSettings);
             try {
                 applyGreeterPrefsInGdm({
                     masterSettings: this._masterSettings,
@@ -95,6 +126,8 @@ export default class FluidGlassExtension extends Extension {
                 console.error('[FluidGlass] Failed to start legacy theme sync:', err);
             }
         }
+
+        this._syncSessionThemeState();
 
         const extensionPath = this.dir.get_path();
         initGlassResources(extensionPath, this._glassSettings, console);
@@ -138,7 +171,62 @@ export default class FluidGlassExtension extends Extension {
             this._masterSettings.connect('changed::enable-dock', () => this._syncDockState())
         );
 
+        this._sessionModeSignal = Main.sessionMode.connect('updated', () => {
+            this._syncSessionThemeState();
+            this._syncDockState();
+        });
+
         console.log('[FluidGlass] All subsystems initialized successfully.');
+    }
+
+    _syncSessionThemeState() {
+        const inGreeter = Boolean(Main.sessionMode?.isGreeter) || isGreeterProcess();
+        const isLocked = Boolean(Main.sessionMode?.isLocked);
+        if (inGreeter) {
+            this._applyGreeterBackdrop();
+            return;
+        }
+        if (isLocked) {
+            try {
+                const targetCss = resolveSessionShellStylesheet({inGreeter: false});
+                if (targetCss) {
+                    const currentCss = Main.getThemeStylesheet?.()?.get_path?.() ?? null;
+                    if (!currentCss || currentCss.toLowerCase().includes('fluid-glass')) {
+                        if (currentCss !== targetCss) {
+                            Main.setThemeStylesheet(targetCss);
+                            Main.loadTheme();
+                        }
+                        this._appliedSessionStylesheet = targetCss;
+                    }
+                }
+            } catch (err) {
+                console.error('[FluidGlass] Failed to apply lock screen shell theme:', err);
+            }
+        } else {
+            this._appliedSessionStylesheet = null;
+        }
+    }
+
+    _applyGreeterBackdrop() {
+        const bgStyle = resolveGreeterWallpaperStyle();
+        if (!bgStyle)
+            return;
+        const applyNow = () => {
+            const group = Main.screenShield?._lockDialogGroup;
+            if (group) {
+                try {
+                    group.set_style(bgStyle);
+                } catch (_e) {}
+            }
+        };
+        applyNow();
+        if (this._greeterBackdropIdleId)
+            GLib.Source.remove(this._greeterBackdropIdleId);
+        this._greeterBackdropIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._greeterBackdropIdleId = 0;
+            applyNow();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _syncDockState() {
@@ -171,7 +259,15 @@ export default class FluidGlassExtension extends Extension {
             path: extensionPath,
             uuid: this.uuid,
             metadata: this.metadata,
-            getSettings: (schemaId = 'org.gnome.shell.extensions.fluid-glass.topbar') => this._safeGetSettings(schemaId, 'org.gnome.shell.extensions.lintel'),
+            getSettings: (schemaId = 'org.gnome.shell.extensions.fluid-glass.topbar') => {
+                if (schemaId === 'org.gnome.shell.extensions.fluid-glass.topbar' && this._topbarSettings)
+                    return this._topbarSettings;
+                if (schemaId === 'org.gnome.shell.extensions.fluid-glass' && this._masterSettings)
+                    return this._masterSettings;
+                if (schemaId === 'org.gnome.shell.extensions.fluid-glass.glass' && this._glassSettings)
+                    return this._glassSettings;
+                return this._safeGetSettings(schemaId, 'org.gnome.shell.extensions.lintel');
+            },
             getMasterSettings: () => this._masterSettings,
             getGlassSettings: () => this._glassSettings ?? this._safeGetSettings('org.gnome.shell.extensions.fluid-glass.glass', 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com'),
             getLogger: () => this._glass?._logger ?? console,
@@ -193,6 +289,28 @@ export default class FluidGlassExtension extends Extension {
 
     disable() {
         console.log('[FluidGlass] Disabling Unified Fluid Glass Suite...');
+
+        if (this._greeterBackdropIdleId) {
+            GLib.Source.remove(this._greeterBackdropIdleId);
+            this._greeterBackdropIdleId = 0;
+        }
+
+        if (this._sessionModeSignal) {
+            try {
+                Main.sessionMode.disconnect(this._sessionModeSignal);
+            } catch (_e) {}
+            this._sessionModeSignal = 0;
+        }
+
+        if (this._appliedSessionStylesheet) {
+            try {
+                if (Main.getThemeStylesheet?.()?.get_path?.() === this._appliedSessionStylesheet) {
+                    Main.setThemeStylesheet(null);
+                    Main.loadTheme();
+                }
+            } catch (_e) {}
+            this._appliedSessionStylesheet = null;
+        }
 
         if (this._legacyThemeSync) {
             try {

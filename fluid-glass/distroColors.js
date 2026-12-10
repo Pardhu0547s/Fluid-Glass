@@ -165,22 +165,34 @@ function getHostSystemAccentColor() {
     return '#007aff';
 }
 
-const GREETER_PREFS_PATHS = [
+const SYSTEM_GREETER_PREFS_PATHS = [
     '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io/greeter-prefs.json',
     '/var/tmp/fluid-glass-greeter-prefs.json',
 ];
 
+export function getUserGreeterPrefsPath() {
+    return GLib.build_filenamev([GLib.get_user_config_dir(), 'fluid-glass', 'greeter-prefs.json']);
+}
+
 export function isGreeterProcess() {
     try {
+        if (GLib.getenv('RUNNING_UNDER_GDM') === 'true')
+            return true;
         const user = (GLib.get_user_name() || '').toLowerCase();
-        return user === 'gdm' || user.startsWith('gdm-');
+        return user === 'gdm' || user.startsWith('gdm-') || user.endsWith('-gdm');
     } catch (_e) {
         return false;
     }
 }
 
+function getGreeterPrefsPaths() {
+    if (isGreeterProcess())
+        return SYSTEM_GREETER_PREFS_PATHS;
+    return [getUserGreeterPrefsPath(), ...SYSTEM_GREETER_PREFS_PATHS];
+}
+
 export function readGreeterPrefs() {
-    for (const path of GREETER_PREFS_PATHS) {
+    for (const path of getGreeterPrefsPaths()) {
         try {
             if (!GLib.file_test(path, GLib.FileTest.EXISTS))
                 continue;
@@ -207,10 +219,13 @@ export function syncGreeterPrefs(updates) {
         }
     }
     const payload = JSON.stringify(current, null, 2);
-    for (const path of GREETER_PREFS_PATHS) {
+    for (const path of getGreeterPrefsPaths()) {
         try {
             if (!changed && GLib.file_test(path, GLib.FileTest.EXISTS))
                 continue;
+            const parent = GLib.path_get_dirname(path);
+            if (parent && !GLib.file_test(parent, GLib.FileTest.IS_DIR))
+                GLib.mkdir_with_parents(parent, 0o755);
             GLib.file_set_contents(path, payload);
             GLib.chmod(path, 0o644);
         } catch (_e) {}

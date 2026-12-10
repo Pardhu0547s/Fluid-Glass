@@ -1336,7 +1336,7 @@
       <summary>Outline color on Launcher (Hex)</summary>
     </key>
     <key name="enable-custom-app-grid" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Enable Custom App Grid</summary>
     </key>
     <key name="app-grid-columns" type="i">

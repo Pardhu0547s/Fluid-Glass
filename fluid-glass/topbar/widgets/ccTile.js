@@ -199,6 +199,7 @@ class CCMediaCard extends St.BoxLayout {
             [this._playGicon, _('Play'), 'play-pause'],
             [_sfIcon('tahoe-media-forward-symbolic.svg', 'media-skip-forward-symbolic'), _('Next'), 'next'],
         ];
+        this._mediaButtons = [];
         for (const [iconRef, label, signal] of actions) {
             const isPlay = signal === 'play-pause';
             const iconProps = typeof iconRef === 'string'
@@ -223,8 +224,18 @@ class CCMediaCard extends St.BoxLayout {
             });
             button.connect('clicked', () => this.emit(signal));
             controls.add_child(button);
+            this._mediaButtons.push(button);
         }
         this.add_child(controls);
+    }
+
+    setControlsSensitive(sensitive) {
+        const allow = Boolean(sensitive);
+        for (const btn of this._mediaButtons) {
+            btn.reactive = allow;
+            btn.can_focus = allow;
+            btn.opacity = allow ? 255 : 130;
+        }
     }
 
     setTrack(title, artist, artUrl, playing) {
@@ -395,5 +406,10 @@ export const CCSlider = GObject.registerClass({
         this._iconButton.reactive = available && this._iconClickable;
         this._iconButton.can_focus = available && this._iconClickable;
         this.opacity = available ? 255 : 150;
+    }
+
+    setAccessoryVisible(visible) {
+        if (this._accessoryButton)
+            this._accessoryButton.visible = Boolean(visible);
     }
 });

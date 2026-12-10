@@ -493,6 +493,7 @@
     background-color: transparent !important;
     box-shadow: none !important;
     border: none !important;
+    margin: 6px 10px 0 0 !important;
 }
 
 .fluid-glass-cc-popup,
@@ -3167,8 +3168,24 @@
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
+    width: 28em !important;
     height: auto !important;
-    padding: 16px 24px !important;
+    padding: 12px 16px !important;
+}
+
+.login-dialog .login-dialog-input-well,
+.unlock-dialog .login-dialog-input-well {
+    width: 26em !important;
+}
+
+.login-dialog .login-dialog-button-box,
+.unlock-dialog .login-dialog-button-box {
+    spacing: 10px !important;
+}
+
+.login-dialog .login-dialog-prompt-entry-area,
+.unlock-dialog .login-dialog-prompt-entry-area {
+    margin: 0 6px !important;
 }
 
 .login-dialog .login-dialog-prompt-entry,
@@ -3181,8 +3198,10 @@
     box-shadow: none !important;
     color: #ffffff !important;
     caret-color: #ffffff !important;
-    font-size: 1.15em !important;
-    padding: 9px 20px !important;
+    font-size: 1.05em !important;
+    min-width: 230px !important;
+    min-height: 38px !important;
+    padding: 6px 18px !important;
     transition-duration: 150ms;
 }
 
@@ -3760,25 +3779,62 @@
 
 .login-dialog .login-dialog-prompt-entry.fluid-glass-login-glass,
 .unlock-dialog .login-dialog-prompt-entry.fluid-glass-login-glass,
-.login-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text,
-.unlock-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text {
-    color: rgba(255, 255, 255, 0.92) !important;
+.login-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass,
+.unlock-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass,
+.login-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass:hover,
+.unlock-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass:hover,
+.login-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass:focus,
+.unlock-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass:focus {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: rgba(255, 255, 255, 0.95) !important;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     caret-color: #ffffff !important;
 }
 
+.login-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text,
+.unlock-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text,
+.login-dialog .login-dialog-prompt-entry StLabel.hint-text,
+.unlock-dialog .login-dialog-prompt-entry StLabel.hint-text {
+    color: rgba(255, 255, 255, 0.78) !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.login-dialog .login-dialog-prompt-entry StIcon,
+.unlock-dialog .login-dialog-prompt-entry StIcon {
+    padding: 0 4px !important;
+    margin: 0 !important;
+    icon-size: 16px !important;
+    color: rgba(255, 255, 255, 0.88) !important;
+}
+
 .login-dialog .login-dialog-prompt-entry:ltr,
 .unlock-dialog .login-dialog-prompt-entry:ltr,
-.login-dialog .login-dialog-prompt-entry :ltr,
-.unlock-dialog .login-dialog-prompt-entry :ltr {
-    padding-right: 2.6em !important;
+.login-dialog StEntry.login-dialog-prompt-entry:ltr,
+.unlock-dialog StEntry.login-dialog-prompt-entry:ltr {
+    padding-left: 18px !important;
+    padding-right: 2.5em !important;
 }
 
 .login-dialog .login-dialog-prompt-entry:rtl,
 .unlock-dialog .login-dialog-prompt-entry:rtl,
-.login-dialog .login-dialog-prompt-entry :rtl,
-.unlock-dialog .login-dialog-prompt-entry :rtl {
-    padding-left: 2.6em !important;
+.login-dialog StEntry.login-dialog-prompt-entry:rtl,
+.unlock-dialog StEntry.login-dialog-prompt-entry:rtl {
+    padding-right: 18px !important;
+    padding-left: 2.5em !important;
+}
+
+.login-dialog .login-dialog-button.cancel-button,
+.unlock-dialog .login-dialog-button.cancel-button {
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    margin: 0 !important;
 }
 
 .login-dialog .login-dialog-default-button-well,
@@ -3990,7 +4046,7 @@
 }
 
 .fluid-glass-ui-popup-content StLabel {
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.50);
 }
 
 .fluid-glass-ui-popup-content .popup-menu-item {
@@ -4000,7 +4056,7 @@
     border: none !important;
     border-radius: 10px !important;
     box-shadow: none !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.50);
 }
 
 .fluid-glass-ui-popup-content .popup-menu-item:hover,
@@ -4255,14 +4311,103 @@
     padding: 20px 24px 24px 24px !important;
 }
 
+.app-folder-dialog.fluid-glass-app-folder-dialog,
+.app-folder-dialog-translucent.fluid-glass-app-folder-dialog {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 28px !important;
+    padding: 20px 24px 24px 24px !important;
+}
+
 .app-folder-dialog .folder-name-container {
-    padding: 2px 6px 10px 6px !important;
+    padding: 2px 4px 10px 4px !important;
+    spacing: 8px !important;
 }
 
 .app-folder-dialog .folder-name-container .folder-name-label {
     font-size: 1.45em !important;
     font-weight: 700 !important;
     color: #f5f5f7 !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    padding: 4px 6px !important;
+}
+
+.app-folder-dialog .folder-name-container .folder-name-entry {
+    width: 170px !important;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    padding: 2px 12px !important;
+    border-radius: 999px !important;
+    background-color: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+    caret-color: #ffffff !important;
+    font-size: 1.2em !important;
+    font-weight: 700 !important;
+}
+
+.app-folder-dialog .folder-name-container .edit-folder-button,
+.app-folder-dialog .folder-name-container .icon-button {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    border: none !important;
+    box-shadow: none !important;
+    background-color: rgba(255, 255, 255, 0.12) !important;
+    color: #f5f5f7 !important;
+}
+
+.app-folder-dialog .folder-name-container .edit-folder-button:hover,
+.app-folder-dialog .folder-name-container .edit-folder-button:focus,
+.app-folder-dialog .folder-name-container .icon-button:hover,
+.app-folder-dialog .folder-name-container .icon-button:focus {
+    background-color: rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
+}
+
+.app-folder-dialog .folder-name-container .edit-folder-button:checked,
+.app-folder-dialog .folder-name-container .edit-folder-button:active,
+.app-folder-dialog .folder-name-container .icon-button:checked,
+.app-folder-dialog .folder-name-container .icon-button:active {
+    background-color: rgba(255, 255, 255, 0.30) !important;
+    color: #ffffff !important;
+}
+
+.app-folder-dialog .folder-name-container .edit-folder-button StIcon,
+.app-folder-dialog .folder-name-container .icon-button StIcon {
+    icon-size: 16px !important;
+}
+
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .folder-name-label,
+.app-folder-dialog.fluid-glass-folder-light .overview-tile StLabel {
+    color: #1d1d1f !important;
+    text-shadow: none !important;
+}
+
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .edit-folder-button,
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .icon-button {
+    background-color: rgba(0, 0, 0, 0.08) !important;
+    color: #1d1d1f !important;
+}
+
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .edit-folder-button:hover,
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .icon-button:hover {
+    background-color: rgba(0, 0, 0, 0.15) !important;
+}
+
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .folder-name-entry {
+    background-color: rgba(0, 0, 0, 0.08) !important;
+    border-color: rgba(0, 0, 0, 0.18) !important;
+    color: #1d1d1f !important;
+    caret-color: #1d1d1f !important;
 }
 
 .app-folder-dialog .page-indicators {
@@ -5201,5 +5346,10 @@
     background-color: rgba(0, 0, 0, 0.08) !important;
     color: #1d1d1f !important;
 }
+
+.workspace-animation {
+    background-color: #0b0e14 !important;
+}
+
 
 

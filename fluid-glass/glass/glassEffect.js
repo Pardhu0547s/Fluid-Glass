@@ -244,6 +244,8 @@ function parentGlassActor(glass, targetActor) {
         container = Main.screenShield._lockDialogGroup;
     } else if (Main.layoutManager.screenShieldGroup?.contains?.(targetActor)) {
         container = Main.layoutManager.screenShieldGroup;
+    } else if (Main.layoutManager.overviewGroup?.contains?.(targetActor)) {
+        container = Main.layoutManager.overviewGroup;
     }
 
     if (targetActor === container) {

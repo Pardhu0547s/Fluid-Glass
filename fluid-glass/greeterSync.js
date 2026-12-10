@@ -1,13 +1,21 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {findIconThemeIndex, isGreeterProcess, readGreeterPrefs} from './distroColors.js';
+import {
+    findIconThemeIndex,
+    getUserGreeterPrefsPath,
+    isGreeterProcess,
+    readGreeterPrefs,
+} from './distroColors.js';
 
-const GREETER_SYNC_PATHS = [
-    '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io/greeter-prefs.json',
+const SYSTEM_EXT_DIR = '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io';
+
+const SYSTEM_GREETER_SYNC_PATHS = [
+    `${SYSTEM_EXT_DIR}/greeter-prefs.json`,
     '/var/tmp/fluid-glass-greeter-prefs.json',
 ];
 
-const GREETER_LOGO_DEST = '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io/greeter-custom-logo';
+const GREETER_LOGO_DEST = `${SYSTEM_EXT_DIR}/greeter-custom-logo`;
+const GREETER_WALLPAPER_DEST = `${SYSTEM_EXT_DIR}/greeter-wallpaper`;
 
 const EXCLUDED_GLASS_KEYS = new Set([
     'detected-extra-menus',
@@ -132,25 +140,44 @@ function isSystemCursorThemeInstalled(themeName) {
     return false;
 }
 
-function mirrorCustomLogoIfNeeded(rawLogo) {
-    if (!rawLogo || typeof rawLogo !== 'string')
-        return rawLogo;
-    let srcPath = null;
-    if (rawLogo.startsWith('~/'))
-        srcPath = GLib.build_filenamev([GLib.get_home_dir(), rawLogo.slice(2)]);
-    else if (rawLogo.startsWith('file://'))
-        srcPath = rawLogo.slice(7);
-    else if (rawLogo.startsWith('/'))
-        srcPath = rawLogo;
+function isSystemGtkThemeInstalled(themeName) {
+    if (!themeName)
+        return false;
+    for (const root of ['/usr/local/share/themes', '/usr/share/themes']) {
+        const gtkDir = GLib.build_filenamev([root, themeName, 'gtk-3.0']);
+        if (GLib.file_test(gtkDir, GLib.FileTest.IS_DIR))
+            return true;
+    }
+    return false;
+}
 
-    if (!srcPath || srcPath.startsWith('/usr/share/'))
-        return rawLogo;
+function resolveLocalFileFromSetting(rawValue) {
+    if (!rawValue || typeof rawValue !== 'string')
+        return null;
+    if (rawValue.startsWith('~/'))
+        return GLib.build_filenamev([GLib.get_home_dir(), rawValue.slice(2)]);
+    if (rawValue.startsWith('file://')) {
+        try {
+            return Gio.File.new_for_uri(rawValue).get_path();
+        } catch (_e) {
+            return decodeURIComponent(rawValue.slice(7));
+        }
+    }
+    if (rawValue.startsWith('/'))
+        return rawValue;
+    return null;
+}
 
+function mirrorAssetIfWritable(srcPath, destPrefix, defaultExt) {
+    if (!srcPath)
+        return null;
+    if (srcPath.startsWith('/usr/share/') && GLib.file_test(srcPath, GLib.FileTest.EXISTS))
+        return srcPath;
     try {
         if (!GLib.file_test(srcPath, GLib.FileTest.EXISTS))
-            return rawLogo;
+            return null;
         const extMatch = srcPath.match(/\.[a-zA-Z0-9]+$/);
-        const destPath = `${GREETER_LOGO_DEST}${extMatch ? extMatch[0] : '.svg'}`;
+        const destPath = `${destPrefix}${extMatch ? extMatch[0] : defaultExt}`;
         const [ok, bytes] = GLib.file_get_contents(srcPath);
         if (ok && bytes) {
             GLib.file_set_contents(destPath, bytes);
@@ -158,33 +185,104 @@ function mirrorCustomLogoIfNeeded(rawLogo) {
             return destPath;
         }
     } catch (_e) {}
-    return rawLogo;
+    return null;
+}
+
+function lookupOptionalSettings(schemaId) {
+    try {
+        const source = Gio.SettingsSchemaSource.get_default();
+        const schema = source?.lookup(schemaId, true);
+        if (schema)
+            return new Gio.Settings({settings_schema: schema});
+    } catch (_e) {}
+    return null;
+}
+
+function readUserShellTheme(iface) {
+    const userTheme = lookupOptionalSettings('org.gnome.shell.extensions.user-theme');
+    if (userTheme?.settings_schema?.has_key('name')) {
+        try {
+            const name = (userTheme.get_string('name') || '').trim();
+            if (name)
+                return name;
+        } catch (_e) {}
+    }
+    if (iface?.settings_schema?.has_key('gtk-theme')) {
+        try {
+            const gtk = (iface.get_string('gtk-theme') || '').trim();
+            if (gtk.startsWith('Fluid-Glass'))
+                return gtk;
+        } catch (_e) {}
+    }
+    const scheme = iface?.settings_schema?.has_key('color-scheme')
+        ? iface.get_string('color-scheme')
+        : 'prefer-dark';
+    return scheme === 'prefer-light' ? 'Fluid-Glass-Light' : 'Fluid-Glass-Dark';
+}
+
+function readUserWallpaperPath(preferDark) {
+    const bg = lookupOptionalSettings('org.gnome.desktop.background');
+    if (!bg?.settings_schema)
+        return null;
+    const keys = preferDark
+        ? ['picture-uri-dark', 'picture-uri']
+        : ['picture-uri', 'picture-uri-dark'];
+    for (const key of keys) {
+        if (!bg.settings_schema.has_key(key))
+            continue;
+        try {
+            const raw = bg.get_string(key);
+            const path = resolveLocalFileFromSetting(raw);
+            if (path && GLib.file_test(path, GLib.FileTest.EXISTS))
+                return path;
+        } catch (_e) {}
+    }
+    return null;
 }
 
 export function exportGreeterSnapshot({masterSettings = null, glassSettings = null, topbarSettings = null} = {}) {
     if (isGreeterProcess())
         return false;
 
-    let iface = null;
-    try {
-        iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-    } catch (_e) {}
-
+    const iface = lookupOptionalSettings('org.gnome.desktop.interface');
     const existing = readGreeterPrefs() ?? {};
+
     const rawLogo = topbarSettings?.settings_schema?.has_key('system-menu-icon')
         ? topbarSettings.get_string('system-menu-icon')
         : (existing['system-menu-icon'] ?? '');
-    const greeterLogo = mirrorCustomLogoIfNeeded(rawLogo);
+    const logoSrc = resolveLocalFileFromSetting(rawLogo);
+    const mirroredLogo = logoSrc ? mirrorAssetIfWritable(logoSrc, GREETER_LOGO_DEST, '.svg') : null;
+    const greeterLogo = mirroredLogo ?? (logoSrc && existing['system-menu-icon']?.startsWith('/usr/share/')
+        ? existing['system-menu-icon']
+        : rawLogo);
+
     const rawAccent = masterSettings?.settings_schema?.has_key('accent-color')
         ? masterSettings.get_string('accent-color')
         : (existing['accent-color'] ?? 'auto');
 
+    const colorScheme = iface?.settings_schema?.has_key('color-scheme')
+        ? iface.get_string('color-scheme')
+        : 'prefer-dark';
+    const preferDark = colorScheme !== 'prefer-light';
+
     const userIconTheme = iface?.settings_schema?.has_key('icon-theme')
         ? iface.get_string('icon-theme')
-        : '';
+        : (existing['user-icon-theme'] ?? '');
     const userCursorTheme = iface?.settings_schema?.has_key('cursor-theme')
         ? iface.get_string('cursor-theme')
-        : '';
+        : (existing['cursor-theme'] ?? '');
+    const userGtkTheme = iface?.settings_schema?.has_key('gtk-theme')
+        ? iface.get_string('gtk-theme')
+        : (existing['gtk-theme'] ?? '');
+    const shellTheme = readUserShellTheme(iface);
+
+    const wallpaperSrc = readUserWallpaperPath(preferDark) ?? existing['user-wallpaper-src'] ?? null;
+    const mirroredWallpaper = wallpaperSrc
+        ? mirrorAssetIfWritable(wallpaperSrc, GREETER_WALLPAPER_DEST, '.jpg')
+        : null;
+    const greeterWallpaper = mirroredWallpaper ?? (existing['wallpaper-path'] && GLib.file_test(existing['wallpaper-path'], GLib.FileTest.EXISTS)
+        ? existing['wallpaper-path']
+        : null);
 
     const ifaceDump = {};
     if (iface?.settings_schema) {
@@ -201,9 +299,14 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
         ...existing,
         'accent-color': rawAccent,
         'system-menu-icon': greeterLogo,
+        'user-logo-src': logoSrc || '',
+        'shell-theme': shellTheme,
+        'gtk-theme': userGtkTheme,
         'user-icon-theme': userIconTheme,
         'icon-theme-candidates': collectIconThemeChain(userIconTheme),
         'cursor-theme': userCursorTheme,
+        'user-wallpaper-src': wallpaperSrc || '',
+        'wallpaper-path': greeterWallpaper || '',
         schemas: {
             master: masterSettings ? dumpSchemaValues(masterSettings) : (existing.schemas?.master ?? {}),
             glass: glassSettings ? dumpSchemaValues(glassSettings, EXCLUDED_GLASS_KEYS) : (existing.schemas?.glass ?? {}),
@@ -214,14 +317,73 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
 
     const jsonText = JSON.stringify(payloadObj, null, 2);
     let wroteAny = false;
-    for (const path of GREETER_SYNC_PATHS) {
+    for (const path of [getUserGreeterPrefsPath(), ...SYSTEM_GREETER_SYNC_PATHS]) {
         try {
+            const parent = GLib.path_get_dirname(path);
+            if (parent && !GLib.file_test(parent, GLib.FileTest.IS_DIR))
+                GLib.mkdir_with_parents(parent, 0o755);
             GLib.file_set_contents(path, jsonText);
             GLib.chmod(path, 0o644);
             wroteAny = true;
         } catch (_e) {}
     }
     return wroteAny;
+}
+
+export function resolveSessionShellStylesheet({inGreeter = false} = {}) {
+    let themeName = '';
+    if (inGreeter) {
+        const prefs = readGreeterPrefs();
+        if (typeof prefs?.['shell-theme'] === 'string' && prefs['shell-theme'].trim()) {
+            themeName = prefs['shell-theme'].trim();
+        } else {
+            const schemeRaw = prefs?.schemas?.interface?.['color-scheme'] ?? '';
+            themeName = schemeRaw.includes('prefer-light') ? 'Fluid-Glass-Light' : 'Fluid-Glass-Dark';
+        }
+    } else {
+        const iface = lookupOptionalSettings('org.gnome.desktop.interface');
+        themeName = readUserShellTheme(iface);
+    }
+
+    if (!themeName || !themeName.toLowerCase().startsWith('fluid-glass'))
+        return null;
+
+    const roots = inGreeter
+        ? ['/usr/local/share/themes', '/usr/share/themes']
+        : [
+            GLib.build_filenamev([GLib.get_home_dir(), '.themes']),
+            GLib.build_filenamev([GLib.get_user_data_dir(), 'themes']),
+            '/usr/local/share/themes',
+            '/usr/share/themes',
+        ];
+
+    for (const root of roots) {
+        const cssPath = GLib.build_filenamev([root, themeName, 'gnome-shell', 'gnome-shell.css']);
+        if (GLib.file_test(cssPath, GLib.FileTest.EXISTS))
+            return cssPath;
+    }
+    return null;
+}
+
+export function resolveGreeterWallpaperStyle() {
+    try {
+        const info = Gio.resources_get_info(
+            '/org/gnome/shell/theme/background',
+            Gio.ResourceLookupFlags.NONE
+        );
+        if (info)
+            return "background-image: url('resource:///org/gnome/shell/theme/background'); background-position: center; background-size: cover;";
+    } catch (_e) {}
+
+    const prefs = readGreeterPrefs();
+    const wpPath = typeof prefs?.['wallpaper-path'] === 'string' ? prefs['wallpaper-path'].trim() : '';
+    if (wpPath && GLib.file_test(wpPath, GLib.FileTest.EXISTS)) {
+        try {
+            const uri = Gio.File.new_for_path(wpPath).get_uri();
+            return `background-image: url('${uri}'); background-position: center; background-size: cover;`;
+        } catch (_e) {}
+    }
+    return null;
 }
 
 export function applyGreeterPrefsInGdm({
@@ -253,11 +415,17 @@ export function applyGreeterPrefsInGdm({
 
     try {
         const iface = interfaceSettings ?? (isGreeterProcess()
-            ? new Gio.Settings({schema_id: 'org.gnome.desktop.interface'})
+            ? lookupOptionalSettings('org.gnome.desktop.interface')
             : null);
         const ifaceSchema = iface?.settings_schema;
         if (iface && ifaceSchema && schemas.interface)
             applySchemaValues(iface, schemas.interface);
+
+        if (ifaceSchema?.has_key('gtk-theme') && typeof prefs['gtk-theme'] === 'string') {
+            const gtkName = prefs['gtk-theme'].trim();
+            if (isSystemGtkThemeInstalled(gtkName) && iface.get_string('gtk-theme') !== gtkName)
+                iface.set_string('gtk-theme', gtkName);
+        }
 
         let iconThemeChanged = false;
         if (ifaceSchema?.has_key('icon-theme')) {
@@ -303,6 +471,8 @@ export class GreeterSyncWatcher {
         this._glass = glassSettings;
         this._topbar = topbarSettings;
         this._iface = null;
+        this._bg = null;
+        this._userTheme = null;
         this._signals = [];
         this._debounceId = 0;
     }
@@ -311,11 +481,9 @@ export class GreeterSyncWatcher {
         if (isGreeterProcess())
             return;
 
-        try {
-            this._iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-        } catch (_e) {
-            this._iface = null;
-        }
+        this._iface = lookupOptionalSettings('org.gnome.desktop.interface');
+        this._bg = lookupOptionalSettings('org.gnome.desktop.background');
+        this._userTheme = lookupOptionalSettings('org.gnome.shell.extensions.user-theme');
 
         const schedule = () => this._scheduleSync();
         for (const s of [this._master, this._glass, this._topbar]) {
@@ -324,11 +492,19 @@ export class GreeterSyncWatcher {
             this._signals.push([s, s.connect('changed', schedule)]);
         }
         if (this._iface) {
-            for (const key of ['icon-theme', 'cursor-theme', ...INTERFACE_SYNC_KEYS]) {
+            for (const key of ['gtk-theme', 'icon-theme', 'cursor-theme', ...INTERFACE_SYNC_KEYS]) {
                 if (this._iface.settings_schema?.has_key(key))
                     this._signals.push([this._iface, this._iface.connect(`changed::${key}`, schedule)]);
             }
         }
+        if (this._bg) {
+            for (const key of ['picture-uri', 'picture-uri-dark']) {
+                if (this._bg.settings_schema?.has_key(key))
+                    this._signals.push([this._bg, this._bg.connect(`changed::${key}`, schedule)]);
+            }
+        }
+        if (this._userTheme?.settings_schema?.has_key('name'))
+            this._signals.push([this._userTheme, this._userTheme.connect('changed::name', schedule)]);
 
         exportGreeterSnapshot({
             masterSettings: this._master,
@@ -363,5 +539,7 @@ export class GreeterSyncWatcher {
         }
         this._signals = [];
         this._iface = null;
+        this._bg = null;
+        this._userTheme = null;
     }
 }

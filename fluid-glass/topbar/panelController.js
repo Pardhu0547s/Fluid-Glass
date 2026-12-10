@@ -323,7 +323,8 @@ export class PanelController {
 
         const right = PanelAdapter.rightBox;
         let pos = right ? right.get_n_children() : 0;
-        const showFluidGlass = this._settingBool('show-fluid-glass-menu', false);
+        const allowUserMenus = !Main.sessionMode?.isGreeter && !Main.sessionMode?.isLocked;
+        const showFluidGlass = allowUserMenus && this._settingBool('show-fluid-glass-menu', false);
         if (showFluidGlass && !this._fluidGlassMenu) {
             const menu = new FluidGlassMenu(this._extension);
             PanelAdapter.addToStatusArea(FLUID_GLASS_ROLE, menu, pos++, 'right');
@@ -415,8 +416,10 @@ export class PanelController {
     }
 
     _addNotificationCenter() {
-        if (!this._settingBool('notification-center-enabled', true))
+        if (!this._settingBool('notification-center-enabled', true) || Main.sessionMode?.isGreeter) {
+            this._removeNotificationCenter();
             return;
+        }
         if (this._notificationCenter) {
             this._notificationCenter.reapply();
             return;

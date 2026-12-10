@@ -10,6 +10,7 @@ import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import * as IconGrid from 'resource:///org/gnome/shell/ui/iconGrid.js';
 import * as PageIndicators from 'resource:///org/gnome/shell/ui/pageIndicators.js';
+import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const ICON_SIZES = [256, 224, 208, 192, 176, 160, 144, 128, 112, 96, 80, 64, 48];
@@ -56,12 +57,15 @@ class AppGridBackgroundController {
         this._settings = settings;
         this._bgGroup = null;
         this._bgManagers = [];
+        this._wsInjection = null;
         this._monitorsConId = 0;
         this._showingConId = 0;
         this._stateConId = 0;
     }
 
     enable() {
+        this._enableWorkspaceSwitchBg();
+
         const overviewGroup = Main.layoutManager?.overviewGroup;
         const controls = Main.overview?._overview?.controls;
         if (!overviewGroup || !controls)
@@ -207,7 +211,88 @@ class AppGridBackgroundController {
         }
     }
 
+    _enableWorkspaceSwitchBg() {
+        if (this._wsInjection)
+            return;
+        this._wsInjection = new InjectionManager();
+        if (!WorkspaceAnimation.MonitorGroup?.prototype?._init)
+            return;
+        const controller = this;
+        this._wsInjection.overrideMethod(WorkspaceAnimation.MonitorGroup.prototype, '_init', original => {
+            return function (...args) {
+                original.apply(this, args);
+                controller._attachWorkspaceSwitchBg(this);
+            };
+        });
+    }
+
+    _disableWorkspaceSwitchBg() {
+        if (!this._wsInjection)
+            return;
+        this._wsInjection.clear();
+        this._wsInjection = null;
+    }
+
+    _applyWorkspaceActorBlur(bgm, monitor) {
+        const actor = bgm?.backgroundActor;
+        if (!actor)
+            return;
+        if (actor.content)
+            actor.content.vignette_sharpness = 0;
+        this._applyBlurAndBrightness(bgm);
+        const blur = this._settings.get_int('app-grid-bg-blur');
+        if (blur > 0 && monitor?.width > 0 && monitor?.height > 0) {
+            const padScale = 1 + (blur * 2.4) / Math.min(monitor.width, monitor.height);
+            actor.set_pivot_point(0.5, 0.5);
+            actor.set_scale(padScale, padScale);
+        } else {
+            actor.set_scale(1, 1);
+        }
+    }
+
+    _attachWorkspaceSwitchBg(monitorGroup) {
+        const monitor = monitorGroup?._monitor;
+        if (!monitor)
+            return;
+        monitorGroup.set_style('background-color: #0b0e14 !important;');
+
+        const bgGroup = new Meta.BackgroundGroup({
+            name: 'FluidGlass-WorkspaceSwitch-Background',
+            reactive: false,
+        });
+        const firstChild = monitorGroup.get_first_child();
+        if (firstChild)
+            monitorGroup.insert_child_below(bgGroup, firstChild);
+        else
+            monitorGroup.add_child(bgGroup);
+
+        const bgm = new Background.BackgroundManager({
+            container: bgGroup,
+            monitorIndex: monitor.index,
+            controlPosition: false,
+            vignette: true,
+        });
+        this._applyWorkspaceActorBlur(bgm, monitor);
+
+        const changedId = bgm.connect('changed', () => {
+            GLib.idle_add(GLib.PRIORITY_LOW, () => {
+                if (bgm.backgroundActor)
+                    this._applyWorkspaceActorBlur(bgm, monitor);
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+
+        monitorGroup.connect('destroy', () => {
+            try {
+                if (changedId)
+                    bgm.disconnect(changedId);
+                bgm.destroy();
+            } catch (_e) {}
+        });
+    }
+
     disable() {
+        this._disableWorkspaceSwitchBg();
         if (this._monitorsConId) {
             try {
                 Main.layoutManager.disconnect(this._monitorsConId);
@@ -1007,7 +1092,13 @@ export class AppGridManager {
         const gridW = cols * cellSize + Math.max(0, cols - 1) * folderSpacing;
         const gridH = rows * cellSize + Math.max(0, rows - 1) * folderSpacing;
 
-        const dialogW = Math.min(maxDialogW, Math.max(340, Math.ceil(gridW + padH + 2 * sideInd + 16)));
+        if (dialog._entry)
+            dialog._entry.set_style('width: 170px; min-width: 0;');
+        const entryMinW = dialog._entryBox
+            ? Math.ceil(dialog._entryBox.get_preferred_width(-1)[0] / scaleFactor) + padH + 12
+            : 340;
+
+        const dialogW = Math.min(maxDialogW, Math.max(340, entryMinW, Math.ceil(gridW + padH + 2 * sideInd + 16)));
         const dialogH = Math.min(maxDialogH, Math.max(240, Math.ceil(gridH + padV + headerH + dotsH + 16)));
 
         grid.set_style(
@@ -1103,7 +1194,7 @@ export class AppGridManager {
 
         if (!customGridEnabled) {
             this._restoreGridOnly();
-            this._restoreOverviewStyling();
+            this._syncOverviewStyling();
             return;
         }
 

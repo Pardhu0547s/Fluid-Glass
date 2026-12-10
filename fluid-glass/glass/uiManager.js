@@ -72,6 +72,7 @@ export class UIManager {
     _adaptiveInFlight;
     _styledActors;
     _hoverSignals = new Map();
+    _watchedMenuContainers = new Map();
     _pendingBackdropRoots = new Set();
     _backdropColored = new Set();
     _sampleColors = new Map();
@@ -598,6 +599,7 @@ export class UIManager {
         this.menu?._boxPointer?.bin?.add_style_class_name?.('fluid-glass-transparent');
         this.animActor.add_style_class_name('fluid-glass-transparent');
         this.animActor.add_style_class_name('fluid-glass-menu-root');
+        this.animActor.add_style_class_name('fluid-glass-dark');
         this._menuXoffset = this._settings.get_int(this._key('x-offset'));
         this._menuYoffset = this._settings.get_int(this._key('y-offset'));
         this.animActor.translation_x = this._menuXoffset;
@@ -683,10 +685,7 @@ export class UIManager {
                 }
             })
         });
-        this._signals.push({
-            target: this.menu.box,
-            id: this.menu.box.connect('child-added', () => this._queueNewTextColors()),
-        });
+        this._watchMenuSubtree(this.menu.box);
         this._signals.push({
             target: this.menu.actor,
             id: this.menu.actor.connect('notify::mapped', () => {
@@ -862,6 +861,49 @@ export class UIManager {
         this._animateActorColor(actor, color, isInsensitive, 380, skipAnimations, batchStart);
     }
 
+    _syncSurfaceContrastClass(color) {
+        if (!this.animActor || !isActorValid(this.animActor))
+            return;
+        if (!color) {
+            this.animActor.remove_style_class_name('fluid-glass-light');
+            this.animActor.add_style_class_name('fluid-glass-dark');
+            return;
+        }
+        const useLightSurface = color === this._adaptiveConfig?.darkTextColor;
+        this.animActor.remove_style_class_name(useLightSurface ? 'fluid-glass-dark' : 'fluid-glass-light');
+        this.animActor.add_style_class_name(useLightSurface ? 'fluid-glass-light' : 'fluid-glass-dark');
+    }
+
+    _watchMenuSubtree(actor) {
+        if (!actor || !isActorValid(actor) || this._watchedMenuContainers.has(actor))
+            return;
+        if (actor instanceof St.Label || actor instanceof Clutter.Text || actor instanceof St.Icon)
+            return;
+        const addedId = actor.connect('child-added', (_a, child) => {
+            this._watchMenuSubtree(child);
+            this._queueNewTextColors();
+        });
+        const destroyId = actor.connect('destroy', () => {
+            this._watchedMenuContainers.delete(actor);
+        });
+        this._watchedMenuContainers.set(actor, [addedId, destroyId]);
+        for (const child of actor.get_children?.() ?? [])
+            this._watchMenuSubtree(child);
+    }
+
+    _unwatchMenuSubtree() {
+        for (const [actor, ids] of this._watchedMenuContainers.entries()) {
+            if (isActorValid(actor)) {
+                for (const id of ids) {
+                    try {
+                        actor.disconnect(id);
+                    } catch (_e) {}
+                }
+            }
+        }
+        this._watchedMenuContainers.clear();
+    }
+
     _clearAdaptiveStyles() {
         for (const [actor, originalStyle] of this._styledActors.entries()) {
             adaptiveColorTweener.cancel(actor);
@@ -873,6 +915,7 @@ export class UIManager {
         this._backdropColored.clear();
         this._sampleColors.clear();
         this._sharedColor = null;
+        this._syncSurfaceContrastClass(null);
         this._disconnectHoverWatchers();
     }
 
@@ -1084,6 +1127,7 @@ export class UIManager {
                 this._sharedColor = colorMap.get(placeholder) ?? null;
                 if (this._sharedColor !== null) {
                     this._awaitingOpenColors = false;
+                    this._syncSurfaceContrastClass(this._sharedColor);
                     this._colorNewText();
                 }
                 return;
@@ -1091,8 +1135,10 @@ export class UIManager {
             this._applyAdaptiveColorMap(colorMap, skipAnimations);
             if (colorMap.size > 0) {
                 this._awaitingOpenColors = false;
-                if (!this._adaptiveConfig.samplePerElement)
+                if (!this._adaptiveConfig.samplePerElement) {
                     this._sharedColor = colorMap.values().next().value ?? null;
+                    this._syncSurfaceContrastClass(this._sharedColor);
+                }
             }
         })
             .catch(e => {
@@ -1116,9 +1162,13 @@ export class UIManager {
         let targetRgb = hexToRgb(targetHexColor);
         let targetAlpha = isInsensitive ? 0.5 : 1.0;
         let startAlpha = startColor.alpha / 255.0;
+        const isLightText = (targetRgb.r * 0.299 + targetRgb.g * 0.587 + targetRgb.b * 0.114) > 140;
+        const shadowCss = (actor instanceof St.Label || actor instanceof Clutter.Text)
+            ? (isLightText ? ' text-shadow: 0 1px 3px rgba(0, 0, 0, 0.46);' : ' text-shadow: none;')
+            : '';
         const apply = (r, g, b, a) => {
             const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};`);
+            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};${shadowCss}`);
         };
         if (skipAnimations) {
             adaptiveColorTweener.cancel(actor);
@@ -1418,6 +1468,7 @@ export class UIManager {
     }
 
     _disconnectEffectSources() {
+        this._unwatchMenuSubtree();
         for (let sig of this._signals)
             sig.target.disconnect(sig.id);
         this._signals = [];
@@ -1450,6 +1501,8 @@ export class UIManager {
         if (!this._actorDestroyed && this.animActor) {
             this.animActor.remove_style_class_name('fluid-glass-transparent');
             this.animActor.remove_style_class_name('fluid-glass-menu-root');
+            this.animActor.remove_style_class_name('fluid-glass-light');
+            this.animActor.remove_style_class_name('fluid-glass-dark');
             this.animActor.translation_x = 0;
             this.animActor.translation_y = 0;
             this.animActor.set_scale(1.0, 1.0);

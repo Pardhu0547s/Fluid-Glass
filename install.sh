@@ -294,6 +294,7 @@ copy_extension_clean() {
       --exclude='*.zip' \
       --exclude='greeter-prefs.json' \
       --exclude='greeter-custom-logo*' \
+      --exclude='greeter-wallpaper*' \
       "${src}/" "${dst}/"
   else
     local tmp_greeter=""
@@ -309,8 +310,24 @@ copy_extension_clean() {
       chmod 0644 "${dst}/greeter-prefs.json" || true
     fi
   fi
+  [[ -f "${dst}/sync-gdm.sh" ]] && chmod 0755 "${dst}/sync-gdm.sh" || true
   if command -v glib-compile-schemas >/dev/null && [[ -d "${dst}/schemas" ]]; then
     glib-compile-schemas "${dst}/schemas/" || true
+  fi
+}
+
+run_privileged_gdm_sync() {
+  local script_path="$1"
+  shift
+  if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    bash "${script_path}" "$@"
+  elif [[ -t 0 ]] && command -v sudo >/dev/null 2>&1; then
+    sudo bash "${script_path}" "$@"
+  elif command -v pkexec >/dev/null 2>&1; then
+    pkexec bash "${script_path}" "$@"
+  else
+    warn "Root privileges (sudo or pkexec) are required to configure the GDM login screen."
+    return 1
   fi
 }
 
@@ -414,6 +431,13 @@ if [[ "${REMOVE}" == "true" ]]; then
     rm -rf "${EXT_DEST}"
     info "Removed Fluid Glass extension from ${EXT_DEST}"
   fi
+  rm -rf "${HOME}/.config/fluid-glass" 2>/dev/null || true
+  if [[ -f "${REPO_DIR}/fluid-glass/sync-gdm.sh" ]]; then
+    if [[ "${EUID:-$(id -u)}" -eq 0 || "${SYNC_GDM}" == "true" ]]; then
+      info "Removing Fluid Glass from GDM login screen"
+      run_privileged_gdm_sync "${REPO_DIR}/fluid-glass/sync-gdm.sh" --remove || true
+    fi
+  fi
   info "Done."
   exit 0
 fi
@@ -513,15 +537,6 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
   mkdir -p "${HOME}/.local/share/gnome-shell/extensions"
   copy_extension_clean "${REPO_DIR}/fluid-glass" "${EXT_DEST}"
 
-  if [[ "${SYNC_GDM}" == "true" || ( "${SYNC_GDM}" == "auto" && -d "${SYS_EXT_DEST}" && -w "${SYS_EXT_DEST}" ) ]]; then
-    if [[ -w "${SYS_EXT_DEST}" || ( ! -e "${SYS_EXT_DEST}" && -w "$(dirname "${SYS_EXT_DEST}")" ) ]]; then
-      info "Updating system-wide GDM extension (${SYS_EXT_DEST})"
-      copy_extension_clean "${REPO_DIR}/fluid-glass" "${SYS_EXT_DEST}"
-    else
-      warn "Cannot write to ${SYS_EXT_DEST} without privileges; skipping system-wide GDM extension copy."
-    fi
-  fi
-
   if [[ "${WITH_PRESETS}" == "true" && -d "${REPO_DIR}/fluid-glass/presets" ]] && command -v dconf >/dev/null; then
     info "Backing up existing GNOME extensions settings before applying presets..."
     mkdir -p "${HOME}/.config/fluid-glass-backup"
@@ -542,8 +557,43 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
     fi
   fi
 
-  if [[ "${APPLY}" == "true" ]]; then
+  if [[ "${APPLY}" == "true" || "${SYNC_GDM}" == "true" ]]; then
     export_greeter_snapshot "${EXT_DEST}"
+  fi
+
+  if [[ "${SYNC_GDM}" == "true" ]]; then
+    info "Synchronizing Fluid Glass to GDM login screen"
+    target_user="${SUDO_USER:-$(id -un)}"
+    target_home="${HOME}"
+    if [[ "${EUID:-$(id -u)}" -eq 0 && -n "${SUDO_USER:-}" ]]; then
+      target_home="$(getent passwd "${SUDO_USER}" | cut -d: -f6 || printf '%s' "${HOME}")"
+    fi
+    run_privileged_gdm_sync "${EXT_DEST}/sync-gdm.sh" \
+      --user-home "${target_home}" \
+      --user-name "${target_user}" \
+      --ext-src "${EXT_DEST}" \
+      --prefs-json "${target_home}/.config/fluid-glass/greeter-prefs.json"
+  elif [[ "${SYNC_GDM}" == "auto" ]]; then
+    if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+      info "Synchronizing Fluid Glass to GDM login screen"
+      target_user="${SUDO_USER:-}"
+      target_home="${HOME}"
+      if [[ -n "${target_user}" ]]; then
+        target_home="$(getent passwd "${target_user}" | cut -d: -f6 || printf '%s' "${HOME}")"
+      fi
+      bash "${EXT_DEST}/sync-gdm.sh" \
+        --user-home "${target_home}" \
+        --user-name "${target_user}" \
+        --ext-src "${EXT_DEST}" \
+        --prefs-json "${target_home}/.config/fluid-glass/greeter-prefs.json" || true
+    elif [[ -d "${SYS_EXT_DEST}" && -w "${SYS_EXT_DEST}" ]]; then
+      info "Updating system-wide GDM extension (${SYS_EXT_DEST})"
+      copy_extension_clean "${REPO_DIR}/fluid-glass" "${SYS_EXT_DEST}"
+      [[ "${APPLY}" == "true" ]] && export_greeter_snapshot "${EXT_DEST}" || true
+      if [[ ! -f "/etc/dconf/db/gdm.d/99-fluid-glass" ]]; then
+        info "Note: Run './install.sh --gdm' or click 'Sync Now' in Fluid Glass Preferences once to enable Fluid Glass on the GDM login screen."
+      fi
+    fi
   fi
 
   if [[ "${APPLY}" == "true" || "${WITH_EXT}" == "true" ]] && command -v gnome-extensions >/dev/null; then

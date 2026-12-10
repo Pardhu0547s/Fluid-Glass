@@ -4,7 +4,7 @@ import Gtk from 'gi://Gtk';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {resolveAccentColor} from './distroColors.js';
+import {getUserGreeterPrefsPath, resolveAccentColor} from './distroColors.js';
 import {exportGreeterSnapshot} from './greeterSync.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
@@ -401,22 +401,14 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         const syncGreeterRow = new Adw.ActionRow({
             title: _('Sync Login Screen'),
-            subtitle: _('Match GDM login screen icons, logo, top bar and liquid glass'),
+            subtitle: _('Match GDM login screen theme, icons, logo, top bar and liquid glass'),
         });
         const syncGreeterBtn = new Gtk.Button({
             label: _('Sync Now'),
             valign: Gtk.Align.CENTER,
         });
         syncGreeterBtn.connect('clicked', () => {
-            const ok = this._syncLoginScreen();
-            if (window.add_toast) {
-                window.add_toast(new Adw.Toast({
-                    title: ok
-                        ? _('Login screen icons and liquid glass synchronized')
-                        : _('Could not write login screen snapshot'),
-                    timeout: 2,
-                }));
-            }
+            this._syncLoginScreenPrivileged(window, syncGreeterBtn);
         });
         syncGreeterRow.add_suffix(syncGreeterBtn);
         groupActions.add(syncGreeterRow);
@@ -742,7 +734,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         const groupBg = new Adw.PreferencesGroup({
             title: _('Overview Wallpaper Background'),
-            description: _('Blurred desktop wallpaper behind Overview window previews'),
+            description: _('Blurred desktop wallpaper behind Overview and workspace transitions'),
         });
         page.add(groupBg);
 
@@ -764,129 +756,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             min: 0.2, max: 1.0, step: 0.05, digits: 2,
             value: this.sGlass.get_double('app-grid-bg-brightness'),
             onChange: v => this.sGlass.set_double('app-grid-bg-brightness', v),
-        });
-
-        const groupMode = new Adw.PreferencesGroup({
-            title: _('Fallback Full-Screen Grid (when LaunchWindow is off)'),
-            description: _('macOS Launchpad overview grid layout'),
-        });
-        page.add(groupMode);
-
-        this._switchRow(groupMode, this.sGlass, 'enable-custom-app-grid',
-            _('Enable Custom App Grid'),
-            _('Customize columns, rows, icon size, active folders, sorting, and wallpaper background'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-apple-style',
-            _('Liquid Glass Styling'),
-            _('Squircle glass folders, hover pills, and pill search bar'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-active-previews',
-            _('Active Folder Previews'),
-            _('Interactive clickable app icons inside folder tiles'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-hide-ws-thumbnails',
-            _('Hide Workspace Thumbnails in App Grid'),
-            _('Expand the app grid vertically like macOS Launchpad'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-show-page-arrows',
-            _('Show Page Navigation Arrows'),
-            _('Show left and right arrows beside the app grid'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-hide-page-indicators',
-            _('Hide Page Indicators'),
-            _('Hide pagination dots at the bottom of the app grid'));
-
-        const groupBehavior = new Adw.PreferencesGroup({
-            title: _('Sorting and Labels'),
-        });
-        page.add(groupBehavior);
-
-        const orderRow = new Adw.ComboRow({
-            title: _('Sort Order'),
-            subtitle: _('How apps and folders are ordered in the grid'),
-            model: Gtk.StringList.new([
-                _('Custom (Drag and Drop)'),
-                _('Alphabetical (Folders First)'),
-                _('Alphabetical (Folders Last)'),
-                _('Frequent Usage'),
-            ]),
-        });
-        orderRow.set_selected(this.sGlass.get_int('app-grid-order'));
-        orderRow.connect('notify::selected', r => {
-            this.sGlass.set_int('app-grid-order', r.get_selected());
-        });
-        groupBehavior.add(orderRow);
-
-        const namesRow = new Adw.ComboRow({
-            title: _('App Labels'),
-            subtitle: _('How multi-word app names are displayed'),
-            model: Gtk.StringList.new([
-                _('Single Line (Expand on Hover)'),
-                _('Always Full Multi-line'),
-                _('Show Only on Hover'),
-            ]),
-        });
-        namesRow.set_selected(this.sGlass.get_int('app-grid-names-mode'));
-        namesRow.connect('notify::selected', r => {
-            this.sGlass.set_int('app-grid-names-mode', r.get_selected());
-        });
-        groupBehavior.add(namesRow);
-
-        const groupLayout = new Adw.PreferencesGroup({
-            title: _('Grid Dimensions and Sizing'),
-            description: _('Set 0 for automatic sizing'),
-        });
-        page.add(groupLayout);
-
-        this._scaleRow(groupLayout, {
-            title: _('Columns per Page'),
-            subtitle: _('Number of app columns per page (0 = Auto)'),
-            min: 0, max: 12, step: 1, digits: 0,
-            value: this.sGlass.get_int('app-grid-columns'),
-            onChange: v => this.sGlass.set_int('app-grid-columns', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Rows per Page'),
-            subtitle: _('Number of app rows per page (0 = Auto)'),
-            min: 0, max: 8, step: 1, digits: 0,
-            value: this.sGlass.get_int('app-grid-rows'),
-            onChange: v => this.sGlass.set_int('app-grid-rows', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Icon Size'),
-            subtitle: _('App icon size in pixels (0 = Auto)'),
-            min: 0, max: 144, step: 4, digits: 0,
-            value: this.sGlass.get_int('app-grid-icon-size'),
-            onChange: v => this.sGlass.set_int('app-grid-icon-size', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Grid Spacing'),
-            subtitle: _('Space between icons in pixels'),
-            min: 8, max: 64, step: 2, digits: 0,
-            value: this.sGlass.get_int('app-grid-spacing'),
-            onChange: v => this.sGlass.set_int('app-grid-spacing', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Page Width (%)'),
-            subtitle: _('Horizontal screen width used by the app grid'),
-            min: 50, max: 100, step: 5, digits: 0,
-            value: this.sGlass.get_int('app-grid-page-width-scale'),
-            onChange: v => this.sGlass.set_int('app-grid-page-width-scale', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Page Height (%)'),
-            subtitle: _('Vertical height used by the app grid'),
-            min: 50, max: 100, step: 5, digits: 0,
-            value: this.sGlass.get_int('app-grid-page-height-scale'),
-            onChange: v => this.sGlass.set_int('app-grid-page-height-scale', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Search Bar Width'),
-            subtitle: _('Width of the overview search entry in pixels'),
-            min: 240, max: 960, step: 20, digits: 0,
-            value: this.sGlass.get_int('app-grid-search-width'),
-            onChange: v => this.sGlass.set_int('app-grid-search-width', Math.round(v)),
         });
     }
 
@@ -1260,6 +1129,101 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             });
         } catch (_e) {
             return false;
+        }
+    }
+
+    _syncLoginScreenPrivileged(window, button) {
+        const snapshotOk = this._syncLoginScreen();
+        const extPath = this.dir.get_path();
+        const syncScript = GLib.build_filenamev([extPath, 'sync-gdm.sh']);
+
+        if (!GLib.file_test(syncScript, GLib.FileTest.EXISTS)) {
+            if (window.add_toast) {
+                window.add_toast(new Adw.Toast({
+                    title: snapshotOk
+                        ? _('Login screen snapshot saved')
+                        : _('Could not write login screen snapshot'),
+                    timeout: 3,
+                }));
+            }
+            return;
+        }
+
+        const homeDir = GLib.get_home_dir();
+        const userName = GLib.get_user_name() || '';
+        const prefsJson = getUserGreeterPrefsPath();
+        const scriptArgs = [
+            syncScript,
+            '--user-home', homeDir,
+            '--user-name', userName,
+            '--ext-src', extPath,
+            '--prefs-json', prefsJson,
+        ];
+        const argv = userName === 'root'
+            ? ['bash', ...scriptArgs]
+            : ['pkexec', 'bash', ...scriptArgs];
+
+        if (button) {
+            button.sensitive = false;
+            button.label = _('Syncing…');
+        }
+
+        try {
+            const proc = Gio.Subprocess.new(
+                argv,
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
+            );
+            proc.communicate_utf8_async(null, null, (_p, res) => {
+                let stderr = '';
+                try {
+                    const [, , errOut] = proc.communicate_utf8_finish(res);
+                    stderr = (errOut || '').trim();
+                } catch (_e) {}
+
+                if (button) {
+                    button.sensitive = true;
+                    button.label = _('Sync Now');
+                }
+
+                if (!window.add_toast)
+                    return;
+
+                if (proc.get_successful()) {
+                    window.add_toast(new Adw.Toast({
+                        title: _('Login screen synchronized — log out to preview changes'),
+                        timeout: 3,
+                    }));
+                    return;
+                }
+
+                const exitCode = proc.get_if_exited() ? proc.get_exit_status() : -1;
+                if (exitCode === 126 || exitCode === 127) {
+                    window.add_toast(new Adw.Toast({
+                        title: _('Authentication cancelled — login screen system settings unchanged'),
+                        timeout: 3,
+                    }));
+                    return;
+                }
+
+                if (stderr)
+                    console.error('[FluidGlass] GDM sync error:', stderr);
+                window.add_toast(new Adw.Toast({
+                    title: _('Failed to synchronize login screen'),
+                    timeout: 3,
+                }));
+            });
+        } catch (err) {
+            console.error('[FluidGlass] Failed to start GDM sync:', err);
+            if (button) {
+                button.sensitive = true;
+                button.label = _('Sync Now');
+            }
+            if (window.add_toast) {
+                window.add_toast(new Adw.Toast({
+                    title: _('Could not launch pkexec to synchronize login screen'),
+                    timeout: 3,
+                }));
+            }
         }
     }
 }
