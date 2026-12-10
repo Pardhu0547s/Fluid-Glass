@@ -411,11 +411,6 @@
         <summary>Pressure sense sensitivity</summary>
         <description>Pressure sense sensitivity</description>
     </key>
-    <key type="s" name="msg-to-ext">
-        <default>""</default>
-        <summary>MsgBus</summary>
-        <description>Preferences-Extension message bus</description>
-    </key>
     <key type="(dddd)" name="drawing-accent-color">
         <default>(1.,0.,0.,1.)</default>
         <summary>Primary color</summary>

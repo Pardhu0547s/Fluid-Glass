@@ -9,11 +9,6 @@ import {
 
 const SYSTEM_EXT_DIR = '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io';
 
-const SYSTEM_GREETER_SYNC_PATHS = [
-    `${SYSTEM_EXT_DIR}/greeter-prefs.json`,
-    '/var/tmp/fluid-glass-greeter-prefs.json',
-];
-
 const GREETER_LOGO_DEST = `${SYSTEM_EXT_DIR}/greeter-custom-logo`;
 const GREETER_WALLPAPER_DEST = `${SYSTEM_EXT_DIR}/greeter-wallpaper`;
 
@@ -312,7 +307,9 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
 
     const jsonText = JSON.stringify(payloadObj, null, 2);
     let wroteAny = false;
-    for (const path of [getUserGreeterPrefsPath(), ...SYSTEM_GREETER_SYNC_PATHS]) {
+    // Only the user's own copy is written here; sync-gdm.sh (as root) copies
+    // it into the root-owned system extension directory for the greeter.
+    for (const path of [getUserGreeterPrefsPath()]) {
         try {
             const parent = GLib.path_get_dirname(path);
             if (parent && !GLib.file_test(parent, GLib.FileTest.IS_DIR))

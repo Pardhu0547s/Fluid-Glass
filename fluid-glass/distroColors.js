@@ -167,7 +167,6 @@ function getHostSystemAccentColor() {
 
 const SYSTEM_GREETER_PREFS_PATHS = [
     '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io/greeter-prefs.json',
-    '/var/tmp/fluid-glass-greeter-prefs.json',
 ];
 
 export function getUserGreeterPrefsPath() {
@@ -189,6 +188,12 @@ function getGreeterPrefsPaths() {
     if (isGreeterProcess())
         return SYSTEM_GREETER_PREFS_PATHS;
     return [getUserGreeterPrefsPath(), ...SYSTEM_GREETER_PREFS_PATHS];
+}
+
+// The user session only ever writes its own copy. The system copy is
+// root-owned and is refreshed by sync-gdm.sh (run through pkexec).
+function getWritableGreeterPrefsPaths() {
+    return isGreeterProcess() ? [] : [getUserGreeterPrefsPath()];
 }
 
 export function readGreeterPrefs() {
@@ -219,7 +224,7 @@ export function syncGreeterPrefs(updates) {
         }
     }
     const payload = JSON.stringify(current, null, 2);
-    for (const path of getGreeterPrefsPaths()) {
+    for (const path of getWritableGreeterPrefsPaths()) {
         try {
             if (!changed && GLib.file_test(path, GLib.FileTest.EXISTS))
                 continue;

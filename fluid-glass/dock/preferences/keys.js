@@ -400,10 +400,6 @@ export const SettingsKeys = (patch) => {
       widget_type: 'color',
       themed: true,
     },
-    'msg-to-ext': {
-      default_value: '',
-      widget_type: 'string',
-    },
     'animation-type': {
       default_value: 0,
       widget_type: 'dropdown',

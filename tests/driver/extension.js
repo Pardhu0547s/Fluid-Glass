@@ -17,7 +17,7 @@ const SCHEMAS = [
 ];
 // Keys whose change would legitimately tear the session down or that only
 // carry messages; everything else gets fuzzed.
-const SKIP_KEYS = new Set(['msg-to-ext']);
+const SKIP_KEYS = new Set();
 
 const log = (kind, msg) => console.log(`[FG-TEST] ${kind} ${msg}`);
 const sleep = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {

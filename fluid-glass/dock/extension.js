@@ -549,17 +549,6 @@ export default class FluidGlassDockExt extends Extension {
       this[n] = value;
 
       switch (name) {
-        case 'msg-to-ext': {
-          if (value.length) {
-            try {
-              eval(value);
-            } catch (err) {
-              console.log(err);
-            }
-            this._settings.set_string('msg-to-ext', '');
-          }
-          break;
-        }
         case 'lamp-app-animation': {
           this.integrations.hookCompiz();
           break;

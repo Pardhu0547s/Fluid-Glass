@@ -151,7 +151,7 @@ test('outline keys exist as complete triples for every surface that has any', ()
 
 test('removed dead keys stay removed', () => {
     const all = ['', '.glass', '.dock', '.topbar'].flatMap(s => freshSettings(ID + s).settings_schema.list_keys());
-    for (const k of ['specular-rim-intensity', 'msg-to-pref', 'monitor-count', 'preferences-advanced', 'desktop-menu-blur-radius'])
+    for (const k of ['specular-rim-intensity', 'msg-to-pref', 'msg-to-ext', 'monitor-count', 'preferences-advanced', 'desktop-menu-blur-radius'])
         if (all.includes(k))
             throw new Error(`${k} is back`);
 });

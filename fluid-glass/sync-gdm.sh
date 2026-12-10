@@ -84,8 +84,6 @@ if [[ -z "${PREFS_JSON}" ]]; then
     PREFS_JSON="${USER_HOME}/.config/fluid-glass/greeter-prefs.json"
   elif [[ -f "${SYS_EXT_DIR}/greeter-prefs.json" ]]; then
     PREFS_JSON="${SYS_EXT_DIR}/greeter-prefs.json"
-  elif [[ -f "/var/tmp/fluid-glass-greeter-prefs.json" ]]; then
-    PREFS_JSON="/var/tmp/fluid-glass-greeter-prefs.json"
   fi
 fi
 
@@ -162,7 +160,7 @@ if [[ -n "${PREFS_JSON}" && -f "${PREFS_JSON}" ]] && command -v python3 >/dev/nu
   while IFS= read -r line; do
     [[ -n "${line}" ]] && EXTRA_ICON_THEMES+=("${line}")
   done < <(python3 - "${PREFS_JSON}" <<'PY'
-import json, sys
+import json, re, sys
 try:
     with open(sys.argv[1], encoding='utf-8') as f:
         d = json.load(f)
@@ -170,7 +168,8 @@ try:
     for item in [d.get('user-icon-theme'), *(d.get('icon-theme-candidates') or []), d.get('cursor-theme')]:
         if isinstance(item, str):
             t = item.strip()
-            if t and t not in seen and '/' not in t and t not in ('Adwaita', 'hicolor', 'locolor', 'default'):
+            if (t and t not in seen and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._+-]*', t)
+                    and t not in ('Adwaita', 'hicolor', 'locolor', 'default')):
                 seen.add(t)
                 print(t)
 except Exception:
@@ -182,7 +181,8 @@ fi
 mkdir -p "${SYS_ICONS_DIR}"
 SYNCED_ICONS=()
 for iname in MacTahoe MacTahoe-dark MacTahoe-light "${EXTRA_ICON_THEMES[@]}"; do
-  [[ -n "${iname}" ]] || continue
+  # Names come from a user-writable file; never let one escape the icons dir.
+  [[ "${iname}" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || continue
   already="false"
   for s in "${SYNCED_ICONS[@]}"; do
     [[ "${s}" == "${iname}" ]] && already="true" && break
@@ -199,17 +199,18 @@ done
 
 mkdir -p "${DCONF_GDM_DIR}" "${DCONF_PROFILE_DIR}"
 
-python3 - "${PREFS_JSON}" "${SYS_EXT_DIR}" "${SYS_SHARE}" "${DCONF_GDM_DIR}" "${DCONF_GDM_FILE}" "${EXT_UUID}" <<'PY'
+python3 - "${PREFS_JSON}" "${SYS_EXT_DIR}" "${SYS_SHARE}" "${DCONF_GDM_DIR}" "${DCONF_GDM_FILE}" "${EXT_UUID}" "${USER_HOME}" "${USER_NAME}" <<'PY'
 import ast
 import configparser
 import glob
 import json
 import os
+import pwd
 import re
-import shutil
+import stat
 import sys
 
-prefs_path, sys_ext_dir, sys_share, gdm_dir, gdm_file, ext_uuid = sys.argv[1:7]
+prefs_path, sys_ext_dir, sys_share, gdm_dir, gdm_file, ext_uuid, user_home, user_name = sys.argv[1:9]
 runtime_ext_dir = f'/usr/share/gnome-shell/extensions/{ext_uuid}'
 
 prefs = {}
@@ -222,30 +223,73 @@ if prefs_path and os.path.isfile(prefs_path):
     except Exception:
         prefs = {}
 
+# Only these extensions may be copied into the system extension directory.
+ALLOWED_ASSET_EXTS = {'.svg', '.png', '.jpg', '.jpeg', '.webp', '.jxl', '.avif', '.bmp', '.gif', '.tif', '.tiff'}
+MAX_ASSET_BYTES = 64 * 1024 * 1024
+
+try:
+    user_uid = pwd.getpwnam(user_name).pw_uid if user_name else None
+except KeyError:
+    user_uid = None
+user_home_real = os.path.realpath(user_home) if user_home and os.path.isdir(user_home) else None
+
+def is_world_readable_system_file(path):
+    # A file already under /usr/share that anyone can read reveals nothing new.
+    real = os.path.realpath(path)
+    if not real.startswith('/usr/share/'):
+        return False
+    try:
+        st = os.stat(real)
+    except OSError:
+        return False
+    return stat.S_ISREG(st.st_mode) and bool(st.st_mode & 0o004)
+
 def mirror_asset(src_key, prefix_name, fallback_ext):
+    """Copy a user-chosen image into the system extension dir for the greeter.
+
+    This runs as root on a path taken from a user-writable JSON file, so the
+    source must be a regular file owned by the invoking user inside their home
+    directory, opened without following symlinks. Anything else is ignored.
+    """
     src = prefs.get(src_key)
     if not isinstance(src, str) or not src.strip():
         return None
     src = src.strip()
-    if not os.path.isfile(src):
+    if is_world_readable_system_file(src):
+        return os.path.realpath(src)
+    if user_uid is None or user_home_real is None or not os.path.isabs(src):
         return None
-    if src.startswith('/usr/share/'):
-        try:
-            st = os.stat(src)
-            if st.st_mode & 0o004:
-                return src
-        except Exception:
-            pass
-    _, ext = os.path.splitext(src)
-    if not ext or len(ext) > 8:
-        ext = fallback_ext
+    real = os.path.realpath(src)
+    if os.path.commonpath([real, user_home_real]) != user_home_real:
+        return None
+    _, ext = os.path.splitext(real)
+    ext = ext.lower()
+    if ext not in ALLOWED_ASSET_EXTS:
+        return None
+    try:
+        fd = os.open(real, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if (not stat.S_ISREG(st.st_mode) or st.st_uid != user_uid
+                or st.st_nlink != 1 or st.st_size > MAX_ASSET_BYTES):
+            return None
+        with os.fdopen(fd, 'rb', closefd=False) as f:
+            data = f.read(MAX_ASSET_BYTES + 1)
+    finally:
+        os.close(fd)
+    if len(data) > MAX_ASSET_BYTES:
+        return None
     for old in glob.glob(os.path.join(sys_ext_dir, f'{prefix_name}.*')):
         try:
             os.remove(old)
         except Exception:
             pass
     dest_fs = os.path.join(sys_ext_dir, f'{prefix_name}{ext}')
-    shutil.copyfile(src, dest_fs)
+    fd = os.open(dest_fs, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(fd, 'wb') as f:
+        f.write(data)
     os.chmod(dest_fs, 0o644)
     return f'{runtime_ext_dir}/{prefix_name}{ext}'
 
@@ -258,9 +302,18 @@ if mirrored_wp:
     prefs['wallpaper-path'] = mirrored_wp
 
 out_prefs_fs = os.path.join(sys_ext_dir, 'greeter-prefs.json')
-with open(out_prefs_fs, 'w', encoding='utf-8') as f:
+# Replace rather than rewrite in place, so a file left user-owned by older
+# versions ends up owned by root.
+tmp_prefs_fs = out_prefs_fs + '.tmp'
+try:
+    os.remove(tmp_prefs_fs)
+except FileNotFoundError:
+    pass
+fd = os.open(tmp_prefs_fs, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+with os.fdopen(fd, 'w', encoding='utf-8') as f:
     json.dump(prefs, f, indent=2)
-os.chmod(out_prefs_fs, 0o644)
+os.chmod(tmp_prefs_fs, 0o644)
+os.replace(tmp_prefs_fs, out_prefs_fs)
 
 existing_exts = []
 for entry in sorted(os.listdir(gdm_dir)):
@@ -363,7 +416,6 @@ ext_list_str = '[' + ', '.join(gvariant_str(u) for u in existing_exts) + ']'
 lines = [
     '[org/gnome/shell]',
     'disable-user-extensions=false',
-    'disable-extension-version-validation=true',
     f'enabled-extensions={ext_list_str}',
     'disabled-extensions=@as []',
     '',
@@ -390,12 +442,15 @@ with open(gdm_file, 'w', encoding='utf-8') as f:
 os.chmod(gdm_file, 0o644)
 PY
 
-if [[ "${EUID:-$(id -u)}" -eq 0 && -n "${USER_NAME}" ]] && id "${USER_NAME}" >/dev/null 2>&1; then
-  USER_GROUP="$(id -gn "${USER_NAME}" 2>/dev/null || printf '%s' "${USER_NAME}")"
-  for writable_file in "${SYS_EXT_DIR}/greeter-prefs.json" "${SYS_EXT_DIR}"/greeter-custom-logo* "${SYS_EXT_DIR}"/greeter-wallpaper*; do
-    if [[ -f "${writable_file}" ]]; then
-      chown "${USER_NAME}:${USER_GROUP}" "${writable_file}" || true
-      chmod 0644 "${writable_file}" || true
+# The greeter trusts these files, so they stay root-owned. Older versions
+# handed them to the user; take them back.
+if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+  for greeter_file in "${SYS_EXT_DIR}/greeter-prefs.json" "${SYS_EXT_DIR}"/greeter-custom-logo* "${SYS_EXT_DIR}"/greeter-wallpaper*; do
+    if [[ -f "${greeter_file}" && ! -L "${greeter_file}" ]]; then
+      chown root:root "${greeter_file}" || true
+      chmod 0644 "${greeter_file}" || true
+    elif [[ -L "${greeter_file}" ]]; then
+      rm -f "${greeter_file}"
     fi
   done
 fi
