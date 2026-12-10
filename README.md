@@ -1,28 +1,61 @@
-# Fluid Glass for Linux 
+# Fluid Glass for Linux <img src="screenshots/fluid-glass-icon.png" alt="Fluid Glass" width="32" height="32" align="absmiddle" />
 
-A unified **macOS Tahoe Fluid Glass** suite for GNOME:
-1. **Fluid Glass Unified Extension (`fluid-glass@pardhu0547s.github.io`)**: Combines a macOS Top Bar & floating Tahoe Control Center, real-time GLSL Liquid Glass Shaders (refraction & blur), and an animated magnification Dock.
-2. **Fluid Glass Settings App**: A standalone native GTK4 & Libadwaita desktop application to customize glass effects, presets, accent colors, dock animations, and layout on the fly.
-3. **Fluid Glass GTK & Shell Theme**: Translucent glass styling with specular highlights, rim reflections, and soft ambient shadows.
+A unified **Liquid Glass** desktop suite for GNOME:
+1. **Fluid Glass Unified Extension (`fluid-glass@pardhu0547s.github.io`)**: Combines a macOS-style Top Bar, floating multi-tile Control Center, Notification Center widgets, floating Applications LaunchWindow, real-time GLSL Liquid Glass Shaders (physical refraction, chromatic dispersion & multi-pass Kawase blur), GDM Login Screen sync, and an animated magnification Dock.
+2. **Fluid Glass GTK, Legacy & Shell Themes**: Translucent glass styling with specular highlights, rim reflections, and soft ambient shadows across GTK4 / Libadwaita, GTK3, GTK2, Flatpak, and GNOME Shell.
+3. **MacTahoe Icon Theme**: Bundled icon theme (`MacTahoe`, `MacTahoe-dark`, `MacTahoe-light`) automatically installed and synced across modern and legacy applications.
+
+![Desktop, Top Bar and Liquid Glass Dock](screenshots/desktop-dock-and-topbar.jpg)
+
+---
+
+## 📸 Screenshots
+
+### Applications LaunchWindow & Overview App Grid
+
+| Applications LaunchWindow | Overview App Grid |
+| :---: | :---: |
+| ![Applications LaunchWindow](screenshots/applications-launchwindow.jpg) | ![Overview App Grid](screenshots/overview-app-grid.jpg) |
+
+### Calendar & Notifications
+
+![Calendar and Notifications](screenshots/calendar-and-notifications.jpg)
+
+### Control Center & Notification Center Widgets
+
+| Control Center | Edit Controls | Notification Center Widgets | Edit Widgets |
+| :---: | :---: | :---: | :---: |
+| ![Control Center](screenshots/control-center.jpg) | ![Control Center Edit Controls](screenshots/control-center-edit-controls.jpg) | ![Notification Center Widgets](screenshots/notification-center-widgets.jpg) | ![Notification Center Edit Widgets](screenshots/notification-center-edit-widgets.jpg) |
+
+### System Menu & Top-Bar Service Menus
+
+| System Menu | Wi-Fi Menu |
+| :---: | :---: |
+| ![System Menu](screenshots/system-menu.jpg) | ![Wi-Fi Menu](screenshots/wifi-menu.jpg) |
+
+| Bluetooth Menu | Battery & Power Mode Menu |
+| :---: | :---: |
+| ![Bluetooth Menu](screenshots/bluetooth-menu.jpg) | ![Battery Menu](screenshots/battery-menu.jpg) |
 
 ---
 
 ## ✨ Features
 
-- **Floating Tahoe Control Center**:
-  - Direct floating glass modules with **zero opaque outer card** over your wallpaper.
-  - Authentic 6-row Tahoe layout: Wi-Fi (wide capsule), Now Playing (large 2×2 tile), Bluetooth & AirDrop (1×1 compact discs), Focus Mode (wide capsule), Stage Manager & Screen Mirroring (1×1 compact discs), Display & Sound sliders, and 4 circular action quick toggles (Dark Mode, Night Light, Screenshot, Airplane Mode).
-  - Luminous glass styling (`rgba(255, 255, 255, 0.22)`) with a 1.5px specular rim (`rgba(255, 255, 255, 0.45)`), drop shadow, inset top highlight, and electric blue (`#007aff`) active states.
 - **GLSL Liquid Glass Shader Engine**:
-  - Multi-pass Kawase blur and physical light refraction.
-  - Real-time dock glass backdrop with dynamic wallpaper adaptation.
+  - Real-time GPU refraction, lens rim curvature, chromatic dispersion, and multi-pass Kawase blur over live desktop content.
+  - Automatic backdrop luminance sampling for adaptive light/dark text contrast, plus optional **Menu Frost** and **Legibility** controls.
+- **Floating Multi-Tile Control Center**:
+  - Direct floating glass tiles with zero opaque outer container (`Super+S` shortcut supported).
+  - Live **Edit Controls** mode to add, remove, reorder, and resize tiles (`Wi-Fi`, `Bluetooth`, `Now Playing`, `Dark Mode`, `Share`, `Hotspot`, `Display`, `Sound`, `Night Light`, `Airplane Mode`, and more).
+- **Notification Center & Calendar**:
+  - Slide-out Notification Center with customizable glass widgets (**Calendar**, **Weather**, **Screen Time**, **System Monitor**, **Battery**, **Now Playing**, **Up Next**, **Clock**) and live **Edit Widgets** mode.
+- **Top-Bar Menus & Applications LaunchWindow**:
+  - Multi-tile **System Menu** and unified single-pill service menus (**Wi-Fi**, **Bluetooth**, **Battery & Power Mode**, **Wired Network**).
+  - Floating **Applications LaunchWindow** with category pills, instant search, drag-and-drop folders, and frosted glass folder dialogs.
 - **Fluid Animated Dock**:
-  - Smooth hover magnification and window dodging.
-  - Transparent base allowing the liquid glass shader to refract the desktop background.
-- **Native Extension Preferences (GTK4 + Libadwaita)**:
-  - Accessible directly via the Extensions app, Extension Manager, or `gnome-extensions prefs fluid-glass@pardhu0547s.github.io`.
-  - Switch presets in one click: **Tahoe Crystal (Recommended)**, **Deep Frosted Glass**, **Midnight Obsidian**, and **Electric Neon**.
-  - Custom accent color picker, real-time glass shader sliders, and component toggles.
+  - Smooth hover magnification, autohide, window dodging, trash/folder/mount integration, and refractive glass backdrop.
+- **Native Extension Preferences & Login Screen Sync**:
+  - GTK4 + Libadwaita preferences window with one-click presets (**Crystal**, **Deep Frosted**, **Midnight Obsidian**, **Electric Neon**), accent colors, Reduce Motion & High Contrast accessibility support, and one-click **Sync Login Screen** for GDM.
 
 ---
 
@@ -39,11 +72,16 @@ The installer will:
 2. Install and apply the **MacTahoe Icon Theme** (`MacTahoe`, `MacTahoe-dark`, `MacTahoe-light`) to `~/.local/share/icons`.
 3. Install and apply the **Fluid Glass** GTK4 / Libadwaita, GNOME Shell, and Legacy Applications (GTK2, GTK3, and Flatpak) themes and icons.
 
+To also sync Fluid Glass to the **GDM Login Screen** during install:
+```bash
+./install.sh --gdm
+```
+
 ---
 
 ## 🎛 Opening Extension Settings
 
-Open settings from the GNOME **Extensions** or **Extension Manager** app, or run:
+Open settings from the GNOME **Extensions** or **Extension Manager** app, from **System Menu → Fluid Glass Settings…**, or run:
 ```bash
 gnome-extensions prefs fluid-glass@pardhu0547s.github.io
 ```
@@ -53,10 +91,9 @@ gnome-extensions prefs fluid-glass@pardhu0547s.github.io
 ## 📦 Requirements
 
 - **Desktop**: GNOME Shell 45–51 (Wayland or X11, Fedora / Ubuntu / Arch / openSUSE)
-- **App Stack**: Python 3 with `PyGObject`, `GTK4`, and `Libadwaita` (preinstalled on standard GNOME desktops)
 
 ---
 
 ## 📄 License
 
-The combined work is licensed under **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. See [`COPYING`](file:///home/pavan/WorkSpace/Glass%20Theme/COPYING) and [`THIRD_PARTY_NOTICES.md`](file:///home/pavan/WorkSpace/Glass%20Theme/THIRD_PARTY_NOTICES.md) for full licensing details and third-party attribution.
+The combined work is licensed under **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. See [`COPYING`](COPYING) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for full licensing details and third-party attribution.
