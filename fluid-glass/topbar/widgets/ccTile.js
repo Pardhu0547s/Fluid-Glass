@@ -7,7 +7,7 @@ import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {_} from '../i18n.js';
 import {bundledIcon} from '../icons.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 export const CCTile = GObject.registerClass({
     GTypeName: 'FluidGlass_CCTile',

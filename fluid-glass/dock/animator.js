@@ -14,7 +14,7 @@ import {
   QuadraticEaseOut,
 } from './effects/easing.js';
 import { get_distance_sqr } from './utils.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 const ANIM_POSITION_PER_SEC = 550 / 1000;
 const ANIM_SIZE_PER_SEC = 250 / 1000;

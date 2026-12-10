@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const INACTIVE = 0;
 const ACTIVE = 1;

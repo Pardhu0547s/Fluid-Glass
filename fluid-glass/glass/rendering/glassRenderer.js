@@ -3,7 +3,7 @@ import Gio from 'gi://Gio';
 import { BlurRenderer, ShaderPipelines, SHAPE_LAYER, RenderPasses, clearSharedPipelines } from './pipelines.js';
 import { setUniformArray } from '../gnomeApi.js';
 import { hexToColorArray } from '../animation.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const MAX_GLASS_REGIONS = 64;
 

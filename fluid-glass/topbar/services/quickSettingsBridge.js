@@ -2,8 +2,8 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import {PanelAdapter} from '../compat/panelAdapter.js';
-import {reportError} from '../../report.js';
+import {PanelAdapter} from '../gnome/panelAdapter.js';
+import {reportError} from '../../core/report.js';
 
 const WATCHED_PROPERTIES = [
     'notify::title',

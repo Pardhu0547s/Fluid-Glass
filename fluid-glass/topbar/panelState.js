@@ -1,5 +1,5 @@
-import {PanelAdapter} from './compat/panelAdapter.js';
-import {reportError} from '../report.js';
+import {PanelAdapter} from './gnome/panelAdapter.js';
+import {reportError} from '../core/report.js';
 
 function _isAlive(actor) {
     if (!actor)

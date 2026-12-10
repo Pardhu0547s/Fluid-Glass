@@ -1,21 +1,21 @@
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {UIManager} from './glass/uiManager.js';
-import {PanelMenuManager, ExtraDateMenuManager} from './glass/panelMenuManager.js';
-import {NotificationManager} from './glass/notificationManager.js';
-import {QuickSettingsManager} from './glass/quickSettingsManager.js';
-import {OsdManager} from './glass/osdManager.js';
-import {DialogManager} from './glass/dialogManager.js';
-import {DesktopLayer} from './glass/desktop/desktopLayer.js';
-import {Launcher} from './glass/launcherManager.js';
-import {IconStyler} from './glass/iconStyle/iconStyler.js';
-import {AppGridManager} from './glass/appGridManager.js';
-import {LaunchWindow} from './glass/launchWindowManager.js';
-import {Logger, setUtilsLogger} from './glass/logger.js';
-import {adaptiveColorTweener} from './glass/animation.js';
-import {trackViewPaints, untrackViewPaints} from './glass/rendering/backdropGlass.js';
-import {clearShaderSources} from './glass/rendering/pipelines.js';
+import {UIManager} from './uiManager.js';
+import {PanelMenuManager, ExtraDateMenuManager} from './panelMenuManager.js';
+import {NotificationManager} from './notificationManager.js';
+import {QuickSettingsManager} from './quickSettingsManager.js';
+import {OsdManager} from './osdManager.js';
+import {DialogManager} from './dialogManager.js';
+import {DesktopLayer} from './desktop/desktopLayer.js';
+import {Launcher} from './launcherManager.js';
+import {IconStyler} from './iconStyle/iconStyler.js';
+import {AppGridManager} from './appGridManager.js';
+import {LaunchWindow} from './launchWindowManager.js';
+import {Logger, setUtilsLogger} from './logger.js';
+import {adaptiveColorTweener} from './animation.js';
+import {trackViewPaints, untrackViewPaints} from './rendering/backdropGlass.js';
+import {clearShaderSources} from './rendering/pipelines.js';
 
 const QUICK_SETTINGS_DELAY_MS = 1500;
 

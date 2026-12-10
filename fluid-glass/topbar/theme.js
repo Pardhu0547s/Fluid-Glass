@@ -5,21 +5,20 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {sanitizeFontFamily, sanitizeFontWeight} from './cssValues.js';
-import {resolveAccentColor} from '../distroColors.js';
+import {resolveAccentColor} from '../core/distroColors.js';
 import {
     captureBackdropStripSamples,
     decideUseDarkText,
     isHighContrast,
     subscribeContrastEvents,
 } from '../glass/contrastSampler.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
+import {clamp} from '../core/math.js';
 
 const FILE_NAME = 'fluid-glass-dynamic.css';
 const OVERVIEW_CLASS = 'fluid-glass-overview-transparent';
 const SECTION_DARK_CLASS = 'fluid-glass-bar-dark';
 const SECTION_LIGHT_CLASS = 'fluid-glass-bar-light';
-
-const clamp01 = v => Math.max(0, Math.min(1, v));
 
 export class ThemeManager {
     constructor(extension) {
@@ -292,8 +291,8 @@ export class ThemeManager {
                 } catch (_e) {
                     continue;
                 }
-                const rel0 = clamp01((bx - rect.x) / rect.width);
-                const rel1 = clamp01((bx + box.width - rect.x) / rect.width);
+                const rel0 = clamp((bx - rect.x) / rect.width, 0, 1);
+                const rel1 = clamp((bx + box.width - rect.x) / rect.width, 0, 1);
                 const secLuma = rel1 > rel0 ? samples.sliceLuminance(rel0, rel1) : samples.overall;
                 const secDark = decideUseDarkText(secLuma, 'auto', this._sectionDark[slot]);
                 this._sectionDark[slot] = secDark;
@@ -400,13 +399,13 @@ export class ThemeManager {
             base.push(`margin-left: ${spacing}px; margin-right: ${spacing}px;`);
         lines.push(`#panel.fluid-glass .panel-button { ${base.join(' ')} }`);
 
-        const hov = clamp01(gd('hover-opacity', 0.12));
-        const act = clamp01(gd('active-opacity', 0.20));
+        const hov = clamp(gd('hover-opacity', 0.12), 0, 1);
+        const act = clamp(gd('active-opacity', 0.20), 0, 1);
         const showMenuBg = gb('show-menu-background', true);
         lines.push(`#panel.fluid-glass .panel-button:hover { background-color: rgba(${fg}, ${hov}); }`);
         if (showMenuBg) {
             lines.push(`#panel.fluid-glass .panel-button:active, #panel.fluid-glass .panel-button:checked, #panel.fluid-glass .panel-button:focus { background-color: rgba(${fg}, ${act}); }`);
-            lines.push(`#panel.fluid-glass .panel-button:checked:hover, #panel.fluid-glass .panel-button:active:hover { background-color: rgba(${fg}, ${clamp01(act + 0.04)}); }`);
+            lines.push(`#panel.fluid-glass .panel-button:checked:hover, #panel.fluid-glass .panel-button:active:hover { background-color: rgba(${fg}, ${clamp(act + 0.04, 0, 1)}); }`);
         } else {
             lines.push('#panel.fluid-glass .panel-button:active, #panel.fluid-glass .panel-button:checked { background-color: transparent; }');
         }
@@ -420,7 +419,7 @@ export class ThemeManager {
             lines.push(`#panel.fluid-glass .${cls} .panel-button:hover { background-color: rgba(${col}, ${hov}); }`);
             if (showMenuBg) {
                 lines.push(`#panel.fluid-glass .${cls} .panel-button:active, #panel.fluid-glass .${cls} .panel-button:checked, #panel.fluid-glass .${cls} .panel-button:focus { background-color: rgba(${col}, ${act}); }`);
-                lines.push(`#panel.fluid-glass .${cls} .panel-button:checked:hover, #panel.fluid-glass .${cls} .panel-button:active:hover { background-color: rgba(${col}, ${clamp01(act + 0.04)}); }`);
+                lines.push(`#panel.fluid-glass .${cls} .panel-button:checked:hover, #panel.fluid-glass .${cls} .panel-button:active:hover { background-color: rgba(${col}, ${clamp(act + 0.04, 0, 1)}); }`);
             }
         }
 

@@ -8,7 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
 import {EXTENSION_ADAPTERS} from '../adapters/index.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 export const ExtensionAdapters = GObject.registerClass({
     GTypeName: 'FluidGlass_ExtensionAdapters',

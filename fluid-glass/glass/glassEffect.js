@@ -11,7 +11,7 @@ import {
     placeScreenGlass,
     GLASS_SHADOW_MAX_RADIUS,
 } from './actors.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 export const SHADER_PADDING = 20;
 

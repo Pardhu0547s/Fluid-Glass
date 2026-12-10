@@ -4,7 +4,7 @@ import Meta from 'gi://Meta';
 
 import { DockPosition } from './dock.js';
 import { isInRect, isOverlapRect } from './utils.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 const DEBOUNCE_HIDE_TIMEOUT = 120;
 const PRESSURE_SENSE_DISTANCE = 40;

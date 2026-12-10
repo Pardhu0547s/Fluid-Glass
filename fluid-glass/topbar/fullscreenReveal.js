@@ -7,7 +7,7 @@ import St from 'gi://St';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {PanelAdapter} from './compat/panelAdapter.js';
+import {PanelAdapter} from './gnome/panelAdapter.js';
 
 const EDGE_HEIGHT = 1;
 const PRESSURE_THRESHOLD = 100;

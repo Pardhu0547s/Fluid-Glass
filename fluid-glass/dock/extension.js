@@ -18,7 +18,7 @@ import { Integrations } from './integrations.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { schemaId, SettingsKeys } from './preferences/keys.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 const SERVICES_UPDATE_INTERVAL = 2500;
 

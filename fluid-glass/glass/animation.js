@@ -3,6 +3,7 @@ import St from 'gi://St';
 import Meta from 'gi://Meta';
 import { isActorValid } from './actors.js';
 import { reportFrameLoopError } from './logger.js';
+import {clamp} from '../core/math.js';
 
 export function hexToColorArray(hex) {
     if (!hex || !hex.startsWith('#') || hex.length !== 7)
@@ -425,10 +426,6 @@ const CLOSED_BELOW = 0.005;
 const OPEN_SNAP_DISTANCE = 0.002;
 const OPEN_SNAP_VELOCITY = 0.03;
 
-function clampOpacity(v) {
-    return Math.min(255, Math.max(0, v));
-}
-
 function stepClosing(scale, elapsedMs) {
     const dt = Math.min(elapsedMs / 1000, MAX_STEP_S);
     const k = 1.0 - Math.exp(-CLOSE_SPEED * dt);
@@ -450,8 +447,8 @@ export function stepMenuSpring(scale, elapsedMs) {
     const closing = scale.target === 0;
     const { s, stopped } = closing ? stepClosing(scale, elapsedMs) : stepOpening(scale, elapsedMs);
     if (closing)
-        return { closing, stopped, scale: Math.max(0.001, s), opacity: clampOpacity((s - 0.3) / 0.7 * 255) };
-    return { closing, stopped, scale: 0.2 + s * 0.8, opacity: clampOpacity((s / 0.3) * 255) };
+        return { closing, stopped, scale: Math.max(0.001, s), opacity: clamp((s - 0.3) / 0.7 * 255, 0, 255) };
+    return { closing, stopped, scale: 0.2 + s * 0.8, opacity: clamp((s / 0.3) * 255, 0, 255) };
 }
 
 export function applyMenuFrame(frame, animActor, glass, menuActor, sync) {
@@ -609,15 +606,11 @@ const OPEN_FADE = (() => {
     fade.target = 1;
     const values = [];
     for (let t = 0; t < 1; t += FADE_STEP_S) {
-        values.push(clamp01(fade.value));
+        values.push(clamp(fade.value, 0, 1));
         fade.step(FADE_STEP_S);
     }
     return values;
 })();
-
-function clamp01(t) {
-    return Math.min(Math.max(t, 0), 1);
-}
 
 function lerp(a, b, t) {
     return a + (b - a) * t;
@@ -752,7 +745,7 @@ export class MenuMorphMotion {
         }
         if (this._t < this._capsuleS) {
             const t = this._t / this._capsuleS;
-            const k = easeInOut(clamp01((t - 0.3) / 0.7));
+            const k = easeInOut(clamp((t - 0.3) / 0.7, 0, 1));
             const [, , bw, bh] = this._buttonRect;
             const drop = this._drop();
             const w = lerp(bw, drop, k), h = lerp(bh, drop, k);
@@ -774,22 +767,22 @@ export class MenuMorphMotion {
         let w, h, radius;
         if (g < 0) {
             const drop = this._drop();
-            const c = easeInOut(clamp01(t / this._roundS));
+            const c = easeInOut(clamp(t / this._roundS, 0, 1));
             w = lerp(this._sizeFrom[0], drop, c);
             h = lerp(this._sizeFrom[1], drop, c);
             radius = Math.min(w, h) / 2;
         }
         else {
             const from = this._roundS ? [this._drop(), this._drop()] : this._sizeFrom;
-            const k = openSize(clamp01(g / OPEN_SIZE_S));
+            const k = openSize(clamp(g / OPEN_SIZE_S, 0, 1));
             w = lerp(from[0], this._menu[2], k);
             h = lerp(from[1], this._menu[3], k);
             const menuRound = this._menuRadius / Math.max(Math.min(this._menu[2], this._menu[3]) / 2, 1);
             const roundFrom = this._roundS ? 1 : this._radiusFrom;
             radius = Math.max(lerp(roundFrom, menuRound, k) * Math.min(w, h) / 2, Math.min(this._menuRadius, w / 2, h / 2));
         }
-        const k = openSize(clamp01(Math.max(g, 0) / OPEN_SIZE_S));
-        const reveal = clamp01(t / REVEAL_S);
+        const k = openSize(clamp(Math.max(g, 0) / OPEN_SIZE_S, 0, 1));
+        const reveal = clamp(t / REVEAL_S, 0, 1);
         const moving = !this._x.settled(0.5) || !this._y.settled(0.5);
         const swing = lerp(1, SETTLED_SWING, k ** 3);
         const x = this._x.target + (this._x.value - this._x.target) * swing;
@@ -797,9 +790,9 @@ export class MenuMorphMotion {
         return {
             body: [x - w / 2, y - h / 2, w, h],
             bodyRadius: Math.min(radius, w / 2, h / 2),
-            contentScale: lerp(this._contentFrom, 1, easeOut(clamp01(t / CONTENT_SCALE_S))),
-            contentOpacity: clamp01(this._opacity.value),
-            lens: this._lensFrom * (1 - clamp01(t / LENS_S) ** 2),
+            contentScale: lerp(this._contentFrom, 1, easeOut(clamp(t / CONTENT_SCALE_S, 0, 1))),
+            contentOpacity: clamp(this._opacity.value, 0, 1),
+            lens: this._lensFrom * (1 - clamp(t / LENS_S, 0, 1) ** 2),
             glassOpacity: lerp(this._glassFrom, 1, reveal),
             soften: lerp(this._softenFrom, 0, reveal),
             done: !moving && g >= OPEN_SIZE_S,
@@ -809,7 +802,7 @@ export class MenuMorphMotion {
     _closeOpacity(w, h) {
         const drop = this._drop();
         const grown = Math.min((w - drop) / Math.max(this._menu[2] - drop, 1), (h - drop) / Math.max(this._menu[3] - drop, 1));
-        const k = clamp01(grown);
+        const k = clamp(grown, 0, 1);
         let lo = 0, hi = 1;
         for (let i = 0; i < 16; i++) {
             const mid = (lo + hi) / 2;
@@ -827,7 +820,7 @@ export class MenuMorphMotion {
         const drop = this._drop();
         const targetW = Math.min(this._sizeFrom[0], drop);
         const targetH = Math.min(this._sizeFrom[1], drop);
-        const k = easeOut(clamp01(t / CLOSE_SIZE_S));
+        const k = easeOut(clamp(t / CLOSE_SIZE_S, 0, 1));
         const w = lerp(this._sizeFrom[0], targetW, k);
         const h = lerp(this._sizeFrom[1], targetH, k);
         const radius = lerp(this._radiusFrom, Math.min(w, h) / 2, k);
@@ -843,27 +836,27 @@ export class MenuMorphMotion {
         let since = -1;
         if (this._arrivedAt >= 0) {
             since = t - this._arrivedAt;
-            const c = easeInOut(clamp01(since / CLOSE_CAPSULE_S));
+            const c = easeInOut(clamp(since / CLOSE_CAPSULE_S, 0, 1));
             const [aw, ah] = this._arrivedSize;
             const [, , bw, bh] = this._buttonRect;
             const cw = lerp(aw, bw, c), ch = lerp(ah, bh, c);
             const cx = lerp(this._x.value, hx, c), cy = lerp(this._y.value, hy, c);
             body = [cx - cw / 2, cy - ch / 2, cw, ch];
             bodyRadius = Math.min(cw, ch) / 2;
-            glassOpacity = 1 - easeInOut(clamp01((since - FADE_DELAY_S) / FADE_S));
+            glassOpacity = 1 - easeInOut(clamp((since - FADE_DELAY_S) / FADE_S, 0, 1));
         }
         const gap = rectGap(body, this._buttonRect);
         this._furthest = Math.max(this._furthest, gap);
         const ramp = Math.min(this._buttonRect[3] * SOFTEN_HEIGHTS, this._furthest);
         const closeness = ramp > 0 ? 1 - gap / ramp : 1;
-        this._soften = Math.max(this._soften, clamp01(closeness), since >= 0 ? clamp01(since / SOFTEN_S) : 0);
+        this._soften = Math.max(this._soften, clamp(closeness, 0, 1), since >= 0 ? clamp(since / SOFTEN_S, 0, 1) : 0);
         const soften = this._soften;
         return {
             body,
             bodyRadius,
-            contentScale: lerp(this._contentFrom, CONTENT_CLOSED_SCALE, easeOut(clamp01(t / CONTENT_SCALE_S))),
+            contentScale: lerp(this._contentFrom, CONTENT_CLOSED_SCALE, easeOut(clamp(t / CONTENT_SCALE_S, 0, 1))),
             contentOpacity: this._closeOpacity(w, h),
-            lens: lerp(this._lensFrom, 1, easeOut(clamp01(t / LENS_S))),
+            lens: lerp(this._lensFrom, 1, easeOut(clamp(t / LENS_S, 0, 1))),
             glassOpacity,
             soften,
             done: glassOpacity === 0,

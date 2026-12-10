@@ -1,6 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const MAX_STARTS = 3;
 

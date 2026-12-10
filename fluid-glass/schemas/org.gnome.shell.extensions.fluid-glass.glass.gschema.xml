@@ -1247,42 +1247,10 @@
       <default>"#000000"</default>
       <summary>Outline color on Launcher (Hex)</summary>
     </key>
-    <key name="enable-custom-app-grid" type="b">
-      <default>true</default>
-      <summary>Enable Custom App Grid</summary>
-    </key>
-    <key name="app-grid-columns" type="i">
-      <default>6</default>
-      <range min="0" max="12"/>
-      <summary>App Grid columns per page (0 = Auto)</summary>
-    </key>
-    <key name="app-grid-rows" type="i">
-      <default>3</default>
-      <range min="0" max="8"/>
-      <summary>App Grid rows per page (0 = Auto)</summary>
-    </key>
-    <key name="app-grid-icon-size" type="i">
-      <default>0</default>
-      <range min="0" max="144"/>
-      <summary>App Grid max icon size in pixels (0 = Auto)</summary>
-    </key>
-    <key name="app-grid-spacing" type="i">
-      <default>20</default>
-      <range min="8" max="64"/>
-      <summary>App Grid spacing in pixels</summary>
-    </key>
-    <key name="app-grid-active-previews" type="b">
-      <default>false</default>
-      <summary>Show clickable active app previews inside folder icons</summary>
-    </key>
     <key name="app-grid-search-width" type="i">
       <default>340</default>
       <range min="240" max="960"/>
       <summary>Overview search bar width</summary>
-    </key>
-    <key name="app-grid-hide-page-indicators" type="b">
-      <default>false</default>
-      <summary>Hide App Grid page indicator dots</summary>
     </key>
     <key name="app-grid-apple-style" type="b">
       <default>true</default>
@@ -1301,34 +1269,6 @@
       <default>0.75</default>
       <range min="0.2" max="1.0"/>
       <summary>App Grid wallpaper brightness</summary>
-    </key>
-    <key name="app-grid-page-width-scale" type="i">
-      <default>72</default>
-      <range min="50" max="100"/>
-      <summary>App Grid page width percentage</summary>
-    </key>
-    <key name="app-grid-page-height-scale" type="i">
-      <default>92</default>
-      <range min="50" max="100"/>
-      <summary>App Grid page height percentage</summary>
-    </key>
-    <key name="app-grid-order" type="i">
-      <default>0</default>
-      <range min="0" max="3"/>
-      <summary>App Grid sort order (0=Custom, 1=A-Z Folders First, 2=A-Z Folders Last, 3=Usage)</summary>
-    </key>
-    <key name="app-grid-names-mode" type="i">
-      <default>1</default>
-      <range min="0" max="2"/>
-      <summary>App label mode (0=Single line expand on hover, 1=Multi-line, 2=Show on hover)</summary>
-    </key>
-    <key name="app-grid-show-page-arrows" type="b">
-      <default>true</default>
-      <summary>Show left/right page navigation arrows in App Grid</summary>
-    </key>
-    <key name="app-grid-hide-ws-thumbnails" type="b">
-      <default>false</default>
-      <summary>Hide workspace thumbnails in App Grid view</summary>
     </key>
     <key name="enable-launchwindow" type="b">
       <default>true</default>

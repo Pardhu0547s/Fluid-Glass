@@ -2,7 +2,7 @@ import Geoclue from 'gi://Geoclue';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import GWeather from 'gi://GWeather';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const DESKTOP_ID = 'org.gnome.Shell';
 const DISTANCE_THRESHOLD_M = 1000;

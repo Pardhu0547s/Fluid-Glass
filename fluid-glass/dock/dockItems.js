@@ -15,7 +15,7 @@ import {
 } from 'resource:///org/gnome/shell/ui/dash.js';
 
 import { DockPosition, popupSideForPosition } from './dock.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 class DockItemMenu extends PopupMenu.PopupMenu {
   constructor(sourceActor, side = St.Side.TOP, params = {}) {

@@ -4,9 +4,9 @@ import Gtk from 'gi://Gtk';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {resolveAccentColor} from './distroColors.js';
-import {GLASS_SURFACES, PRESETS, applyPreset} from './presets.js';
-import {reportError} from './report.js';
+import {resolveAccentColor} from './core/distroColors.js';
+import {GLASS_SURFACES, PRESETS, applyPreset} from './core/presets.js';
+import {reportError} from './core/report.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
 
@@ -713,122 +713,16 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             onChange: v => this.sGlass.set_double('app-grid-bg-brightness', v),
         });
 
-        const groupMode = new Adw.PreferencesGroup({
-            title: _('Fallback Full-Screen Grid (when LaunchWindow is off)'),
-            description: _('Full-screen app launcher grid layout'),
+        const groupSearch = new Adw.PreferencesGroup({
+            title: _('Overview Search Bar'),
         });
-        page.add(groupMode);
+        page.add(groupSearch);
 
-        this._switchRow(groupMode, this.sGlass, 'enable-custom-app-grid',
-            _('Enable Custom App Grid'),
-            _('Customize columns, rows, icon size, active folders, sorting, and wallpaper background'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-apple-style',
-            _('Glass Styling'),
-            _('Squircle glass folders, hover pills, and pill search bar'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-active-previews',
-            _('Active Folder Previews'),
-            _('Interactive clickable app icons inside folder tiles'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-hide-ws-thumbnails',
-            _('Hide Workspace Thumbnails in App Grid'),
-            _('Expand the app grid vertically'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-show-page-arrows',
-            _('Show Page Navigation Arrows'),
-            _('Show left and right arrows beside the app grid'));
-        this._switchRow(groupMode, this.sGlass, 'app-grid-hide-page-indicators',
-            _('Hide Page Indicators'),
-            _('Hide pagination dots at the bottom of the app grid'));
+        this._switchRow(groupSearch, this.sGlass, 'app-grid-apple-style',
+            _('Glass Search Bar'),
+            _('Pill-shaped glass search bar in the overview'));
 
-        const groupBehavior = new Adw.PreferencesGroup({
-            title: _('Sorting and Labels'),
-        });
-        page.add(groupBehavior);
-
-        const orderRow = new Adw.ComboRow({
-            title: _('Sort Order'),
-            subtitle: _('How apps and folders are ordered in the grid'),
-            model: Gtk.StringList.new([
-                _('Custom (Drag and Drop)'),
-                _('Alphabetical (Folders First)'),
-                _('Alphabetical (Folders Last)'),
-                _('Frequent Usage'),
-            ]),
-        });
-        orderRow.set_selected(this.sGlass.get_int('app-grid-order'));
-        orderRow.connect('notify::selected', r => {
-            this.sGlass.set_int('app-grid-order', r.get_selected());
-        });
-        groupBehavior.add(orderRow);
-
-        const namesRow = new Adw.ComboRow({
-            title: _('App Labels'),
-            subtitle: _('How multi-word app names are displayed'),
-            model: Gtk.StringList.new([
-                _('Single Line (Expand on Hover)'),
-                _('Always Full Multi-line'),
-                _('Show Only on Hover'),
-            ]),
-        });
-        namesRow.set_selected(this.sGlass.get_int('app-grid-names-mode'));
-        namesRow.connect('notify::selected', r => {
-            this.sGlass.set_int('app-grid-names-mode', r.get_selected());
-        });
-        groupBehavior.add(namesRow);
-
-        const groupLayout = new Adw.PreferencesGroup({
-            title: _('Grid Dimensions and Sizing'),
-            description: _('Set 0 for automatic sizing'),
-        });
-        page.add(groupLayout);
-
-        this._scaleRow(groupLayout, {
-            title: _('Columns per Page'),
-            subtitle: _('Number of app columns per page (0 = Auto)'),
-            min: 0, max: 12, step: 1, digits: 0,
-            value: this.sGlass.get_int('app-grid-columns'),
-            onChange: v => this.sGlass.set_int('app-grid-columns', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Rows per Page'),
-            subtitle: _('Number of app rows per page (0 = Auto)'),
-            min: 0, max: 8, step: 1, digits: 0,
-            value: this.sGlass.get_int('app-grid-rows'),
-            onChange: v => this.sGlass.set_int('app-grid-rows', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Icon Size'),
-            subtitle: _('App icon size in pixels (0 = Auto)'),
-            min: 0, max: 144, step: 4, digits: 0,
-            value: this.sGlass.get_int('app-grid-icon-size'),
-            onChange: v => this.sGlass.set_int('app-grid-icon-size', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Grid Spacing'),
-            subtitle: _('Space between icons in pixels'),
-            min: 8, max: 64, step: 2, digits: 0,
-            value: this.sGlass.get_int('app-grid-spacing'),
-            onChange: v => this.sGlass.set_int('app-grid-spacing', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Page Width (%)'),
-            subtitle: _('Horizontal screen width used by the app grid'),
-            min: 50, max: 100, step: 5, digits: 0,
-            value: this.sGlass.get_int('app-grid-page-width-scale'),
-            onChange: v => this.sGlass.set_int('app-grid-page-width-scale', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
-            title: _('Page Height (%)'),
-            subtitle: _('Vertical height used by the app grid'),
-            min: 50, max: 100, step: 5, digits: 0,
-            value: this.sGlass.get_int('app-grid-page-height-scale'),
-            onChange: v => this.sGlass.set_int('app-grid-page-height-scale', Math.round(v)),
-        });
-
-        this._scaleRow(groupLayout, {
+        this._scaleRow(groupSearch, {
             title: _('Search Bar Width'),
             subtitle: _('Width of the overview search entry in pixels'),
             min: 240, max: 960, step: 20, digits: 0,

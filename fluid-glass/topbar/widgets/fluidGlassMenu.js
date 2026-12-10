@@ -10,8 +10,8 @@ import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {_} from '../i18n.js';
 import {styleStatusMenu} from './statusMenu.js';
-import {PRESETS, applyPreset, setOnAllSurfaces} from '../../presets.js';
-import {reportError} from '../../report.js';
+import {PRESETS, applyPreset, setOnAllSurfaces} from '../../core/presets.js';
+import {reportError} from '../../core/report.js';
 
 class SliderItem extends PopupMenu.PopupBaseMenuItem {
     static {

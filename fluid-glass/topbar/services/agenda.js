@@ -1,4 +1,4 @@
-import {addDays} from '../compat/calendarEvents.js';
+import {addDays} from '../gnome/calendarEvents.js';
 
 export const HORIZON_DAYS = 7;
 

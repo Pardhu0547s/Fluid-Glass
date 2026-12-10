@@ -1,7 +1,7 @@
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 export const Roles = Object.freeze({
     ACTIVITIES: 'activities',
@@ -105,7 +105,7 @@ export const PanelAdapter = {
             this.dateMenu?.menu?.close({animate: false});
             this.dateMenu?.menu?.actor?.hide();
         } catch (_e) {
-            reportError('topbar/compat/panelAdapter.js closeNativeDateMenu', _e);
+            reportError('topbar/gnome/panelAdapter.js closeNativeDateMenu', _e);
         }
     },
 
@@ -118,7 +118,7 @@ export const PanelAdapter = {
         try {
             Main.panel?.menuManager?.activeMenu?.close();
         } catch (_e) {
-            reportError('topbar/compat/panelAdapter.js closeActiveMenu', _e);
+            reportError('topbar/gnome/panelAdapter.js closeActiveMenu', _e);
         }
     },
 
@@ -179,7 +179,7 @@ export const PanelAdapter = {
             else
                 indicator.visible = indicator.get_children().some(c => c.visible);
         } catch (_e) {
-            reportError('topbar/compat/panelAdapter.js resyncIndicatorVisibility', _e);
+            reportError('topbar/gnome/panelAdapter.js resyncIndicatorVisibility', _e);
         }
     },
 

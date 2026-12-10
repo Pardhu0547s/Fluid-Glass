@@ -62,40 +62,29 @@ gnome-extensions prefs fluid-glass@pardhu0547s.github.io
 ## 🧱 Project Layout
 
 ```
-fluid-glass/              GNOME Shell extension (installed as fluid-glass@pardhu0547s.github.io)
-  extension.js            Entry point: starts/stops the three subsystems below, each isolated
-  presets.js              Glass presets + surface list, shared by Settings and the top-bar menu
-  prefs.js                Settings window (GTK4 / Libadwaita)
-  glassEngine.js          Starts the glass managers in glass/ (one failing manager never blocks the rest)
-  glass/                  Glass rendering, menus, pop-ups, notifications, app launcher, desktop widgets
-  topbar/                 Top bar, Control Center, Notification Center
-  dock/                   Animated magnifying dock
-  schemas/                GSettings schemas (one per subsystem + master switches)
-  shaders/                GLSL sources
-install.sh                Installs or removes the extension
-tests/                    Automated checks (see below)
+fluid-glass/                The GNOME Shell extension (installed as fluid-glass@pardhu0547s.github.io)
+  extension.js              Entry point: starts the glass, top bar and dock, each isolated
+  prefs.js                  Settings window (GTK4 / Libadwaita)
+  core/                     Shared helpers: presets, distribution colours/logos, error reporting
+  glass/                    Glass engine and glass on GNOME's menus, pop-ups, notifications, launcher
+    engine.js               Starts the glass managers (one failing never blocks the rest)
+    rendering/              Backdrop capture, blur and the glass shader pipeline
+  topbar/                   Top bar, Control Center, Notification Center, status menus
+    gnome/                  Thin wrappers around GNOME Shell internals
+  dock/                     Animated magnifying dock
+  schemas/                  GSettings schemas
+  shaders/                  GLSL sources
+  icons/                    Extension and distribution-logo icons
+install.sh                  Installs or removes the extension
+INSTALL.md                  Install and usage guide
 ```
 
 ---
 
 ## 🧪 Testing
 
-```bash
-tests/run-all.sh            # everything (about 3 minutes)
-tests/run-all.sh --quick    # skip the headless GNOME Shell run
-```
-
-`run-all.sh` checks JavaScript syntax, that every import and runtime asset resolves (in the source
-tree **and** in the packed extension zip), strict schema compilation, the shell scripts, the gjs unit
-tests in `tests/unit.js`.
-
-The end-to-end run (`tests/run-headless.sh`) boots a private, headless GNOME Shell (its own dbus,
-dconf and data directories, so your session is untouched) with Fluid Glass enabled. It then opens the
-overview, app grid, every panel menu, quick settings, an OSD, a notification and the Settings window,
-applies every preset, toggles each subsystem, sets every settings key to a different valid value and
-back, and disables/enables the extension repeatedly while checking for leaked actors. Any JS error or
-GJS critical in the log fails the run. `FG_TEST_CONTROL=1 tests/run-headless.sh` runs the same
-scenario without Fluid Glass, as a baseline.
+The automated checks (`tests/run-all.sh`) live in the GitHub repository:
+https://github.com/Pardhu0547s/Fluid-Glass
 
 ---
 

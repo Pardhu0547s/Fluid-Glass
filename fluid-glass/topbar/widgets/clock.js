@@ -5,8 +5,8 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {PanelAdapter} from '../compat/panelAdapter.js';
-import {reportError} from '../../report.js';
+import {PanelAdapter} from '../gnome/panelAdapter.js';
+import {reportError} from '../../core/report.js';
 
 const OUR_KEYS = [
     'clock-show-weekday',

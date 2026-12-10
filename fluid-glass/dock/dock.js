@@ -23,7 +23,7 @@ import { DockGlass } from './dockGlass.js';
 import { DockTooltip } from './dockTooltip.js';
 import { LaunchWindow } from '../glass/launchWindowManager.js';
 import { isInRect, tempPath } from './utils.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 import {motionAllowed} from '../glass/animation.js';
 
 const Point = Graphene.Point;

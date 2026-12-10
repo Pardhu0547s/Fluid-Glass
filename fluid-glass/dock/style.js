@@ -3,7 +3,7 @@
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 import { tempPath } from './utils.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 export const Style = class {
   constructor() {

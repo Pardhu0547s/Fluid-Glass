@@ -8,7 +8,7 @@ import GLib from 'gi://GLib';
 
 import { Clock } from './apps/clock.js';
 import { Calendar } from './apps/calendar.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 const CANVAS_SIZE = 120;
 const DEBOUNCE_CHECK_TIMEOUT = 750;

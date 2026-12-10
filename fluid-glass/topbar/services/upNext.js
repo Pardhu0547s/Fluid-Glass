@@ -5,7 +5,7 @@ import {
     formatEventTime,
     releaseEventSource,
     requestEventRange,
-} from '../compat/calendarEvents.js';
+} from '../gnome/calendarEvents.js';
 import {HORIZON_DAYS, buildAgenda} from './agenda.js';
 
 export {formatEventTime};

@@ -9,7 +9,7 @@ import Mtk from 'gi://Mtk';
 import { GlassRenderer } from './glassRenderer.js';
 import { coglContext, newRootNode, safeRegisterClass } from '../gnomeApi.js';
 import { windowMayCover, UnpickableActor, setTranslationIfChanged, setScaleIfChanged } from '../actors.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Actor {
     _init(params = {}) {

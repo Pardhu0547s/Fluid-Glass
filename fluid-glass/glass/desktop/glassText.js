@@ -5,7 +5,7 @@ import PangoCairo from 'gi://PangoCairo';
 import Cairo from 'cairo';
 import { TrueTypeFont, traceGlyph, bundledFontFile } from './fonts.js';
 import { decodePng } from '../imaging.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const SUPERSAMPLE = 2;
 

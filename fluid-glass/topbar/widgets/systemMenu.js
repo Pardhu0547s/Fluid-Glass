@@ -14,8 +14,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 import {_} from '../i18n.js';
-import {resolveDistroLogoFile} from '../../distroColors.js';
-import {reportError} from '../../report.js';
+import {resolveDistroLogoFile} from '../../core/distroColors.js';
+import {reportError} from '../../core/report.js';
 
 const FALLBACK_LOGO = 'start-here-symbolic';
 

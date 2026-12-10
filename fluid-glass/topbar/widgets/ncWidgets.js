@@ -15,7 +15,7 @@ import {
     settingsText,
     shellContextText,
     shellText,
-} from '../compat/borrowedStrings.js';
+} from '../gnome/borrowedStrings.js';
 import {BatteryService} from '../services/battery.js';
 import {MediaService} from '../services/media.js';
 import {ScreenTimeService} from '../services/screenTime.js';

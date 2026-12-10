@@ -4,7 +4,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as DateMenu from 'resource:///org/gnome/shell/ui/dateMenu.js';
 import { UIManager } from './uiManager.js';
 import { isActorValid } from './actors.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 const PANEL_MENU_PREFIX = 'panel-menu';
 const LEGACY_KEYS = {

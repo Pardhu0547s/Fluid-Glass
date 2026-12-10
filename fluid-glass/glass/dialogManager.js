@@ -6,7 +6,7 @@ import * as DateMenu from 'resource:///org/gnome/shell/ui/dateMenu.js';
 import {attachGlass, attachMultiRegionGlass} from './glassEffect.js';
 import {AdaptiveClassContrast} from './contrastSampler.js';
 import {isActorValid} from './actors.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 function findByStyleClass(root, className, out = []) {
     if (!root || !isActorValid(root))

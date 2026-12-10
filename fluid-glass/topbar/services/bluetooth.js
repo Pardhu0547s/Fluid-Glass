@@ -4,7 +4,7 @@ import GnomeBluetooth from 'gi://GnomeBluetooth';
 import GObject from 'gi://GObject';
 
 import {_} from '../i18n.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const RFKILL_NAME = 'org.gnome.SettingsDaemon.Rfkill';
 const RFKILL_PATH = '/org/gnome/SettingsDaemon/Rfkill';

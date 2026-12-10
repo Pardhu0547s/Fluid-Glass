@@ -10,7 +10,8 @@ import { utilsLog } from './logger.js';
 import { createTarget } from './rendering/backdropGlass.js';
 import { coglContext, paintStageToContent } from './gnomeApi.js';
 import { adaptiveColorTweener, hexToRgb, resolveCrossFade } from './animation.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
+import {clamp} from '../core/math.js';
 
 const DARK_BG_MAX_LUMA = 0.13;
 const NEUTRAL_BG_LUMA = 0.28;
@@ -34,10 +35,6 @@ export const AdaptiveContrastConfig = {
 
 export function sanitizeColorPreference(value) {
     return (value === 'light' || value === 'dark') ? value : 'auto';
-}
-
-function _clamp(v, min, max) {
-    return Math.min(max, Math.max(min, v));
 }
 
 const SRGB_LINEAR_LUT = new Float32Array(256);
@@ -258,7 +255,7 @@ export function subscribeContrastEvents(listener) {
 }
 
 export function decideUseDarkText(luminance, preference = 'auto', prevUseDarkText = null) {
-    const luma = _clamp(luminance, 0, 1);
+    const luma = clamp(luminance, 0, 1);
     const hc = isHighContrast();
     let pivot = hc ? 0.24 : NEUTRAL_BG_LUMA;
     if (preference === 'dark' || preference === true)
@@ -284,8 +281,8 @@ function _trimmedMean(values, trimRatio = 0.2) {
     }
     const sorted = [...values].sort((a, b) => a - b);
     const trim = Math.floor(sorted.length * trimRatio);
-    const start = _clamp(trim, 0, sorted.length - 1);
-    const end = _clamp(sorted.length - trim, start + 1, sorted.length);
+    const start = clamp(trim, 0, sorted.length - 1);
+    const end = clamp(sorted.length - trim, start + 1, sorted.length);
     let sum = 0.0;
     for (let i = start; i < end; i++)
         sum += sorted[i];
@@ -453,8 +450,8 @@ export async function captureBackdropStripSamples(rect, hideActors = null, maxEd
     return {
         overall,
         sliceLuminance(relX0, relX1) {
-            const x0 = _clamp(Math.floor(relX0 * shot.width), 0, shot.width - 1);
-            const x1 = _clamp(Math.ceil(relX1 * shot.width), x0 + 1, shot.width);
+            const x0 = clamp(Math.floor(relX0 * shot.width), 0, shot.width - 1);
+            const x1 = clamp(Math.ceil(relX1 * shot.width), x0 + 1, shot.width);
             const vals = luminanceSamplesInRect(shot, undefined, x0, 0, x1 - x0, shot.height, 1);
             return vals.length > 0 ? _trimmedMean(vals, 0.2) : overall;
         },
@@ -490,7 +487,7 @@ function glassToneOf(values) {
         contrast: get('contrast', 1),
         saturation: get('saturation', 1),
         tint: [get('tint_r', 1), get('tint_g', 1), get('tint_b', 1)],
-        tintStrength: _clamp(get('tint_strength', 0), 0, 1),
+        tintStrength: clamp(get('tint_strength', 0), 0, 1),
         light: (specular + sheen) * get('surface_light_enabled', 1),
     };
 }
@@ -508,9 +505,9 @@ function tonedLuminance(r, g, b, tone) {
     cg = finish(cg, tone.tint[1]);
     cb = finish(cb, tone.tint[2]);
     const peak = Math.max(1, cr, cg, cb);
-    const r8 = Math.round(_clamp(cr / peak, 0, 1) * 255);
-    const g8 = Math.round(_clamp(cg / peak, 0, 1) * 255);
-    const b8 = Math.round(_clamp(cb / peak, 0, 1) * 255);
+    const r8 = Math.round(clamp(cr / peak, 0, 1) * 255);
+    const g8 = Math.round(clamp(cg / peak, 0, 1) * 255);
+    const b8 = Math.round(clamp(cb / peak, 0, 1) * 255);
     return 0.2126 * SRGB_LINEAR_LUT[r8] + 0.7152 * SRGB_LINEAR_LUT[g8] + 0.0722 * SRGB_LINEAR_LUT[b8];
 }
 
@@ -618,7 +615,7 @@ function _pixelLuminance(data, idx, channels, tone) {
     if (a >= 255)
         return measure(data[idx], data[idx + 1], data[idx + 2]);
     const inv = 255.0 / a;
-    const unpremultiply = (c) => _clamp(Math.round(c * inv), 0, 255);
+    const unpremultiply = (c) => clamp(Math.round(c * inv), 0, 255);
     return measure(unpremultiply(data[idx]), unpremultiply(data[idx + 1]), unpremultiply(data[idx + 2]));
 }
 

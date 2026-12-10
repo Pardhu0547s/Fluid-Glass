@@ -10,7 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
 import {_} from '../i18n.js';
-import {settingsText, shellText} from '../compat/borrowedStrings.js';
+import {settingsText, shellText} from '../gnome/borrowedStrings.js';
 import {VolumeService} from '../services/volume.js';
 import {BrightnessService} from '../services/brightness.js';
 import {ConnectivityService} from '../services/connectivity.js';
@@ -31,7 +31,7 @@ import {bundledIcon} from '../icons.js';
 import {attachGlass, attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
 import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed} from '../../glass/animation.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const BACK_GLASS_KEY = 'control-center-back-glass';
 const ORDER_KEY = 'control-center-controls';

@@ -9,7 +9,7 @@ import St from 'gi://St';
 
 import { DockPosition } from './dock.js';
 import { Vector } from './vector.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 const ANIM_POSITION_PER_SEC = 450 / 1000;
 

@@ -14,7 +14,7 @@ import { ensureGlassAllocated, isActorValid } from '../actors.js';
 import { hexToColorArray, addFrameTicker, removeFrameTicker } from '../animation.js';
 import { AdaptiveTextColor, sanitizeColorPreference } from '../contrastSampler.js';
 import { ContentLens } from '../rendering/pipelines.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const SHADER_PADDING = 20;
 const SHADOW_MARGIN = 40;

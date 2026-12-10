@@ -16,12 +16,14 @@ magnifying dock. It keeps your own GTK, shell and icon themes.
 
 ## Install
 
-1. Unpack the archive and go into the folder:
+1. Get the project and go into its folder:
 
    ```bash
-   tar -xzf Fluid-Glass-v2-2026-12-10.tar.gz
+   git clone https://github.com/Pardhu0547s/Fluid-Glass.git
    cd Fluid-Glass
    ```
+
+   (Or copy the project folder from a teammate and `cd` into it.)
 
 2. Run the installer (no `sudo` needed; it installs for your user only):
 
@@ -69,7 +71,8 @@ system's Reduce Motion and High Contrast settings.
 
 ## Update
 
-Unpack the newer archive and run `./install.sh` again, then log out and in.
+Get the newer version (`git pull`, or a fresh copy of the folder), run
+`./install.sh` again, then log out and in.
 
 ## Uninstall
 

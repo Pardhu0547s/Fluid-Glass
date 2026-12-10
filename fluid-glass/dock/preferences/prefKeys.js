@@ -1,5 +1,5 @@
 import GLib from 'gi://GLib';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 // Dock settings: each key has a type (`widget_type`), a default and its
 // current value, kept in sync with GSettings.

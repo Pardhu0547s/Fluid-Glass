@@ -10,7 +10,7 @@ import {
     newSession,
     preferredLanguage,
 } from './weatherProviders.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const FORECAST_COUNT = 6;
 const REFRESH_INTERVAL_S = 30 * 60;

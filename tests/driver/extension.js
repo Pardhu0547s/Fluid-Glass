@@ -449,7 +449,7 @@ async function runSuite() {
                 await sleep(300);
                 check(masterSettings.get_string('glass-preset') === id, `preset ${id} applied from top-bar menu`);
             }
-            const ps = await import(`file://${Main.extensionManager.lookup(UUID).path}/presets.js`);
+            const ps = await import(`file://${Main.extensionManager.lookup(UUID).path}/core/presets.js`);
             const neon = ps.PRESETS.find(p => p.id === 'electric-neon');
             check(Math.abs(glassSettings.get_double('menu-saturation') - neon.material.saturation) < 1e-6,
                 'top-bar menu and Settings use the same preset values');

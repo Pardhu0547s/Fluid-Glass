@@ -1,8 +1,8 @@
 import GLib from 'gi://GLib';
 
-import {PanelAdapter} from './compat/panelAdapter.js';
+import {PanelAdapter} from './gnome/panelAdapter.js';
 import {isRepresentableQuickSettingsItem} from './services/quickSettingsBridge.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 
 export class ExternalIndicators {
     constructor() {

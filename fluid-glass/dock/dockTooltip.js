@@ -6,7 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { attachGlass, SHADER_PADDING } from '../glass/glassEffect.js';
 import { AdaptiveClassContrast } from '../glass/contrastSampler.js';
 import { isActorValid } from '../glass/actors.js';
-import {reportError} from '../report.js';
+import {reportError} from '../core/report.js';
 import {motionAllowed} from '../glass/animation.js';
 
 const POINTER_DEPTH_PX = 9;

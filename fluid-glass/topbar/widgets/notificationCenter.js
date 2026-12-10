@@ -9,7 +9,7 @@ import {ensureActorVisibleInScrollView} from
     'resource:///org/gnome/shell/misc/animationUtils.js';
 
 import {_, pgettext} from '../i18n.js';
-import {PanelAdapter} from '../compat/panelAdapter.js';
+import {PanelAdapter} from '../gnome/panelAdapter.js';
 import {
     BatteryWidget,
     CalendarWidget,
@@ -23,7 +23,7 @@ import {
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed} from '../../glass/animation.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
-import {reportError} from '../../report.js';
+import {reportError} from '../../core/report.js';
 
 const COLUMN_WIDTH = 345;
 const SCREEN_INSET = 15;

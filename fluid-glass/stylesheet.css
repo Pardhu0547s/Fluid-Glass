@@ -90,7 +90,6 @@
 
 .fluid-glass-system-menu-content {
     width: 200px;
-    padding: 7px 5px 1px 5px;
     border-radius: 16px;
     font-family: "SF Pro Text";
     font-size: 10.5pt;
@@ -122,7 +121,6 @@
     color: inherit;
     background-color: transparent;
     border: 0 solid transparent;
-    border-radius: 10px;
     box-shadow: none;
     transition-duration: 80ms;
 }
@@ -201,7 +199,6 @@
 
 .fluid-glass-system-menu-content .popup-separator-menu-item {
     min-height: 0;
-    height: 12px;
     padding: 0 11px;
     background-color: transparent !important;
     border-radius: 0;
@@ -220,10 +217,8 @@
     background-color: rgba(255, 255, 255, 0.18);
 }
 
-.fluid-glass-system-menu-content.fluid-glass-light .popup-separator-menu-item
-    .popup-separator-menu-item-separator {
+.fluid-glass-system-menu-content.fluid-glass-light .popup-separator-menu-item .popup-separator-menu-item-separator {
     height: 1px;
-    background-color: rgba(0, 0, 0, 0.12);
 }
 
 /* Simple, even rows for every top-bar menu (system, Wi-Fi, Bluetooth,
@@ -3139,9 +3134,6 @@
   border: 2px solid yellow; 
 }
 
-#dash .dash-item-container {
-}
-
 #lockDialogGroup {
     background-color: transparent !important;
 }
@@ -4174,7 +4166,6 @@
 }
 
 #app-display .overview-tile,
-.fluid-glass-vgrid-root .overview-tile,
 .app-folder-dialog .overview-tile {
     background-color: transparent !important;
     border: none !important;
@@ -4189,18 +4180,12 @@
 #app-display .app-folder:focus,
 #app-display .app-folder:selected,
 #app-display .app-folder:active,
-#app-display .app-folder .overview-icon,
-.fluid-glass-vgrid-root .app-folder,
-.fluid-glass-vgrid-root .app-folder:hover,
-.fluid-glass-vgrid-root .app-folder:focus,
-.fluid-glass-vgrid-root .app-folder:selected,
-.fluid-glass-vgrid-root .app-folder .overview-icon {
+#app-display .app-folder .overview-icon {
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
 }
 
-.fluid-glass-vgrid-root .overview-icon,
 .app-folder-dialog .overview-icon {
     border-radius: 18px;
     transition-duration: 140ms;
@@ -4216,39 +4201,16 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
-.fluid-glass-vgrid-root .overview-icon .overview-icon-with-label > StLabel,
-.fluid-glass-vgrid-root .overview-tile StLabel,
 .app-folder-dialog .overview-tile StLabel {
     color: #f5f5f7;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
-}
-
-.fluid-glass-vgrid-folder-box {
-    background-gradient-direction: vertical;
-    background-gradient-start: rgba(255, 255, 255, 0.22);
-    background-gradient-end: rgba(255, 255, 255, 0.12);
-    background-color: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 16px rgba(0, 0, 0, 0.22);
-    padding: 0 !important;
-    transition-duration: 140ms;
-}
-
-#app-display .app-folder:hover .fluid-glass-vgrid-folder-box,
-#app-display .app-folder:focus .fluid-glass-vgrid-folder-box,
-#app-display .app-folder:selected .fluid-glass-vgrid-folder-box {
-    background-gradient-start: rgba(255, 255, 255, 0.30);
-    background-gradient-end: rgba(255, 255, 255, 0.18);
-    background-color: rgba(255, 255, 255, 0.24);
-    border-color: rgba(255, 255, 255, 0.42);
 }
 
 .app-folder-dialog-container {
     padding-top: 0 !important;
 }
 
-.app-folder-dialog,
-.app-folder-dialog-translucent {
+.app-folder-dialog {
     background-color: rgba(28, 30, 36, 0.78) !important;
     border: 1px solid rgba(255, 255, 255, 0.20) !important;
     border-radius: 28px !important;

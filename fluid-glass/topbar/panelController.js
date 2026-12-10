@@ -1,7 +1,7 @@
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {PanelAdapter} from './compat/panelAdapter.js';
+import {PanelAdapter} from './gnome/panelAdapter.js';
 import {PanelSnapshot} from './panelState.js';
 import {NotificationAlignment} from './notificationAlignment.js';
 import {ExternalIndicators} from './externalIndicators.js';
