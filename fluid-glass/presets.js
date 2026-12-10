@@ -1,5 +1,5 @@
 export const GLASS_SURFACES = [
-    'dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd', 'desktop-menu',
+    'dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd',
 ];
 
 export const DEFAULT_ACCENT = '#007aff';

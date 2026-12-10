@@ -525,42 +525,6 @@
       <summary>Enable glass effect for the desktop menu</summary>
       <description>Apply the liquid glass effect to the menu that opens when you right-click the desktop.</description>
     </key>
-    <key name="desktop-menu-tint-color" type="s">
-      <default>"#ffffff"</default>
-      <summary>Tint color (Hex)</summary>
-    </key>
-    <key name="desktop-menu-tint-strength" type="d">
-      <default>0.20</default>
-      <summary>Tint strength</summary>
-    </key>
-    <key name="desktop-menu-blur-radius" type="i">
-      <default>0</default>
-      <summary>Blur radius</summary>
-    </key>
-    <key name="desktop-menu-corner-radius" type="d">
-      <default>12.0</default>
-      <summary>Corner radius</summary>
-    </key>
-    <key name="desktop-menu-content-opacity" type="d">
-      <default>0.90</default>
-      <summary>Menu content opacity</summary>
-      <description>Opacity of the menu's own content layer to let the glass effect show through (0.0 to 1.0).</description>
-    </key>
-    <key name="desktop-menu-brightness" type="d">
-      <default>1.0</default>
-      <summary>Brightness</summary>
-      <description>Adjusts the brightness of the glass effect behind the desktop menu.</description>
-    </key>
-    <key name="desktop-menu-contrast" type="d">
-      <default>1.0</default>
-      <summary>Contrast</summary>
-      <description>Adjusts the contrast of the glass effect behind the desktop menu.</description>
-    </key>
-    <key name="desktop-menu-saturation" type="d">
-      <default>1.0</default>
-      <summary>Saturation</summary>
-      <description>Adjusts the saturation of the glass effect behind the desktop menu.</description>
-    </key>
 
     <key name="glass-blur-downscale" type="i">
       <default>2</default>
@@ -1241,20 +1205,6 @@
     <key name="osd-outline-color" type="s">
       <default>"#000000"</default>
       <summary>Outline color on Volume and brightness (Hex)</summary>
-    </key>
-    <key name="desktop-menu-outline-enabled" type="b">
-      <default>false</default>
-      <summary>Outline on Desktop menu</summary>
-      <description>Draws a line along the visible edge of the glass, inside the shadow, to make it easier to see.</description>
-    </key>
-    <key name="desktop-menu-outline-width" type="d">
-      <default>1.0</default>
-      <range min="0.5" max="10"/>
-      <summary>Outline width on Desktop menu</summary>
-    </key>
-    <key name="desktop-menu-outline-color" type="s">
-      <default>"#000000"</default>
-      <summary>Outline color on Desktop menu (Hex)</summary>
     </key>
     <key name="top-bar-outline-enabled" type="b">
       <default>false</default>

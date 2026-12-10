@@ -1,8 +1,4 @@
 [/]
-desktop-menu-blur-radius=0
-desktop-menu-corner-radius=26.0
-desktop-menu-tint-color='#ffffff'
-desktop-menu-tint-strength=0.06
 desktop-widget-blur-radius=0
 desktop-widget-corner-radius=26.0
 disabled-extra-menus=['fluid-glass-control-center']
