@@ -19,11 +19,6 @@ const GREETER_WALLPAPER_DEST = `${SYSTEM_EXT_DIR}/greeter-wallpaper`;
 
 const EXCLUDED_GLASS_KEYS = new Set([
     'detected-extra-menus',
-    'blur-my-shell-popup-blur',
-    'blur-my-shell-panel-blur',
-    'blur-my-shell-dock-blur',
-    'blur-my-shell-app-blur',
-    'blur-my-shell-overridden-parts',
     'desktop-item-positions',
 ]);
 

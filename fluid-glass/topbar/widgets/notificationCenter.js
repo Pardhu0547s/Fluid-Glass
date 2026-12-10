@@ -22,6 +22,7 @@ import {
 } from './ncWidgets.js';
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
+import {motionAllowed} from '../../glass/animation.js';
 
 const CLEAR_THEME_STYLE = 'background: transparent !important; background-color: transparent !important; background-gradient-direction: none !important; border: none !important; box-shadow: none !important;';
 
@@ -1122,7 +1123,8 @@ export class FluidGlassNotificationCenter {
         this._root.show();
         this._glassHandle?.show();
         this._column.opacity = 0;
-        this._column.translation_x = 34;
+        const motion = motionAllowed();
+        this._column.translation_x = motion ? 34 : 0;
         this._hookedDateMenu?.add_style_pseudo_class('active');
         try {
             this._grab = Main.pushModal(this._root, {
@@ -1140,7 +1142,7 @@ export class FluidGlassNotificationCenter {
         this._column.ease({
             opacity: 255,
             translation_x: 0,
-            duration: OPEN_DURATION_MS,
+            duration: motion ? OPEN_DURATION_MS : 0,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => {
                 if (this._open) {
@@ -1190,7 +1192,7 @@ export class FluidGlassNotificationCenter {
         };
 
         this._column?.remove_all_transitions();
-        if (!animate || !this._root?.visible) {
+        if (!animate || !this._root?.visible || !motionAllowed()) {
             finish();
             return;
         }

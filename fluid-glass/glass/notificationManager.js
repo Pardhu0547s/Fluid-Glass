@@ -4,7 +4,8 @@ import St from 'gi://St';
 import GLib from 'gi://GLib';
 import { BackdropGlass } from './rendering/backdropGlass.js';
 import { isActorValid, ensureGlassAllocated, getTransformedRect, resolveMonitorGeometry, setClipIfChanged } from './actors.js';
-import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb } from './animation.js';
+import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, springIn } from './animation.js';
+import { applyAdaptiveStyleMethods } from './adaptiveStyles.js';
 import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
 import { BANNER_TRANSPARENT_CLASS } from './shellVersion.js';
 const SHADER_PADDING = 20;
@@ -216,6 +217,7 @@ export class NotificationManager {
 
     _setupBannerEffect(targetActor) {
         targetActor.add_style_class_name(BANNER_TRANSPARENT_CLASS);
+        this._stopBannerSpring = springIn(targetActor, 1.0, 0.0);
         if (this.tray._bannerBin) {
             this._originalBannerOffset = this.tray._bannerBin.translation_y;
             this.tray._bannerBin.translation_y = this._originalBannerOffset + this._notificationYOffset;
@@ -326,7 +328,7 @@ export class NotificationManager {
         this.glass.show();
         if (this._isFirstAdaptiveRun)
             this._updateAdaptiveTextColors();
-        const bgW = w + this._glassExpand * 2 + SHADER_PADDING * 2;
+        let bgW = w + this._glassExpand * 2 + SHADER_PADDING * 2;
         const bgH = h + this._glassExpand * 2 + SHADER_PADDING * 2;
         const bgX_abs = absX - this._glassExpand - SHADER_PADDING;
         const bgY_abs = absY - this._glassExpand - SHADER_PADDING;
@@ -335,8 +337,9 @@ export class NotificationManager {
         let monitorY = monitor?.y ?? 0;
         let screenW = Math.max(1, monitor?.width ?? 1);
         let screenH = Math.max(1, monitor?.height ?? 1);
-        let localBgX = bgX_abs - monitorX;
         let localBgY = bgY_abs - monitorY;
+        const [localBgX, clampedW] = this._fitOnScreen(bgX_abs - monitorX, bgW, screenW);
+        bgW = clampedW;
         this._liveMonitorOrigin = [monitorX, monitorY];
         if (this._lastBgW !== bgW || this._lastBgH !== bgH ||
             this._lastBgX !== bgX_abs || this._lastBgY !== bgY_abs ||
@@ -373,13 +376,25 @@ export class NotificationManager {
         const [absX, absY, w, h] = getTransformedRect(banner);
         if (![absX, absY, w, h].every(Number.isFinite) || w <= 0 || h <= 0)
             return;
-        const bgW = w + this._glassExpand * 2 + SHADER_PADDING * 2;
         const bgH = h + this._glassExpand * 2 + SHADER_PADDING * 2;
-        this.glass.setGlassGeometry(absX - this._glassExpand - SHADER_PADDING - origin[0], absY - this._glassExpand - SHADER_PADDING - origin[1], bgW, bgH);
+        const [x, bgW] = this._fitOnScreen(absX - this._glassExpand - SHADER_PADDING - origin[0],
+            w + this._glassExpand * 2 + SHADER_PADDING * 2, this._lastScreenW ?? Infinity);
+        this.glass.setGlassGeometry(x, absY - this._glassExpand - SHADER_PADDING - origin[1], bgW, bgH);
+    }
+
+    _fitOnScreen(x, width, screenW) {
+        const EDGE_GAP = 8;
+        const left = Math.max(x + SHADER_PADDING, EDGE_GAP);
+        const right = Math.min(x + width - SHADER_PADDING, screenW - EDGE_GAP);
+        if (!(right > left))
+            return [x, width];
+        return [left - SHADER_PADDING, right - left + SHADER_PADDING * 2];
     }
 
     _cleanupCurrentBanner() {
         this._bannerGeneration++;
+        this._stopBannerSpring?.();
+        this._stopBannerSpring = null;
         this._contrastSampler.invalidate();
         this._stopAdaptiveColorSampling();
         this._clearAdaptiveStyles();
@@ -438,39 +453,6 @@ export class NotificationManager {
         return this._findAllTextActors(actor);
     }
 
-    _setActorColor(actor, color, skipAnimations = false, batchStart) {
-        if (!(actor instanceof St.Widget))
-            return;
-        if (!this._styledActors.has(actor)) {
-            this._styledActors.set(actor, actor.get_style() || '');
-            actor.connect('destroy', () => {
-                adaptiveColorTweener.cancel(actor);
-                this._styledActors.delete(actor);
-            });
-        }
-        if (actor._currentTargetColor === color)
-            return;
-        actor._currentTargetColor = color;
-        this._animateActorColor(actor, color, 380, skipAnimations, batchStart);
-    }
-
-    _clearAdaptiveStyles() {
-        for (const [actor, style] of this._styledActors.entries()) {
-            adaptiveColorTweener.cancel(actor);
-            actor._currentTargetColor = undefined;
-            actor.set_style(style);
-        }
-        this._styledActors.clear();
-    }
-
-    _applyAdaptiveColorMap(colorMap, skipAnimations = false) {
-        if (!colorMap || colorMap.size === 0)
-            return;
-        const batchStart = GLib.get_monotonic_time();
-        for (const [actor, color] of colorMap.entries()) {
-            this._setActorColor(actor, color, skipAnimations, batchStart);
-        }
-    }
 
     _startAdaptiveColorSampling() {
         if (!this._adaptiveConfig.enabled)
@@ -502,16 +484,6 @@ export class NotificationManager {
         });
     }
 
-    _stopAdaptiveColorSampling() {
-        if (this._adaptiveUnsubscribe) {
-            this._adaptiveUnsubscribe();
-            this._adaptiveUnsubscribe = null;
-        }
-        if (this._adaptiveTimerId !== 0) {
-            GLib.source_remove(this._adaptiveTimerId);
-            this._adaptiveTimerId = 0;
-        }
-    }
 
     _findAllTextActors(actor, foundActors = []) {
         if (!actor)
@@ -598,13 +570,15 @@ export class NotificationManager {
         let themeNode = actor.get_theme_node();
         let startColor = themeNode.get_foreground_color();
         let targetRgb = hexToRgb(targetHexColor);
+        const darkText = (0.2126 * targetRgb.r + 0.7152 * targetRgb.g + 0.0722 * targetRgb.b) < 128;
+        const shadow = darkText ? ' text-shadow: none;' : '';
         const apply = (r, g, b, a) => {
             const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};`);
+            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};${shadow}`);
         };
         if (skipAnimations) {
             adaptiveColorTweener.cancel(actor);
-            actor.set_style(`${stylePrefix}color: ${targetHexColor}; -st-icon-foreground-color: ${targetHexColor};`);
+            actor.set_style(`${stylePrefix}color: ${targetHexColor}; -st-icon-foreground-color: ${targetHexColor};${shadow}`);
             return;
         }
         const startRgb = { r: startColor.red, g: startColor.green, b: startColor.blue };
@@ -618,3 +592,5 @@ export class NotificationManager {
         }, batchStart);
     }
 }
+
+applyAdaptiveStyleMethods(NotificationManager);

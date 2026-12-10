@@ -1,7 +1,7 @@
 'use strict';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { tempPath } from './utils.js';
+import { tempPath, execArg } from './utils.js';
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -223,19 +223,14 @@ export const Services = class {
   }
 
   setupTrashIcon() {
-    let extension_path = this.extension.path;
     let appname = `trash-fluid-glass-dock.desktop`;
     let app_id = tempPath(appname);
     let fn = Gio.File.new_for_path(app_id);
     let open_app = 'nautilus --select';
 
-    let trash_action = `${extension_path}/apps/empty-trash.sh`;
-    {
-      let fn = Gio.File.new_for_path('.local/share/Trash');
-      trash_action = `rm -rf "${fn.get_path()}"`;
-    }
+    let trash_action = 'gio trash --empty';
 
-    let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=Trash\nExec=${open_app} trash:///\nIcon=user-trash\nStartupWMClass=trash-fluid-glass-dock\nActions=trash\n\n[Desktop Action trash]\nName=Empty Trash\nExec=${trash_action}\nTerminal=true\n`;
+    let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=Trash\nExec=${open_app} trash:///\nIcon=user-trash\nStartupWMClass=trash-fluid-glass-dock\nActions=trash\n\n[Desktop Action trash]\nName=Empty Trash\nExec=${trash_action}\nTerminal=false\n`;
     const [, etag] = fn.replace_contents(
       content,
       null,
@@ -247,13 +242,12 @@ export const Services = class {
 
   setupFolderIcon(name, title, icon, path) {
     let full_path = Gio.file_new_for_path(path).get_path();
-    let extension_path = this.extension.path;
     let appname = `${name}-fluid-glass-dock.desktop`;
     let app_id = tempPath(appname);
     let fn = Gio.File.new_for_path(app_id);
     let open_app = 'nautilus --select';
 
-    let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${title}\nExec=${open_app} ${full_path}\nIcon=${icon}\nStartupWMClass=${name}-fluid-glass-dock\n`;
+    let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${title}\nExec=${open_app} ${execArg(full_path)}\nIcon=${icon}\nStartupWMClass=${name}-fluid-glass-dock\n`;
     const [, etag] = fn.replace_contents(
       content,
       null,
@@ -296,21 +290,20 @@ export const Services = class {
     let appname = `mount-${this._toSafeFileName(
       basename
     )}-fluid-glass-dock.desktop`;
-    let fullpath = mount.get_default_location().get_path();
     let icon = 'drive-harddisk-solidstate';
     if (mount.get_icon() && mount.get_icon().names) {
       icon =
         this.extension.lookup_icon_from_names(mount.get_icon().names) ?? icon;
     }
-    let mount_exec = 'echo "not implemented"';
-    let unmount_exec = `umount ${fullpath}`;
+    let location = mount.get_default_location();
+    let unmount_exec = `gio mount -u ${execArg(location.get_uri())}`;
     let mount_id = tempPath(appname);
     let fn = Gio.File.new_for_path(mount_id);
 
     if (!fn.query_exists(null)) {
-      let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${label}\nExec=xdg-open ${fullpath}\nIcon=${icon}\nStartupWMClass=mount-${this._toSafeFileName(
+      let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${label}\nExec=xdg-open ${execArg(location.get_uri())}\nIcon=${icon}\nStartupWMClass=mount-${this._toSafeFileName(
         basename
-      )}-fluid-glass-dock\nActions=unmount;\n\n[Desktop Action mount]\nName=Mount\nExec=${mount_exec}\n\n[Desktop Action unmount]\nName=Unmount\nExec=${unmount_exec}\n`;
+      )}-fluid-glass-dock\nActions=unmount;\n\n[Desktop Action unmount]\nName=Unmount\nExec=${unmount_exec}\n`;
       const [, etag] = fn.replace_contents(
         content,
         null,

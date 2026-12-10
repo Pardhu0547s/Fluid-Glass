@@ -4,7 +4,6 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {UIManager} from './glass/uiManager.js';
 import {PanelMenuManager, ExtraDateMenuManager} from './glass/panelMenuManager.js';
-import {BlurMyShellWatch} from './glass/blurMyShell.js';
 import {NotificationManager} from './glass/notificationManager.js';
 import {QuickSettingsManager} from './glass/quickSettingsManager.js';
 import {OsdManager} from './glass/osdManager.js';
@@ -66,8 +65,6 @@ export class GlassEngine {
       this._launcher.setup();
     }
 
-    this._blurMyShellWatch = new BlurMyShellWatch(settings, logger);
-    this._blurMyShellWatch.setup();
 
     this._notificationManager = new NotificationManager(path, settings, logger);
     this._notificationManager.setup();
@@ -106,8 +103,6 @@ export class GlassEngine {
     this._launcher?.cleanup();
     this._launcher = null;
 
-    this._blurMyShellWatch?.cleanup();
-    this._blurMyShellWatch = null;
 
     this._uiManager?.cleanup();
     this._uiManager = null;

@@ -1,5 +1,4 @@
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
@@ -7,6 +6,7 @@ import St from 'gi://St';
 import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {_} from '../i18n.js';
+import {bundledIcon} from '../icons.js';
 
 export const CCTile = GObject.registerClass({
     GTypeName: 'FluidGlass_CCTile',
@@ -110,16 +110,6 @@ export const CCTile = GObject.registerClass({
     }
 });
 
-function _sfIcon(filename, fallbackName = '') {
-    try {
-        const uri = new URL(`../icons/${filename}`, import.meta.url).href;
-        const file = Gio.File.new_for_uri(uri);
-        if (file.query_exists(null))
-            return new Gio.FileIcon({file});
-    } catch (_e) {
-    }
-    return fallbackName;
-}
 
 export const CCMediaCard = GObject.registerClass({
     GTypeName: 'FluidGlass_CCMediaCard',
@@ -192,12 +182,12 @@ class CCMediaCard extends St.BoxLayout {
             x_align: Clutter.ActorAlign.FILL,
             y_align: Clutter.ActorAlign.END,
         });
-        this._playGicon = _sfIcon('tahoe-media-play-symbolic.svg', 'media-playback-start-symbolic');
-        this._pauseGicon = _sfIcon('tahoe-media-pause-symbolic.svg', 'media-playback-pause-symbolic');
+        this._playGicon = bundledIcon('tahoe-media-play-symbolic.svg', 'media-playback-start-symbolic');
+        this._pauseGicon = bundledIcon('tahoe-media-pause-symbolic.svg', 'media-playback-pause-symbolic');
         const actions = [
-            [_sfIcon('tahoe-media-backward-symbolic.svg', 'media-skip-backward-symbolic'), _('Previous'), 'previous'],
+            [bundledIcon('tahoe-media-backward-symbolic.svg', 'media-skip-backward-symbolic'), _('Previous'), 'previous'],
             [this._playGicon, _('Play'), 'play-pause'],
-            [_sfIcon('tahoe-media-forward-symbolic.svg', 'media-skip-forward-symbolic'), _('Next'), 'next'],
+            [bundledIcon('tahoe-media-forward-symbolic.svg', 'media-skip-forward-symbolic'), _('Next'), 'next'],
         ];
         this._mediaButtons = [];
         for (const [iconRef, label, signal] of actions) {

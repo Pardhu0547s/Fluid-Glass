@@ -312,6 +312,7 @@ export class PanelController {
             const pos = right ? right.get_n_children() : 0;
             PanelAdapter.addToStatusArea(CONTROL_CENTER_ROLE, cc, pos, 'right');
             this._controlCenter = cc;
+            this._redirectQuickSettingsShortcut(cc);
         } catch (e) {
             logError(e, 'fluid-glass: _addControlCenter');
         }
@@ -396,7 +397,26 @@ export class PanelController {
         this._batteryMenu = null;
     }
 
+    _redirectQuickSettingsShortcut(cc) {
+        const panel = Main.panel;
+        if (typeof panel._toggleMenu !== 'function' || typeof panel._closeMenu !== 'function')
+            return;
+        const toggle = () => panel._toggleMenu(cc);
+        const close = () => panel._closeMenu(cc);
+        const original = { toggle: panel.toggleQuickSettings, close: panel.closeQuickSettings };
+        panel.toggleQuickSettings = toggle;
+        panel.closeQuickSettings = close;
+        this._restoreQuickSettingsShortcut = () => {
+            if (panel.toggleQuickSettings === toggle)
+                panel.toggleQuickSettings = original.toggle;
+            if (panel.closeQuickSettings === close)
+                panel.closeQuickSettings = original.close;
+        };
+    }
+
     _removeControlCenter() {
+        this._restoreQuickSettingsShortcut?.();
+        this._restoreQuickSettingsShortcut = null;
         if (!this._controlCenter)
             return;
         this._controlCenter.destroy();

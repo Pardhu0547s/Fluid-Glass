@@ -1,5 +1,4 @@
 [/]
-blur-my-shell-popup-blur=false
 desktop-menu-blur-radius=0
 desktop-menu-corner-radius=26.0
 desktop-menu-tint-color='#ffffff'
@@ -22,10 +21,13 @@ enable-quick-settings-animation=true
 enable-quick-settings-glass=true
 glass-clock-blur-radius=0
 glass-clock-position='top-left'
+glass-legibility=0.0
+glass-menu-frost=0.0
 glass-specular-intensity=0.0
 launcher-blur-radius=0
 launcher-corner-radius=26.0
 launchwindow-blur-radius=0
+launchwindow-tint-strength=0.0
 menu-adaptive-text-preference='auto'
 menu-blur-radius=0
 menu-corner-radius=26.0
@@ -51,7 +53,6 @@ panel-menu-corner-radius=26.0
 panel-menu-saturation=1.0
 panel-menu-tint-color='#ffffff'
 panel-menu-tint-strength=0.06
-preferences-advanced=false
 quick-settings-adaptive-text-preference='auto'
 quick-settings-apply-to=0
 quick-settings-blur-radius=0

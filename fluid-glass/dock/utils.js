@@ -89,3 +89,10 @@ export const loadFile = function (fn) {
     }
   });
 };
+
+export function execArg(value) {
+  const quoted = String(value)
+    .replace(/[\\"`$]/g, (c) => `\\${c}`)
+    .replace(/%/g, '%%');
+  return `"${quoted.replace(/\\/g, '\\\\')}"`;
+}

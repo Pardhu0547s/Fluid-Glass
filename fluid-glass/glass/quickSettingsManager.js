@@ -1,5 +1,5 @@
 import { ToggleStyles, ToggleBackdropGlass } from './quickSettingsToggles.js';
-import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, ToggleIntro, adaptiveColorTweener, hexToColorArray } from './animation.js';
+import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, ToggleIntro, adaptiveColorTweener, hexToColorArray, motionAllowed } from './animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
@@ -709,7 +709,7 @@ export class QuickSettingsManager {
 
     _startIntro() {
         this._endIntro();
-        if (!this._toggleAnimation || !St.Settings.get().enable_animations)
+        if (!this._toggleAnimation || !motionAllowed())
             return;
         this._intro = { running: true, motion: null, pods: [], rest: [], saved: [], hidden: new Map(), elapsed: 0, lastUs: 0, waitFrames: 0 };
         this._lastGoodRegions = null;
@@ -1211,7 +1211,7 @@ export class QuickSettingsManager {
             this._tickId = 0;
         }
         this._endMorph();
-        if (!this._enableAnimation || !St.Settings.get().enable_animations) {
+        if (!this._enableAnimation || !motionAllowed()) {
             showMenuAtRest(this.glass, this.animActor);
             return;
         }

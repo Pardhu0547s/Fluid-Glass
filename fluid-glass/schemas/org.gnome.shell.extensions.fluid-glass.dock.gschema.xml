@@ -11,11 +11,6 @@
         <summary>Debug Mode</summary>
         <description></description>
     </key>
-    <key type="b" name="debug-log">
-        <default>false</default>
-        <summary>Logs</summary>
-        <description>Enable debug logs</description>
-    </key>
     <key type="b" name="debug-visual">
         <default>false</default>
         <summary>Visual Indicators</summary>
@@ -406,11 +401,6 @@
         <summary>Rendering effect color</summary>
         <description>Set the icon rendering effect color.</description>
     </key>
-    <key type="i" name="monitor-count">
-        <default>1</default>
-        <summary>Monitors Count</summary>
-        <description>Monitors found by the extension.</description>
-    </key>
     <key type="d" name="scroll-sensitivity">
         <default>0.4</default>
         <summary>Scroll sensitivity</summary>
@@ -420,11 +410,6 @@
         <default>0.4</default>
         <summary>Pressure sense sensitivity</summary>
         <description>Pressure sense sensitivity</description>
-    </key>
-    <key type="s" name="msg-to-pref">
-        <default>""</default>
-        <summary>MsgBus</summary>
-        <description>Preferences-Extension message bus</description>
     </key>
     <key type="s" name="msg-to-ext">
         <default>""</default>

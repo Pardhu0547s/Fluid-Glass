@@ -3,10 +3,11 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import { BackdropGlass } from './rendering/backdropGlass.js';
-import { isActorValid, ensureGlassAllocated, setClipIfChanged } from './actors.js';
+import { isActorValid, ensureGlassAllocated, setClipIfChanged, getTransformedRect } from './actors.js';
 import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
 import { reportFrameLoopError } from './logger.js';
-import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex } from './animation.js';
+import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, springIn } from './animation.js';
+import { applyAdaptiveStyleMethods } from './adaptiveStyles.js';
 const SHADER_PADDING = 20;
 
 export class OsdManager {
@@ -294,7 +295,11 @@ export class OsdManager {
             _mappedId: 0,
         };
         this._osdStates.push(state);
-        state._visibleId = osdWindow.connect('notify::visible', () => this._updateLoopState());
+        state._visibleId = osdWindow.connect('notify::visible', () => {
+            state._stopSpring?.();
+            state._stopSpring = osdWindow.visible ? springIn(targetBox, 0.5, 0.5) : null;
+            this._updateLoopState();
+        });
         state._mappedId = osdWindow.connect('notify::mapped', () => this._updateLoopState());
         state._destroyId = osdWindow.connect('destroy', () => {
             this._osdStates = this._osdStates.filter(s => s !== state);
@@ -307,10 +312,11 @@ export class OsdManager {
         const glass = state.glass;
         if (!glass || !state.targetBox)
             return;
-        let [w, h] = state.targetBox.get_size();
-        let [absX, absY] = state.targetBox.get_transformed_position();
+        let [, h] = state.targetBox.get_size();
+        const [absX, absY, w, scaledH] = getTransformedRect(state.targetBox);
         if (Number.isNaN(absX) || Number.isNaN(absY))
             return;
+        const scale = h > 0 ? scaledH / h : 1;
         let osdWindowVisible = state.osdWindow.visible && state.osdWindow.mapped;
         let targetBoxVisible = state.targetBox.visible && state.targetBox.mapped;
         let currentOpacity = (osdWindowVisible && targetBoxVisible)
@@ -335,7 +341,7 @@ export class OsdManager {
             glass.show();
         }
         const visualW = w;
-        const visualH = this._osdVisualHeight(state, h);
+        const visualH = this._osdVisualHeight(state, h) * scale;
         let visualX = absX;
         let visualY = absY;
         let bgW = visualW + (this._glassExpand * 2) + (SHADER_PADDING * 2);
@@ -413,6 +419,8 @@ export class OsdManager {
     }
 
     _destroyGlass(state) {
+        state._stopSpring?.();
+        state._stopSpring = null;
         const glass = state.glass;
         if (!glass)
             return;
@@ -477,39 +485,6 @@ export class OsdManager {
         return foundActors;
     }
 
-    _setActorColor(actor, color, skipAnimations = false, batchStart) {
-        if (!(actor instanceof St.Widget))
-            return;
-        if (!this._styledActors.has(actor)) {
-            this._styledActors.set(actor, actor.get_style() || '');
-            actor.connect('destroy', () => {
-                adaptiveColorTweener.cancel(actor);
-                this._styledActors.delete(actor);
-            });
-        }
-        if (actor._currentTargetColor === color)
-            return;
-        actor._currentTargetColor = color;
-        this._animateActorColor(actor, color, 380, skipAnimations, batchStart);
-    }
-
-    _clearAdaptiveStyles() {
-        for (const [actor, style] of this._styledActors.entries()) {
-            adaptiveColorTweener.cancel(actor);
-            actor._currentTargetColor = undefined;
-            actor.set_style(style);
-        }
-        this._styledActors.clear();
-    }
-
-    _applyAdaptiveColorMap(colorMap, skipAnimations = false) {
-        if (!colorMap || colorMap.size === 0)
-            return;
-        const batchStart = GLib.get_monotonic_time();
-        for (const [actor, color] of colorMap.entries()) {
-            this._setActorColor(actor, color, skipAnimations, batchStart);
-        }
-    }
 
     _startAdaptiveColorSampling() {
         if (!this._adaptiveConfig.enabled)
@@ -531,16 +506,6 @@ export class OsdManager {
         }
     }
 
-    _stopAdaptiveColorSampling() {
-        if (this._adaptiveUnsubscribe) {
-            this._adaptiveUnsubscribe();
-            this._adaptiveUnsubscribe = null;
-        }
-        if (this._adaptiveTimerId !== 0) {
-            GLib.source_remove(this._adaptiveTimerId);
-            this._adaptiveTimerId = 0;
-        }
-    }
 
     _updateAdaptiveTextColors() {
         if (!this._adaptiveConfig.enabled || this._adaptiveInFlight)
@@ -597,8 +562,9 @@ export class OsdManager {
                     `-barlevel-background-color: ${rgbToHex(bgR, bgG, bgB)};`);
                 return;
             }
+            const darkText = (0.2126 * targetRgb.r + 0.7152 * targetRgb.g + 0.0722 * targetRgb.b) < 128;
             const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};`);
+            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};${darkText ? ' text-shadow: none;' : ''}`);
         };
         if (skipAnimations) {
             adaptiveColorTweener.cancel(actor);
@@ -629,3 +595,5 @@ export class OsdManager {
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
     }
 }
+
+applyAdaptiveStyleMethods(OsdManager);

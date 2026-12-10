@@ -27,9 +27,10 @@ import {
     CCTile,
 } from './ccTile.js';
 import {CCGrid} from './ccGrid.js';
+import {bundledIcon} from '../icons.js';
 import {attachGlass, attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
-import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker} from '../../glass/animation.js';
+import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed } from '../../glass/animation.js';
 
 const BACK_GLASS_KEY = 'control-center-back-glass';
 const ORDER_KEY = 'control-center-controls';
@@ -69,7 +70,6 @@ const AIRDROP_APP_IDS = [
     'bluetooth-sendto.desktop',
 ];
 
-const _tahoeIconCache = new Map();
 
 export const ControlCenter = GObject.registerClass({
     GTypeName: 'FluidGlass_ControlCenter',
@@ -297,7 +297,7 @@ export const ControlCenter = GObject.registerClass({
             () => this._net.setBluetooth(this._btTile.checked));
         this._airDropTile = this._tile(
             this._tahoeIcon('tahoe-airdrop-symbolic.svg', 'network-transmit-receive-symbolic'),
-            'AirDrop', () => this._openAirDrop(), false);
+            _('Share'), () => this._openAirDrop(), false);
         const stageManager = this._tile(
             this._tahoeIcon('tahoe-stage-manager-symbolic.svg', 'preferences-desktop-multitasking-symbolic'),
             _('Stage Manager'),
@@ -388,7 +388,7 @@ export const ControlCenter = GObject.registerClass({
             ['network', this._wiredTile, settingsText('Network'), wide],
             ['media', this._mediaCard, _('Now Playing'), ['large']],
             ['bluetooth', this._btTile, _('Bluetooth'), wide],
-            ['airdrop', this._airDropTile, 'AirDrop', wide],
+            ['airdrop', this._airDropTile, _('Share'), wide],
             ['stage-manager', stageManager, _('Stage Manager'), wide],
             ['screen-mirroring', mirroring, _('Screen Mirroring'), wide],
             ['dark-mode', this._darkTile, _('Dark Mode'), wide],
@@ -533,7 +533,7 @@ export const ControlCenter = GObject.registerClass({
                 removeFrameTicker(this._springTickId);
                 this._springTickId = 0;
             }
-            if (!St.Settings.get().enable_animations) {
+            if (!motionAllowed()) {
                 this.menu.box.set_scale(1.0, 1.0);
                 this.menu.box.opacity = targetValue === 1 ? 255 : 0;
                 return;
@@ -674,35 +674,7 @@ export const ControlCenter = GObject.registerClass({
     }
 
     _tahoeIcon(filename, fallbackName = '') {
-        const key = `${filename}|${fallbackName}`;
-        if (_tahoeIconCache.has(key))
-            return _tahoeIconCache.get(key);
-        let result = fallbackName;
-        let found = false;
-        try {
-            const uri = new URL(`../icons/${filename}`, import.meta.url).href;
-            const file = Gio.File.new_for_uri(uri);
-            if (file.query_exists(null)) {
-                result = new Gio.FileIcon({file});
-                found = true;
-            }
-        } catch (_e) {
-        }
-        if (!found) {
-            try {
-                if (this._extension?.path) {
-                    const path = GLib.build_filenamev([
-                        this._extension.path, 'topbar', 'icons', filename,
-                    ]);
-                    const file = Gio.File.new_for_path(path);
-                    if (file.query_exists(null))
-                        result = new Gio.FileIcon({file});
-                }
-            } catch (_e) {
-            }
-        }
-        _tahoeIconCache.set(key, result);
-        return result;
+        return bundledIcon(filename, fallbackName);
     }
 
     _tile(iconName, title, onClick, toggleMode = true) {

@@ -5353,3 +5353,12 @@
 
 
 
+
+.fluid-glass-system-menu-content.fluid-glass-tiles .popup-separator-menu-item {
+    height: 18px !important;
+    padding: 0 !important;
+}
+
+.fluid-glass-system-menu-content.fluid-glass-tiles .popup-separator-menu-item .popup-separator-menu-item-separator {
+    background-color: transparent !important;
+}

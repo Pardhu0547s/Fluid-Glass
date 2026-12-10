@@ -33,20 +33,8 @@
       <summary>Active toggle accent color ('auto' or hex format)</summary>
     </key>
 
-    <key name="glass-opacity" type="d">
-      <default>0.22</default>
-      <summary>Luminous glass base opacity</summary>
-    </key>
 
-    <key name="glass-blur-radius" type="i">
-      <default>16</default>
-      <summary>Liquid glass blur radius in px</summary>
-    </key>
 
-    <key name="specular-rim-intensity" type="d">
-      <default>0.45</default>
-      <summary>Luminous rim highlight opacity</summary>
-    </key>
 
   </schema>
 </schemalist>

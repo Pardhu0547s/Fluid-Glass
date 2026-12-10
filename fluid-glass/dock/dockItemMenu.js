@@ -91,9 +91,9 @@ export const DockItemList = GObject.registerClass(
 
     slideIn(target, list) {
       if (this._box) {
-        this.remove_child(this._box);
+        this._box.destroy();
         this._box = null;
-        this.remove_child(this._labels);
+        this._labels?.destroy();
         this._labels = null;
       }
 

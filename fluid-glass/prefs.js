@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {getUserGreeterPrefsPath, resolveAccentColor} from './distroColors.js';
 import {exportGreeterSnapshot} from './greeterSync.js';
+import {PRESETS, applyPreset, setOnAllSurfaces} from './presets.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
 
@@ -29,7 +30,6 @@ const ACCENT_COLORS = [
 ];
 
 const DISTRO_ICONS_SYMBOLIC = [
-    { id: 'apple-logo-symbolic', name: 'Apple' },
     { id: 'fedora-logo-symbolic', name: 'Fedora' },
     { id: 'arch-logo-symbolic', name: 'Arch Linux' },
     { id: 'debian-logo-symbolic', name: 'Debian' },
@@ -295,15 +295,11 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         });
         page.add(groupPresets);
 
-        const presets = [
-            ['tahoe-crystal', _('Tahoe Crystal'), _('Recommended · clear refractive liquid glass')],
-            ['deep-frosted', _('Deep Frosted'), _('Heavier blur for bright or busy wallpapers')],
-            ['midnight-glass', _('Midnight Obsidian'), _('Darker tint with luminous edges')],
-            ['electric-neon', _('Electric Neon'), _('Vivid saturation with a cyan accent')],
-        ];
         const currentPreset = this.sMaster?.get_string('glass-preset') ?? '';
         let firstCheck = null;
-        for (const [id, title, subtitle] of presets) {
+        for (const {id, title: rawTitle, description} of PRESETS) {
+            const title = _(rawTitle);
+            const subtitle = _(description);
             const check = new Gtk.CheckButton({valign: Gtk.Align.CENTER});
             if (firstCheck)
                 check.set_group(firstCheck);
@@ -429,41 +425,49 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             });
             page.add(groupShaders);
 
-            const setAll = (suffix, fn) => {
-                for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd', 'desktop-menu']) {
-                    const key = `${prefix}-${suffix}`;
-                    if (this._hasKey(this.sGlass, key))
-                        fn(key);
-                }
-            };
+            const setAll = (property, value) => setOnAllSurfaces(this.sGlass, property, value);
 
             this._scaleRow(groupShaders, {
                 title: _('Blur Radius'),
                 subtitle: _('Backdrop blur strength (px)'),
                 min: 0, max: 32, step: 1, digits: 0,
                 value: this.sGlass.get_int('dock-blur-radius'),
-                onChange: v => setAll('blur-radius', k => this.sGlass.set_int(k, Math.round(v))),
+                onChange: v => setAll('blur-radius', Math.round(v)),
             });
             this._scaleRow(groupShaders, {
                 title: _('Tint Strength'),
                 subtitle: _('Amount of white frost in the glass'),
                 min: 0.04, max: 0.35, step: 0.01, digits: 2,
                 value: this.sGlass.get_double('dock-tint-strength') || 0.12,
-                onChange: v => setAll('tint-strength', k => this.sGlass.set_double(k, Number(v.toFixed(2)))),
+                onChange: v => setAll('tint-strength', Number(v.toFixed(2))),
             });
             this._scaleRow(groupShaders, {
                 title: _('Saturation'),
                 subtitle: _('Vibrancy of colors seen through the glass'),
                 min: 1.0, max: 2.0, step: 0.05, digits: 2,
                 value: this.sGlass.get_double('dock-saturation') || 1.5,
-                onChange: v => setAll('saturation', k => this.sGlass.set_double(k, Number(v.toFixed(2)))),
+                onChange: v => setAll('saturation', Number(v.toFixed(2))),
+            });
+            this._scaleRow(groupShaders, {
+                title: _('Menu Frost'),
+                subtitle: _('Frost behind menus so their text stays readable over busy windows (0 = clear)'),
+                min: 0, max: 1, step: 0.05, digits: 2,
+                value: this.sGlass.get_double('glass-menu-frost'),
+                onChange: v => this.sGlass.set_double('glass-menu-frost', Number(v.toFixed(2))),
+            });
+            this._scaleRow(groupShaders, {
+                title: _('Legibility'),
+                subtitle: _('Tone down bright, busy areas behind the glass so text stays readable'),
+                min: 0, max: 1, step: 0.05, digits: 2,
+                value: this.sGlass.get_double('glass-legibility'),
+                onChange: v => this.sGlass.set_double('glass-legibility', Number(v.toFixed(2))),
             });
             this._scaleRow(groupShaders, {
                 title: _('Corner Radius'),
                 subtitle: _('Roundness of glass surfaces (px)'),
                 min: 14, max: 36, step: 1, digits: 0,
                 value: this.sGlass.get_double('dock-corner-radius') || 26.0,
-                onChange: v => setAll('corner-radius', k => this.sGlass.set_double(k, Math.round(v))),
+                onChange: v => setAll('corner-radius', Math.round(v)),
             });
 
             if (this._hasKey(this.sGlass, 'panel-menu-enable-adaptive-text-color')) {
@@ -1061,56 +1065,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _applyPreset(presetId) {
-        const setGlass = (suffix, val, isInt = false) => {
-            if (!this.sGlass)
-                return;
-            for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd', 'desktop-menu']) {
-                const key = `${prefix}-${suffix}`;
-                if (this._hasKey(this.sGlass, key)) {
-                    if (isInt)
-                        this.sGlass.set_int(key, val);
-                    else
-                        this.sGlass.set_double(key, val);
-                }
-            }
-        };
-
-        const curAcc = (this.sMaster?.get_string('accent-color') ?? 'auto').toLowerCase();
-        const keepAuto = curAcc === 'auto' || curAcc === '' || curAcc === 'system';
-
-        if (presetId === 'tahoe-crystal') {
-            setGlass('blur-radius', 0, true);
-            setGlass('tint-strength', 0.06);
-            setGlass('saturation', 1.0);
-            setGlass('brightness', 1.0);
-            if (this.sLintel)
-                this.sLintel.set_string('control-center-mode', 'custom');
-            if (!keepAuto)
-                this._setAccentColor('#007aff');
-        } else if (presetId === 'deep-frosted') {
-            setGlass('blur-radius', 20, true);
-            setGlass('tint-strength', 0.28);
-            setGlass('saturation', 1.4);
-            setGlass('brightness', 1.0);
-            if (!keepAuto)
-                this._setAccentColor('#007aff');
-        } else if (presetId === 'midnight-glass') {
-            setGlass('blur-radius', 12, true);
-            setGlass('tint-strength', 0.08);
-            setGlass('saturation', 1.3);
-            setGlass('brightness', 0.85);
-            if (!keepAuto)
-                this._setAccentColor('#007aff');
-        } else if (presetId === 'electric-neon') {
-            setGlass('blur-radius', 10, true);
-            setGlass('tint-strength', 0.18);
-            setGlass('saturation', 1.8);
-            setGlass('brightness', 1.05);
-            this._setAccentColor('#00c6ff');
-        }
-
-        if (this.sMaster)
-            this.sMaster.set_string('glass-preset', presetId);
+        applyPreset(presetId, {master: this.sMaster, glass: this.sGlass, topbar: this.sLintel});
         this._syncLoginScreen();
     }
 

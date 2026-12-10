@@ -13,8 +13,7 @@ import St from 'gi://St';
 
 import { Dash } from 'resource:///org/gnome/shell/ui/dash.js';
 
-import { TintEffect } from './effects/tint_effect.js';
-import { MonochromeEffect } from './effects/monochrome_effect.js';
+import { createTintEffect, createMonochromeEffect } from './effects/colorEffect.js';
 
 import { DockItemContainer, DockBackground } from './dockItems.js';
 import { DockItemList } from './dockItemMenu.js';
@@ -24,6 +23,7 @@ import { DockGlass } from './dockGlass.js';
 import { DockTooltip } from './dockTooltip.js';
 import { LaunchWindow } from '../glass/launchWindowManager.js';
 import { isInRect, tempPath } from './utils.js';
+import { motionAllowed } from '../glass/animation.js';
 
 const Point = Graphene.Point;
 
@@ -77,6 +77,13 @@ export let Dock = GObject.registerClass(
       });
 
       this.extension = params.extension;
+      this.connect('destroy', () => {
+        this._disposed = true;
+        this.extension._hiTimer?.cancel(this._animationSeq);
+        this.extension._loTimer?.cancel(this.debounceEndSeq);
+        this.extension._hiTimer?.cancel(this.autohider?._animationSeq);
+        this.extension._loTimer?.cancel(this.autohider?._debounceCheckSeq);
+      });
       this._dockGlass = null;
       this._tooltip = null;
 
@@ -147,22 +154,17 @@ export let Dock = GObject.registerClass(
     }
 
     destroyDash() {
-      if (this.dash) {
-        {
-          this._icons = null;
-          this._findIcons();
-          this._icons.forEach((i) => {
-            this._cleanupIcon(i);
-          });
-          this._icons = null;
-        }
-
-        this.remove_child(this.dash);
-        this.dash = null;
-        this._trashIcon = null;
-        this._recentFilesIcon = null;
-        this._downloadsIcon = null;
-      }
+      if (!this.dash) return;
+      this._icons = null;
+      this._findIcons();
+      this._icons.forEach((i) => this._cleanupIcon(i));
+      this._icons = null;
+      this.dash.destroy();
+      this.dash = null;
+      this._extraIcons = null;
+      this._trashIcon = null;
+      this._recentFilesIcon = null;
+      this._downloadsIcon = null;
     }
 
     recreateDash() {
@@ -310,26 +312,10 @@ export let Dock = GObject.registerClass(
     }
 
     _createEffect(idx) {
-      let effect = null;
-      switch (idx) {
-        case 1: {
-          effect = new TintEffect({
-            name: 'color',
-            color: this.extension.icon_effect_color,
-          });
-          effect.preload(this.extension.path);
-          break;
-        }
-        case 2: {
-          effect = new MonochromeEffect({
-            name: 'color',
-            color: this.extension.icon_effect_color,
-          });
-          effect.preload(this.extension.path);
-          break;
-        }
-      }
-      return effect;
+      const color = this.extension.icon_effect_color;
+      if (idx === 1) return createTintEffect(color);
+      if (idx === 2) return createMonochromeEffect(color);
+      return null;
     }
 
     _effectTargets() {
@@ -653,19 +639,19 @@ export let Dock = GObject.registerClass(
     }
 
     _cleanupIcon(c) {
-      if (c._image && c._image.get_parent()) {
-        c._image.get_parent().remove_child(c._image);
+      if (c._image) {
+        for (const owner of [c, this]) {
+          if (owner._clock === c._image) owner._clock = null;
+          if (owner._calendar === c._image) owner._calendar = null;
+        }
+        c._image.destroy();
+        c._image = null;
       }
-      if (c._menu && c._menu.actor) {
-        Main.uiGroup.remove_child(c._menu.actor);
+      if (c._menu) {
+        c._menu.destroy();
         c._menu = null;
       }
-      if (c._label) {
-        let p = c._label.get_parent();
-        if (p) {
-          p.remove_child(c._label);
-        }
-      }
+      c._label?.get_parent()?.remove_child(c._label);
     }
 
     _findIcons() {
@@ -861,7 +847,7 @@ export let Dock = GObject.registerClass(
             return;
           }
           if (!mounted.includes(extra._mountPath)) {
-            this._extraIcons.remove_child(extra);
+            extra.destroy();
             this._icons = null;
           }
         });
@@ -909,7 +895,7 @@ export let Dock = GObject.registerClass(
           this[f.icon] = DockItemList.createItem(this, f);
           this._icons = null;
         } else if (this[f.icon] && !f.show) {
-          this._extraIcons.remove_child(this[f.icon]);
+          this[f.icon].destroy();
           this[f.icon] = null;
           this._icons = null;
         }
@@ -922,7 +908,7 @@ export let Dock = GObject.registerClass(
         );
         this._icons = null;
       } else if (this._trashIcon && !this.extension.trash_icon) {
-        this._extraIcons.remove_child(this._trashIcon);
+        this._trashIcon.destroy();
         this._trashIcon = null;
         this._icons = null;
       } else if (this._trashIcon && this.extension.trash_icon) {
@@ -1155,6 +1141,7 @@ export let Dock = GObject.registerClass(
     }
 
     animate(dt = 15) {
+      if (this._disposed) return;
       if (this._preview) {
         let p = null;
 
@@ -1204,6 +1191,7 @@ export let Dock = GObject.registerClass(
     }
 
     _beginAnimation(caller) {
+      if (this._disposed) return;
       if (this.extension.debug_visual) {
         this.add_style_class_name('hi');
         this.struts.add_style_class_name('hi');
@@ -1234,6 +1222,7 @@ export let Dock = GObject.registerClass(
     }
 
     _endAnimation() {
+      if (this._disposed) return;
       if (this.extension.debug_visual) {
         this.remove_style_class_name('hi');
         this.struts.remove_style_class_name('hi');
@@ -1256,10 +1245,8 @@ export let Dock = GObject.registerClass(
     }
 
     _destroyList() {
-      if (this._list) {
-        Main.uiGroup.remove_child(this._list);
-        this._list = null;
-      }
+      this._list?.destroy();
+      this._list = null;
     }
 
     _debounceEndAnimation() {
@@ -1317,12 +1304,8 @@ export let Dock = GObject.registerClass(
 
       let event = Clutter.get_current_event();
       let modifiers = event ? event.get_state() : 0;
-      let pressed = event.type() == Clutter.EventType.BUTTON_PRESS;
-      let button1 = (modifiers & Clutter.ModifierType.BUTTON1_MASK) != 0;
-      let button2 = (modifiers & Clutter.ModifierType.BUTTON2_MASK) != 0;
-      let button3 = (modifiers & Clutter.ModifierType.BUTTON3_MASK) != 0;
       let shift = (modifiers & Clutter.ModifierType.SHIFT_MASK) != 0;
-      let isMiddleButton = button3;
+      let isMiddleButton = (modifiers & Clutter.ModifierType.BUTTON2_MASK) != 0;
       let isCtrlPressed = (modifiers & Clutter.ModifierType.CONTROL_MASK) != 0;
       let openNewWindow =
         app.can_open_new_window() &&
@@ -1396,7 +1379,7 @@ export let Dock = GObject.registerClass(
       if (this._pauseBounce && this._pauseBounce > 0) {
         return;
       }
-      if (!this.extension.open_app_animation) {
+      if (!this.extension.open_app_animation || !motionAllowed()) {
         return;
       }
       if (

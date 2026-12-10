@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { attachGlass, SHADER_PADDING } from '../glass/glassEffect.js';
 import { AdaptiveClassContrast } from '../glass/contrastSampler.js';
 import { isActorValid } from '../glass/actors.js';
+import { motionAllowed } from '../glass/animation.js';
 
 const POINTER_DEPTH_PX = 9;
 const POINTER_GAP_PX = 6;
@@ -236,7 +237,7 @@ export const DockTooltip = GObject.registerClass(
                 this.show();
                 this._glassHandle?.show?.();
                 this.remove_all_transitions();
-                if (St.Settings.get().enable_animations) {
+                if (motionAllowed()) {
                     this.ease({
                         opacity: 255,
                         duration: SHOW_FADE_MS,
@@ -257,7 +258,7 @@ export const DockTooltip = GObject.registerClass(
             this._shown = false;
             this._adaptive?.stop(false);
             this.remove_all_transitions();
-            if (!St.Settings.get().enable_animations) {
+            if (!motionAllowed()) {
                 this.opacity = 0;
                 this.hide();
                 this._glassHandle?.hide?.();

@@ -1,4 +1,4 @@
-import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, SwiftSpring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex } from './animation.js';
+import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, SwiftSpring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, motionAllowed } from './animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
@@ -10,6 +10,8 @@ import { ContentLens } from './rendering/pipelines.js';
 import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
 import { UnpickableWidget, ensureGlassAllocated, resolveMonitorGeometry, getAllocatedSize, isActorValid, placeScreenGlass, resolveGlassOrigin, applyGlassScale, GLASS_SHADOW_MAX_RADIUS } from './actors.js';
 import { MENU_NO_ANIMATION, accentColors } from './shellVersion.js';
+const TILE_OUTSET = 4;
+const TILE_RADIUS = 13;
 const SHADER_PADDING = 20;
 const SAMPLE_PER_ELEMENT = false;
 const MIN_MENU_SCALE = 0.5;
@@ -455,6 +457,30 @@ export class UIManager {
         return `${this._keyPrefix}-${suffix}`;
     }
 
+    _material() {
+        const frost = this._settings.settings_schema?.has_key('glass-menu-frost')
+            ? this._settings.get_double('glass-menu-frost') : 0;
+        let blur = this._settings.get_int(this._key('blur-radius'));
+        let color = this._settings.get_string(this._key('tint-color'));
+        let strength = this._settings.get_double(this._key('tint-strength'));
+        blur = Math.max(blur, Math.round(24 * frost));
+        const minStrength = 0.36 * frost;
+        if (strength < minStrength) {
+            color = '#1c1c1e';
+            strength = minStrength;
+        }
+        return { blur, color, strength };
+    }
+
+    _applyMaterial() {
+        if (!this.glass)
+            return;
+        const { blur, color, strength } = this._material();
+        this.glass.setTintColor(...hexToColorArray(color));
+        this.glass.setTintStrength(strength);
+        this.glass.setBlurRadius(blur);
+    }
+
     _animationKey() {
         return `enable-${this._keyPrefix}-animation`;
     }
@@ -507,22 +533,11 @@ export class UIManager {
         connectSetting(this._key('animation-interval-ms'), () => {
             this._animationInterval = this._settings.get_int(this._key('animation-interval-ms'));
         });
-        connectSetting(this._key('tint-color'), () => {
-            if (this.glass) {
-                let colorArray = hexToColorArray(this._settings.get_string(this._key('tint-color')));
-                this.glass.setTintColor(...colorArray);
-            }
-        });
-        connectSetting(this._key('tint-strength'), () => {
-            if (this.glass) {
-                this.glass.setTintStrength(this._settings.get_double(this._key('tint-strength')));
-            }
-        });
-        connectSetting(this._key('blur-radius'), () => {
-            if (this.glass) {
-                this.glass.setBlurRadius(this._settings.get_int(this._key('blur-radius')));
-            }
-        });
+        const materialKeys = [this._key('tint-color'), this._key('tint-strength'), this._key('blur-radius')];
+        if (this._settings.settings_schema?.has_key('glass-menu-frost'))
+            materialKeys.push('glass-menu-frost');
+        for (const key of materialKeys)
+            connectSetting(key, () => this._applyMaterial());
         connectSetting(this._key('brightness'), () => {
             if (this.glass) {
                 this.glass.setBrightness(this._settings.get_double(this._key('brightness')));
@@ -635,9 +650,7 @@ export class UIManager {
         else {
             Main.layoutManager.uiGroup.add_child(glass);
         }
-        let blurRadius = this._settings.get_int(this._key('blur-radius'));
-        let tintColorStr = this._settings.get_string(this._key('tint-color'));
-        let tintStrength = this._settings.get_double(this._key('tint-strength'));
+        const { blur: blurRadius, color: tintColorStr, strength: tintStrength } = this._material();
         let brightness = this._settings.get_double(this._key('brightness'));
         let contrast = this._settings.get_double(this._key('contrast'));
         let saturation = this._settings.get_double(this._key('saturation'));
@@ -727,8 +740,76 @@ export class UIManager {
         let screenH = Math.max(1, monitor?.height ?? 1);
         if (!Number.isNaN(bgX) && !Number.isNaN(bgY) && w >= 1.0 && h >= 1.0)
             this._applyGlassBounds(this.glass, bgX, bgY, bgW, bgH, monitorX, monitorY, screenW, screenH);
+        this._syncTiles(monitorX, monitorY, scaleX);
         this._applyGlassScale(scaleX, scaleY);
         this.glass.syncSources();
+    }
+
+    _tileGroups() {
+        const box = this.menu?.box;
+        if (!box?.has_style_class_name?.('fluid-glass-system-menu-content') ||
+            box.has_style_class_name('fluid-glass-status-menu-content'))
+            return null;
+        const groups = [];
+        let group = [];
+        for (const child of box.get_children()) {
+            if (!child.visible)
+                continue;
+            if (child.has_style_class_name?.('popup-separator-menu-item')) {
+                if (group.length)
+                    groups.push(group);
+                group = [];
+                continue;
+            }
+            group.push(child);
+        }
+        if (group.length)
+            groups.push(group);
+        return groups.length > 1 ? groups : null;
+    }
+
+    _syncTiles(monitorX, monitorY, scale) {
+        const groups = this._tileGroups();
+        const box = this.menu?.box;
+        if (!groups) {
+            if (this._tilesOn) {
+                this._tilesOn = false;
+                this.glass.setMultiRegionMode(false);
+                box?.remove_style_class_name('fluid-glass-tiles');
+            }
+            return;
+        }
+        if (!this._tilesOn) {
+            this._tilesOn = true;
+            this.glass.setMultiRegionMode(true);
+            box.add_style_class_name('fluid-glass-tiles');
+        }
+        const inset = TILE_OUTSET * scale;
+        const regions = [];
+        for (const group of groups) {
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            for (const actor of group) {
+                if (!actor.mapped)
+                    continue;
+                const ext = actor.get_transformed_extents();
+                if (!(ext.size.width > 0 && ext.size.height > 0))
+                    continue;
+                x0 = Math.min(x0, ext.origin.x);
+                y0 = Math.min(y0, ext.origin.y);
+                x1 = Math.max(x1, ext.origin.x + ext.size.width);
+                y1 = Math.max(y1, ext.origin.y + ext.size.height);
+            }
+            if (!(x1 > x0 && y1 > y0))
+                continue;
+            regions.push({
+                x: x0 - inset - monitorX - SHADER_PADDING,
+                y: y0 - inset - monitorY - SHADER_PADDING,
+                w: x1 - x0 + 2 * inset + 2 * SHADER_PADDING,
+                h: y1 - y0 + 2 * inset + 2 * SHADER_PADDING,
+                cornerRadius: TILE_RADIUS * scale,
+            });
+        }
+        this.glass.setGlassRegions(regions);
     }
 
     _syncBgVisibility() {
@@ -1191,7 +1272,7 @@ export class UIManager {
             this._tickId = 0;
         }
         this._endMorph();
-        if (!this._enableAnimation || !St.Settings.get().enable_animations) {
+        if (!this._enableAnimation || !motionAllowed()) {
             showMenuAtRest(this.glass, this.animActor);
             return;
         }
@@ -1535,6 +1616,8 @@ export class UIManager {
             if (isActorValid(glass))
                 glass.destroy();
         }
+        this._tilesOn = false;
+        this.menu?.box?.remove_style_class_name?.('fluid-glass-tiles');
         this._menuRoot = null;
         this._stableBaseW = undefined;
         this._stableBaseH = undefined;

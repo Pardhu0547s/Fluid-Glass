@@ -1,4 +1,5 @@
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 import Meta from 'gi://Meta';
 import { isActorValid } from './actors.js';
 import { reportFrameLoopError } from './logger.js';
@@ -1014,4 +1015,46 @@ function axisGaps(a, b) {
 function distance(a, b) {
     const [gx, gy] = axisGaps(a, b);
     return gx > 0 && gy > 0 ? Math.hypot(gx, gy) : Math.max(gx, gy);
+}
+
+export function springIn(actor, pivotX, pivotY) {
+    if (!actor || !motionAllowed())
+        return () => {};
+    const spring = new Spring(120, 22, 1.0);
+    spring.target = 1;
+    actor.set_pivot_point(pivotX, pivotY);
+    let last = GLib.get_monotonic_time();
+    let id = 0;
+    const stop = () => {
+        if (id) {
+            removeFrameTicker(id);
+            id = 0;
+        }
+        if (isActorValid(actor))
+            actor.set_scale(1.0, 1.0);
+    };
+    id = addFrameTicker(() => {
+        if (!isActorValid(actor)) {
+            id = 0;
+            return GLib.SOURCE_REMOVE;
+        }
+        const now = GLib.get_monotonic_time();
+        const frame = stepMenuSpring(spring, (now - last) / 1000);
+        last = now;
+        if (frame.stopped) {
+            id = 0;
+            actor.set_scale(1.0, 1.0);
+            return GLib.SOURCE_REMOVE;
+        }
+        actor.set_scale(frame.scale, frame.scale);
+        return GLib.SOURCE_CONTINUE;
+    }, 16);
+    return stop;
+}
+
+export function motionAllowed() {
+    const settings = St.Settings.get();
+    if (!settings.enable_animations)
+        return false;
+    return !(St.ReducedMotion && settings.reduced_motion === St.ReducedMotion.REDUCE);
 }

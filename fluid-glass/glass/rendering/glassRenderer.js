@@ -1,8 +1,27 @@
 import Cogl from 'gi://Cogl';
+import Gio from 'gi://Gio';
 import { BlurRenderer, ShaderPipelines, SHAPE_LAYER, RenderPasses, clearSharedPipelines } from './pipelines.js';
 import { setUniformArray } from '../shellVersion.js';
+import { hexToColorArray } from '../animation.js';
+import { reportError } from '../../report.js';
 
 const MAX_GLASS_REGIONS = 64;
+const HIGH_CONTRAST_TINT = 0.85;
+const renderers = new Set();
+let a11y = null;
+
+function highContrast() {
+    try {
+        if (!a11y) {
+            a11y = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
+            a11y.connect('changed::high-contrast', () => renderers.forEach(r => r.setTintStrength(r._baseTint ?? 0)));
+        }
+        return a11y.get_boolean('high-contrast');
+    }
+    catch {
+        return false;
+    }
+}
 
 export class GlassRenderer {
     passes;
@@ -12,6 +31,7 @@ export class GlassRenderer {
     geometry;
     material;
     _outline = null;
+    _baseOutline = [0.0, 1.0, 1.0, 1.0];
     _repaint;
     _shapeTexture = null;
     _compositeColor = new Cogl.Color();
@@ -31,9 +51,19 @@ export class GlassRenderer {
         this.material = new MaterialSettings(params.settings, this.uniforms, this.blur, () => this._repaintIfDirty());
         this.material.initialize();
         if (params.settings && params.outline) {
-            this._outline = new OutlineBinding(params.settings, params.outline, this.uniforms, () => this._repaintIfDirty());
+            this._outline = new OutlineBinding(params.settings, params.outline, () => this._applyOutline());
             this._outline.initialize();
         }
+        this._applyOutline();
+    }
+
+    _applyOutline() {
+        const [width, r, g, b] = this._outline?.override() ?? this._baseOutline;
+        this.uniforms.set('outline_width', width);
+        this.uniforms.set('outline_r', r);
+        this.uniforms.set('outline_g', g);
+        this.uniforms.set('outline_b', b);
+        this._repaintIfDirty();
     }
 
     prepare(ctx) {
@@ -92,6 +122,7 @@ export class GlassRenderer {
     }
 
     cleanup() {
+        renderers.delete(this);
         this._shapeTexture = null;
         this._boundLayerTex = null;
         this._boundShapeTex = null;
@@ -184,7 +215,9 @@ export class GlassRenderer {
     }
 
     setTintStrength(strength) {
-        this.uniforms.set('tint_strength', strength);
+        this._baseTint = strength;
+        renderers.add(this);
+        this.uniforms.set('tint_strength', highContrast() ? Math.max(strength, HIGH_CONTRAST_TINT) : strength);
         this._repaintIfDirty();
     }
 
@@ -194,11 +227,8 @@ export class GlassRenderer {
     }
 
     setOutline(width, r = 1.0, g = 1.0, b = 1.0) {
-        this.uniforms.set('outline_width', width);
-        this.uniforms.set('outline_r', r);
-        this.uniforms.set('outline_g', g);
-        this.uniforms.set('outline_b', b);
-        this._repaintIfDirty();
+        this._baseOutline = [width, r, g, b];
+        this._applyOutline();
     }
 
     setTooltipPointer(side, size, offset = 0.0) {
@@ -248,7 +278,7 @@ export class GlassRenderer {
     setGlassRegions(regions) {
         const count = Math.min(regions.length, MAX_GLASS_REGIONS);
         if (regions.length > MAX_GLASS_REGIONS) {
-            log(`[Fluid Glass] Warning: region count ${regions.length} exceeds MAX_GLASS_REGIONS (${MAX_GLASS_REGIONS})`);
+            reportError('glassRenderer.setGlassRegions', `${regions.length} regions exceed MAX_GLASS_REGIONS (${MAX_GLASS_REGIONS}); extra regions are not drawn`);
         }
         let s = this._regionScratch;
         if (!s) {
@@ -651,6 +681,7 @@ class MaterialSettings {
             this._uniforms.set('rim_power', 3.0);
             this._uniforms.set('rim_light_color_intensity', 1.0);
             this._uniforms.set('sheen_intensity', 0.05);
+            this._uniforms.set('legibility', 0.0);
             this._uniforms.set('light_angle_deg', 90.0);
             this._uniforms.set('shadow_radius', 50.0);
             this._uniforms.set('shadow_intensity', 0.22);
@@ -695,6 +726,10 @@ class MaterialSettings {
         const settings = this._settings;
         if (!settings)
             return;
+        if (settings.settings_schema?.has_key('glass-legibility'))
+            mappings.push({ key: 'glass-legibility', uniform: 'legibility' });
+        else
+            this._uniforms.set('legibility', 0.0);
         mappings.forEach(map => {
             this._uniforms.set(map.uniform, settings.get_double(map.key));
             const id = settings.connect(`changed::${map.key}`, () => {
@@ -740,20 +775,28 @@ class MaterialSettings {
 
 export class OutlineBinding {
     _settings;
-    _prefix;
-    _uniforms;
-    _repaintIfDirty;
+    _keys = null;
+    _onChange;
     _ids = [];
 
-    constructor(_settings, _prefix, _uniforms, _repaintIfDirty) {
-        this._settings = _settings;
-        this._prefix = _prefix;
-        this._uniforms = _uniforms;
-        this._repaintIfDirty = _repaintIfDirty;
+    constructor(settings, prefix, onChange) {
+        this._settings = settings;
+        this._onChange = onChange;
+        const keys = {
+            enabled: `${prefix}-outline-enabled`,
+            width: `${prefix}-outline-width`,
+            color: `${prefix}-outline-color`,
+        };
+        const schema = settings.settings_schema;
+        if (Object.values(keys).every(k => schema?.has_key(k)))
+            this._keys = keys;
     }
 
     initialize() {
-        this._apply();
+        if (!this._keys)
+            return;
+        this._ids = Object.values(this._keys).map(key =>
+            this._settings.connect(`changed::${key}`, () => this._onChange()));
     }
 
     clear() {
@@ -761,10 +804,12 @@ export class OutlineBinding {
         this._ids = [];
     }
 
-    _apply() {
-        this._uniforms.set('outline_width', 0.0);
-        this._uniforms.set('outline_r', 1.0);
-        this._uniforms.set('outline_g', 1.0);
-        this._uniforms.set('outline_b', 1.0);
+    override() {
+        if (!this._keys || !this._settings.get_boolean(this._keys.enabled))
+            return null;
+        return [
+            this._settings.get_double(this._keys.width),
+            ...hexToColorArray(this._settings.get_string(this._keys.color)),
+        ];
     }
 }
