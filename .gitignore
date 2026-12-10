@@ -13,3 +13,6 @@ Thumbs.db
 /dist/
 /src/sass/glass/_options-temp.scss.bak
 *.zip
+
+# Test output
+/tests/last-run.log
