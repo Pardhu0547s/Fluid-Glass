@@ -18,8 +18,24 @@ export function styleStatusMenu(menu, contentClass = '') {
         if (open) {
             menu.actor.set_style(CLEAR_MENU_STYLE);
             menu.box.set_style(CLEAR_MENU_STYLE);
+            alignRows(menu.box);
         }
     });
+}
+
+// GNOME puts a row's tick (its "ornament") first, which indents ticked rows
+// past headings and plain rows. Moving it to the end of the row gives every
+// row the same left edge, with ticks on the right as in the Wi-Fi menu.
+function alignRows(actor) {
+    for (const child of actor.get_children()) {
+        const ornament = child._ornamentIcon;
+        if (ornament && ornament.get_parent() === child && child.get_last_child() !== ornament) {
+            child.set_child_above_sibling(ornament, null);
+            if (child.label)
+                child.label.x_expand = true;
+        }
+        alignRows(child);
+    }
 }
 
 export function bindStatusToggle(toggleItem, getEnabled, setEnabled, onSettled) {

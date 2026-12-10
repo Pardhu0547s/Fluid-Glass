@@ -1,4 +1,5 @@
 import {PanelAdapter} from './compat/panelAdapter.js';
+import {reportError} from '../report.js';
 
 function _isAlive(actor) {
     if (!actor)
@@ -72,6 +73,7 @@ export class PanelSnapshot {
             try {
                 panel.set_style_class_name(this._panelStyleClasses);
             } catch (_e) {
+                reportError('topbar/panelState.js PanelSnapshot.restore', _e);
             }
         }
     }

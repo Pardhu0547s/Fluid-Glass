@@ -2,7 +2,6 @@ import GioUnix from 'gi://GioUnix';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
@@ -16,8 +15,9 @@ export const FluidGlassBluetoothMenu = GObject.registerClass({
     GTypeName: 'FluidGlass_BluetoothMenu',
 }, class FluidGlassBluetoothMenu extends PanelMenu.Button {
     _init() {
-        console.log('[FluidGlass] Initializing FluidGlassBluetoothMenu...');
+        console.debug('[FluidGlass] Initializing FluidGlassBluetoothMenu...');
         super._init(0.5, _('Bluetooth'), false);
+        this.connect('destroy', () => this._release());
         this.add_style_class_name('fluid-glass-status-button');
 
         this._bluetooth = new BluetoothService();
@@ -52,6 +52,7 @@ export const FluidGlassBluetoothMenu = GObject.registerClass({
             state => this._bluetooth?.setEnabled(state),
             () => this._sync());
         this.menu.addMenuItem(this._toggle);
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._deviceHeading = new PopupMenu.PopupMenuItem(_('Devices'), {
             reactive: false,
@@ -127,8 +128,6 @@ export const FluidGlassBluetoothMenu = GObject.registerClass({
     }
 
     _openBluetoothSettings() {
-        if (!Main.sessionMode?.allowSettings)
-            return;
         try {
             GioUnix.DesktopAppInfo.new(
                 'gnome-bluetooth-panel.desktop')?.launch([], null);
@@ -137,7 +136,9 @@ export const FluidGlassBluetoothMenu = GObject.registerClass({
         }
     }
 
-    destroy() {
+    // Runs on the 'destroy' signal, which also fires when the shell disposes
+    // the menu at logout without calling destroy().
+    _release() {
         if (this._bluetoothChangedId && this._bluetooth)
             this._bluetooth.disconnect(this._bluetoothChangedId);
         if (this._openStateId)
@@ -148,6 +149,5 @@ export const FluidGlassBluetoothMenu = GObject.registerClass({
         this._toggleBinding = null;
         this._bluetooth?.destroy();
         this._bluetooth = null;
-        super.destroy();
     }
 });

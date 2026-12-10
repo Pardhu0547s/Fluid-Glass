@@ -4,8 +4,9 @@ import Gtk from 'gi://Gtk';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {getUserGreeterPrefsPath, resolveAccentColor} from './distroColors.js';
-import {exportGreeterSnapshot} from './greeterSync.js';
+import {resolveAccentColor} from './distroColors.js';
+import {GLASS_SURFACES, PRESETS, applyPreset} from './presets.js';
+import {reportError} from './report.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
 
@@ -13,10 +14,6 @@ const SCHEMA_MASTER = 'org.gnome.shell.extensions.fluid-glass';
 const SCHEMA_TOPBAR = 'org.gnome.shell.extensions.fluid-glass.topbar';
 const SCHEMA_GLASS = 'org.gnome.shell.extensions.fluid-glass.glass';
 const SCHEMA_DOCK = 'org.gnome.shell.extensions.fluid-glass.dock';
-
-const LEGACY_LINTEL = 'org.gnome.shell.extensions.lintel';
-const LEGACY_GLASS = 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com';
-const LEGACY_DOCK = 'org.gnome.shell.extensions.dash2dock-lite';
 
 const ACCENT_COLORS = [
     ['Auto (Distro Default)', 'auto'],
@@ -29,7 +26,6 @@ const ACCENT_COLORS = [
 ];
 
 const DISTRO_ICONS_SYMBOLIC = [
-    { id: 'apple-logo-symbolic', name: 'Apple' },
     { id: 'fedora-logo-symbolic', name: 'Fedora' },
     { id: 'arch-logo-symbolic', name: 'Arch Linux' },
     { id: 'debian-logo-symbolic', name: 'Debian' },
@@ -100,32 +96,6 @@ const DISTRO_ICONS_COLOURED = [
 ];
 
 export default class FluidGlassPreferences extends ExtensionPreferences {
-    _tryGetSettings(schemaId) {
-        try {
-            return this.getSettings(schemaId);
-        } catch (_e) {
-            try {
-                const schemaDir = this.dir.get_child('schemas');
-                const source = Gio.SettingsSchemaSource.new_from_directory(
-                    schemaDir.get_path(),
-                    Gio.SettingsSchemaSource.get_default(),
-                    false
-                );
-                const schema = source.lookup(schemaId, true);
-                if (schema)
-                    return new Gio.Settings({ settings_schema: schema });
-            } catch (_err) {}
-        }
-        return null;
-    }
-
-    _safeGetSettings(schemaId, legacyId = null) {
-        let s = this._tryGetSettings(schemaId);
-        if (!s && legacyId)
-            s = this._tryGetSettings(legacyId);
-        return s;
-    }
-
     fillPreferencesWindow(window) {
         window.set_default_size(720, 780);
         window.set_search_enabled(true);
@@ -138,20 +108,16 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 iconTheme.add_search_path(iconsPath);
                 const distrosPath = this.dir.get_child('icons').get_child('distros').get_path();
                 iconTheme.add_search_path(distrosPath);
-            } catch (_e) {}
+            } catch (_e) {
+                reportError('prefs.js FluidGlassPreferences.fillPreferencesWindow', _e);
+            }
             this._installCss(display);
         }
 
-        this.sMaster = this._safeGetSettings(SCHEMA_MASTER);
-        this.sLintel = this._safeGetSettings(SCHEMA_TOPBAR, LEGACY_LINTEL);
-        this.sGlass = this._safeGetSettings(SCHEMA_GLASS, LEGACY_GLASS);
-        this.sDock = this._safeGetSettings(SCHEMA_DOCK, LEGACY_DOCK);
-
-        this._syncLoginScreen();
-        window.connect('close-request', () => {
-            this._syncLoginScreen();
-            return false;
-        });
+        this.sMaster = this.getSettings(SCHEMA_MASTER);
+        this.sLintel = this.getSettings(SCHEMA_TOPBAR);
+        this.sGlass = this.getSettings(SCHEMA_GLASS);
+        this.sDock = this.getSettings(SCHEMA_DOCK);
 
         this._buildPresetsPage(window);
         this._buildGlassPage(window);
@@ -227,7 +193,9 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 provider.load_from_data(css, -1);
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1);
-        } catch (_e) {}
+        } catch (_e) {
+            reportError('prefs.js FluidGlassPreferences._installCss', _e);
+        }
     }
 
     _hasKey(settings, key) {
@@ -280,13 +248,13 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             page.add(groupSub);
 
             this._switchRow(groupSub, this.sMaster, 'enable-dock',
-                _('Dock'), _('Magnifying dock with a liquid glass backdrop'));
+                _('Dock'), _('Magnifying dock on glass'));
             this._switchRow(groupSub, this.sMaster, 'enable-glass-shaders',
-                _('Liquid Glass Shaders'), _('Real-time blur, refraction and specular rims'));
+                _('Glass Effect'), _('Live blur, refraction and edge light'));
             this._switchRow(groupSub, this.sMaster, 'enable-topbar',
-                _('Menu Bar'), _('macOS-style top bar with logo, app name and clock'));
+                _('Menu Bar'), _('Top bar with logo, app name and clock'));
             this._switchRow(groupSub, this.sMaster, 'enable-control-center',
-                _('Control Center'), _('Tahoe-style floating glass modules'));
+                _('Control Center'), _('Floating glass control modules'));
         }
 
         const groupPresets = new Adw.PreferencesGroup({
@@ -295,15 +263,12 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         });
         page.add(groupPresets);
 
-        const presets = [
-            ['tahoe-crystal', _('Tahoe Crystal'), _('Recommended · clear refractive liquid glass')],
-            ['deep-frosted', _('Deep Frosted'), _('Heavier blur for bright or busy wallpapers')],
-            ['midnight-glass', _('Midnight Obsidian'), _('Darker tint with luminous edges')],
-            ['electric-neon', _('Electric Neon'), _('Vivid saturation with a cyan accent')],
-        ];
         const currentPreset = this.sMaster?.get_string('glass-preset') ?? '';
         let firstCheck = null;
-        for (const [id, title, subtitle] of presets) {
+        for (const preset of PRESETS) {
+            const {id} = preset;
+            const title = _(preset.title);
+            const subtitle = _(preset.description);
             const check = new Gtk.CheckButton({valign: Gtk.Align.CENTER});
             if (firstCheck)
                 check.set_group(firstCheck);
@@ -376,42 +341,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             this.sMaster.connect('changed::accent-color', updateAccentSubtitle);
         if (this.sLintel)
             this.sLintel.connect('changed::system-menu-icon', updateAccentSubtitle);
-
-        const groupActions = new Adw.PreferencesGroup({title: _('Maintenance')});
-        page.add(groupActions);
-
-        const reloadRow = new Adw.ActionRow({
-            title: _('Reload Extension'),
-            subtitle: _('Apply low-level compositor changes'),
-        });
-        const reloadBtn = new Gtk.Button({
-            label: _('Reload'),
-            valign: Gtk.Align.CENTER,
-        });
-        reloadBtn.connect('clicked', () => {
-            try {
-                GLib.spawn_command_line_async(
-                    `sh -c "gnome-extensions disable ${EXTENSION_UUID}; sleep 1; gnome-extensions enable ${EXTENSION_UUID}"`);
-            } catch (err) {
-                console.error('[FluidGlass] Failed to reload:', err);
-            }
-        });
-        reloadRow.add_suffix(reloadBtn);
-        groupActions.add(reloadRow);
-
-        const syncGreeterRow = new Adw.ActionRow({
-            title: _('Sync Login Screen'),
-            subtitle: _('Match GDM login screen theme, icons, logo, top bar and liquid glass'),
-        });
-        const syncGreeterBtn = new Gtk.Button({
-            label: _('Sync Now'),
-            valign: Gtk.Align.CENTER,
-        });
-        syncGreeterBtn.connect('clicked', () => {
-            this._syncLoginScreenPrivileged(window, syncGreeterBtn);
-        });
-        syncGreeterRow.add_suffix(syncGreeterBtn);
-        groupActions.add(syncGreeterRow);
     }
 
     _buildGlassPage(window) {
@@ -430,7 +359,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             page.add(groupShaders);
 
             const setAll = (suffix, fn) => {
-                for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd', 'desktop-menu']) {
+                for (const prefix of GLASS_SURFACES) {
                     const key = `${prefix}-${suffix}`;
                     if (this._hasKey(this.sGlass, key))
                         fn(key);
@@ -457,6 +386,20 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 min: 1.0, max: 2.0, step: 0.05, digits: 2,
                 value: this.sGlass.get_double('dock-saturation') || 1.5,
                 onChange: v => setAll('saturation', k => this.sGlass.set_double(k, Number(v.toFixed(2)))),
+            });
+            this._scaleRow(groupShaders, {
+                title: _('Menu Frost'),
+                subtitle: _('Frost behind menus so their text stays readable over busy windows (0 = clear)'),
+                min: 0, max: 1, step: 0.05, digits: 2,
+                value: this.sGlass.get_double('glass-menu-frost'),
+                onChange: v => this.sGlass.set_double('glass-menu-frost', Number(v.toFixed(2))),
+            });
+            this._scaleRow(groupShaders, {
+                title: _('Legibility'),
+                subtitle: _('Tone down bright, busy areas behind the glass so text stays readable'),
+                min: 0, max: 1, step: 0.05, digits: 2,
+                value: this.sGlass.get_double('glass-legibility'),
+                onChange: v => this.sGlass.set_double('glass-legibility', Number(v.toFixed(2))),
             });
             this._scaleRow(groupShaders, {
                 title: _('Corner Radius'),
@@ -530,8 +473,8 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         const modeRow = new Adw.ComboRow({
             title: _('Style'),
-            subtitle: _('Tahoe modules or the standard GNOME Quick Settings'),
-            model: Gtk.StringList.new([_('Tahoe'), _('GNOME')]),
+            subtitle: _('Fluid Glass modules or the standard GNOME Quick Settings'),
+            model: Gtk.StringList.new([_('Fluid Glass'), _('GNOME')]),
         });
         modeRow.set_selected(this.sLintel.get_string('control-center-mode') === 'custom' ? 0 : 1);
         modeRow.connect('notify::selected', () => {
@@ -597,7 +540,9 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             window.connect('close-request', () => {
                 try {
                     this.sDock?.disconnect(locChangedId);
-                } catch (_e) {}
+                } catch (_e) {
+                    reportError('prefs.js FluidGlassPreferences._buildDockPage', _e);
+                }
                 return false;
             });
             groupDock.add(posRow);
@@ -619,6 +564,16 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 onChange: v => this.sDock.set_double('edge-distance', Number(v.toFixed(2))),
             });
         }
+        if (this._hasKey(this.sDock, 'multi-monitor-preference')) {
+            const allMonitors = new Adw.SwitchRow({
+                title: _('Show on All Monitors'),
+                subtitle: _('A dock on every screen instead of only the main one'),
+                active: this.sDock.get_int('multi-monitor-preference') === 1,
+            });
+            allMonitors.connect('notify::active', () =>
+                this.sDock.set_int('multi-monitor-preference', allMonitors.active ? 1 : 0));
+            groupDock.add(allMonitors);
+        }
         const hideRow = this._switchRow(groupDock, this.sDock, 'autohide-dash',
             _('Auto-hide'), _('Slide the dock away when not in use'));
         const dodgeRow = this._switchRow(groupDock, this.sDock, 'autohide-dodge',
@@ -639,14 +594,14 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             return;
 
         const groupLw = new Adw.PreferencesGroup({
-            title: _('LaunchWindow (macOS Tahoe Apps)'),
-            description: _('Floating Liquid Glass Applications window replacing the App Grid'),
+            title: _('LaunchWindow'),
+            description: _('Floating glass Applications window replacing the App Grid'),
         });
         page.add(groupLw);
 
         this._switchRow(groupLw, this.sGlass, 'enable-launchwindow',
             _('Enable LaunchWindow'),
-            _('Open floating Liquid Glass Apps window from the Dock and Super+A'));
+            _('Open the floating Applications window from the Dock and Super+A'));
 
         const lwModes = ['scroll', 'page', 'list'];
         const lwViewRow = new Adw.ComboRow({
@@ -718,7 +673,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         this._scaleRow(groupLw, {
             title: _('Gaussian Blur'),
-            subtitle: _('Gaussian blur radius behind LaunchWindow (0 = Clear Liquid Glass)'),
+            subtitle: _('Blur radius behind LaunchWindow (0 = clear glass)'),
             min: 0, max: 64, step: 2, digits: 0,
             value: this.sGlass.get_int('launchwindow-blur-radius'),
             onChange: v => this.sGlass.set_int('launchwindow-blur-radius', Math.round(v)),
@@ -734,7 +689,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         const groupBg = new Adw.PreferencesGroup({
             title: _('Overview Wallpaper Background'),
-            description: _('Blurred desktop wallpaper behind Overview and workspace transitions'),
+            description: _('Blurred desktop wallpaper behind Overview window previews'),
         });
         page.add(groupBg);
 
@@ -756,6 +711,129 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             min: 0.2, max: 1.0, step: 0.05, digits: 2,
             value: this.sGlass.get_double('app-grid-bg-brightness'),
             onChange: v => this.sGlass.set_double('app-grid-bg-brightness', v),
+        });
+
+        const groupMode = new Adw.PreferencesGroup({
+            title: _('Fallback Full-Screen Grid (when LaunchWindow is off)'),
+            description: _('Full-screen app launcher grid layout'),
+        });
+        page.add(groupMode);
+
+        this._switchRow(groupMode, this.sGlass, 'enable-custom-app-grid',
+            _('Enable Custom App Grid'),
+            _('Customize columns, rows, icon size, active folders, sorting, and wallpaper background'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-apple-style',
+            _('Glass Styling'),
+            _('Squircle glass folders, hover pills, and pill search bar'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-active-previews',
+            _('Active Folder Previews'),
+            _('Interactive clickable app icons inside folder tiles'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-hide-ws-thumbnails',
+            _('Hide Workspace Thumbnails in App Grid'),
+            _('Expand the app grid vertically'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-show-page-arrows',
+            _('Show Page Navigation Arrows'),
+            _('Show left and right arrows beside the app grid'));
+        this._switchRow(groupMode, this.sGlass, 'app-grid-hide-page-indicators',
+            _('Hide Page Indicators'),
+            _('Hide pagination dots at the bottom of the app grid'));
+
+        const groupBehavior = new Adw.PreferencesGroup({
+            title: _('Sorting and Labels'),
+        });
+        page.add(groupBehavior);
+
+        const orderRow = new Adw.ComboRow({
+            title: _('Sort Order'),
+            subtitle: _('How apps and folders are ordered in the grid'),
+            model: Gtk.StringList.new([
+                _('Custom (Drag and Drop)'),
+                _('Alphabetical (Folders First)'),
+                _('Alphabetical (Folders Last)'),
+                _('Frequent Usage'),
+            ]),
+        });
+        orderRow.set_selected(this.sGlass.get_int('app-grid-order'));
+        orderRow.connect('notify::selected', r => {
+            this.sGlass.set_int('app-grid-order', r.get_selected());
+        });
+        groupBehavior.add(orderRow);
+
+        const namesRow = new Adw.ComboRow({
+            title: _('App Labels'),
+            subtitle: _('How multi-word app names are displayed'),
+            model: Gtk.StringList.new([
+                _('Single Line (Expand on Hover)'),
+                _('Always Full Multi-line'),
+                _('Show Only on Hover'),
+            ]),
+        });
+        namesRow.set_selected(this.sGlass.get_int('app-grid-names-mode'));
+        namesRow.connect('notify::selected', r => {
+            this.sGlass.set_int('app-grid-names-mode', r.get_selected());
+        });
+        groupBehavior.add(namesRow);
+
+        const groupLayout = new Adw.PreferencesGroup({
+            title: _('Grid Dimensions and Sizing'),
+            description: _('Set 0 for automatic sizing'),
+        });
+        page.add(groupLayout);
+
+        this._scaleRow(groupLayout, {
+            title: _('Columns per Page'),
+            subtitle: _('Number of app columns per page (0 = Auto)'),
+            min: 0, max: 12, step: 1, digits: 0,
+            value: this.sGlass.get_int('app-grid-columns'),
+            onChange: v => this.sGlass.set_int('app-grid-columns', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Rows per Page'),
+            subtitle: _('Number of app rows per page (0 = Auto)'),
+            min: 0, max: 8, step: 1, digits: 0,
+            value: this.sGlass.get_int('app-grid-rows'),
+            onChange: v => this.sGlass.set_int('app-grid-rows', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Icon Size'),
+            subtitle: _('App icon size in pixels (0 = Auto)'),
+            min: 0, max: 144, step: 4, digits: 0,
+            value: this.sGlass.get_int('app-grid-icon-size'),
+            onChange: v => this.sGlass.set_int('app-grid-icon-size', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Grid Spacing'),
+            subtitle: _('Space between icons in pixels'),
+            min: 8, max: 64, step: 2, digits: 0,
+            value: this.sGlass.get_int('app-grid-spacing'),
+            onChange: v => this.sGlass.set_int('app-grid-spacing', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Page Width (%)'),
+            subtitle: _('Horizontal screen width used by the app grid'),
+            min: 50, max: 100, step: 5, digits: 0,
+            value: this.sGlass.get_int('app-grid-page-width-scale'),
+            onChange: v => this.sGlass.set_int('app-grid-page-width-scale', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Page Height (%)'),
+            subtitle: _('Vertical height used by the app grid'),
+            min: 50, max: 100, step: 5, digits: 0,
+            value: this.sGlass.get_int('app-grid-page-height-scale'),
+            onChange: v => this.sGlass.set_int('app-grid-page-height-scale', Math.round(v)),
+        });
+
+        this._scaleRow(groupLayout, {
+            title: _('Search Bar Width'),
+            subtitle: _('Width of the overview search entry in pixels'),
+            min: 240, max: 960, step: 20, digits: 0,
+            value: this.sGlass.get_int('app-grid-search-width'),
+            onChange: v => this.sGlass.set_int('app-grid-search-width', Math.round(v)),
         });
     }
 
@@ -992,7 +1070,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         this.sLintel.connect('changed::system-menu-icon', () => {
             const val = this.sLintel.get_string('system-menu-icon');
-            this._syncLoginScreen();
             previewRow.set_subtitle(this._formatLogoSubtitle(val));
             this._updateLogoPreview(previewImg, val);
             updateActiveDistro(val);
@@ -1031,7 +1108,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             css_classes: ['fg-hero-title'],
         }));
         heroBox.append(new Gtk.Label({
-            label: _('macOS Tahoe Liquid Glass for GNOME Shell'),
+            label: _('Liquid glass desktop for GNOME Shell'),
             css_classes: ['dim-label'],
         }));
         const version = this.metadata?.['version-name'] ?? this.metadata?.version ?? '1.0.0';
@@ -1061,169 +1138,11 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _applyPreset(presetId) {
-        const setGlass = (suffix, val, isInt = false) => {
-            if (!this.sGlass)
-                return;
-            for (const prefix of ['dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd', 'desktop-menu']) {
-                const key = `${prefix}-${suffix}`;
-                if (this._hasKey(this.sGlass, key)) {
-                    if (isInt)
-                        this.sGlass.set_int(key, val);
-                    else
-                        this.sGlass.set_double(key, val);
-                }
-            }
-        };
-
-        const curAcc = (this.sMaster?.get_string('accent-color') ?? 'auto').toLowerCase();
-        const keepAuto = curAcc === 'auto' || curAcc === '' || curAcc === 'system';
-
-        if (presetId === 'tahoe-crystal') {
-            setGlass('blur-radius', 0, true);
-            setGlass('tint-strength', 0.06);
-            setGlass('saturation', 1.0);
-            setGlass('brightness', 1.0);
-            if (this.sLintel)
-                this.sLintel.set_string('control-center-mode', 'custom');
-            if (!keepAuto)
-                this._setAccentColor('#007aff');
-        } else if (presetId === 'deep-frosted') {
-            setGlass('blur-radius', 20, true);
-            setGlass('tint-strength', 0.28);
-            setGlass('saturation', 1.4);
-            setGlass('brightness', 1.0);
-            if (!keepAuto)
-                this._setAccentColor('#007aff');
-        } else if (presetId === 'midnight-glass') {
-            setGlass('blur-radius', 12, true);
-            setGlass('tint-strength', 0.08);
-            setGlass('saturation', 1.3);
-            setGlass('brightness', 0.85);
-            if (!keepAuto)
-                this._setAccentColor('#007aff');
-        } else if (presetId === 'electric-neon') {
-            setGlass('blur-radius', 10, true);
-            setGlass('tint-strength', 0.18);
-            setGlass('saturation', 1.8);
-            setGlass('brightness', 1.05);
-            this._setAccentColor('#00c6ff');
-        }
-
-        if (this.sMaster)
-            this.sMaster.set_string('glass-preset', presetId);
-        this._syncLoginScreen();
+        applyPreset(presetId, {master: this.sMaster, glass: this.sGlass, topbar: this.sLintel});
     }
 
     _setAccentColor(hexCode) {
         if (this.sMaster)
             this.sMaster.set_string('accent-color', hexCode);
-        this._syncLoginScreen();
-    }
-
-    _syncLoginScreen() {
-        try {
-            return exportGreeterSnapshot({
-                masterSettings: this.sMaster,
-                glassSettings: this.sGlass,
-                topbarSettings: this.sLintel,
-            });
-        } catch (_e) {
-            return false;
-        }
-    }
-
-    _syncLoginScreenPrivileged(window, button) {
-        const snapshotOk = this._syncLoginScreen();
-        const extPath = this.dir.get_path();
-        const syncScript = GLib.build_filenamev([extPath, 'sync-gdm.sh']);
-
-        if (!GLib.file_test(syncScript, GLib.FileTest.EXISTS)) {
-            if (window.add_toast) {
-                window.add_toast(new Adw.Toast({
-                    title: snapshotOk
-                        ? _('Login screen snapshot saved')
-                        : _('Could not write login screen snapshot'),
-                    timeout: 3,
-                }));
-            }
-            return;
-        }
-
-        const homeDir = GLib.get_home_dir();
-        const userName = GLib.get_user_name() || '';
-        const prefsJson = getUserGreeterPrefsPath();
-        const scriptArgs = [
-            syncScript,
-            '--user-home', homeDir,
-            '--user-name', userName,
-            '--ext-src', extPath,
-            '--prefs-json', prefsJson,
-        ];
-        const argv = userName === 'root'
-            ? ['bash', ...scriptArgs]
-            : ['pkexec', 'bash', ...scriptArgs];
-
-        if (button) {
-            button.sensitive = false;
-            button.label = _('Syncing…');
-        }
-
-        try {
-            const proc = Gio.Subprocess.new(
-                argv,
-                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
-            );
-            proc.communicate_utf8_async(null, null, (_p, res) => {
-                let stderr = '';
-                try {
-                    const [, , errOut] = proc.communicate_utf8_finish(res);
-                    stderr = (errOut || '').trim();
-                } catch (_e) {}
-
-                if (button) {
-                    button.sensitive = true;
-                    button.label = _('Sync Now');
-                }
-
-                if (!window.add_toast)
-                    return;
-
-                if (proc.get_successful()) {
-                    window.add_toast(new Adw.Toast({
-                        title: _('Login screen synchronized — log out to preview changes'),
-                        timeout: 3,
-                    }));
-                    return;
-                }
-
-                const exitCode = proc.get_if_exited() ? proc.get_exit_status() : -1;
-                if (exitCode === 126 || exitCode === 127) {
-                    window.add_toast(new Adw.Toast({
-                        title: _('Authentication cancelled — login screen system settings unchanged'),
-                        timeout: 3,
-                    }));
-                    return;
-                }
-
-                if (stderr)
-                    console.error('[FluidGlass] GDM sync error:', stderr);
-                window.add_toast(new Adw.Toast({
-                    title: _('Failed to synchronize login screen'),
-                    timeout: 3,
-                }));
-            });
-        } catch (err) {
-            console.error('[FluidGlass] Failed to start GDM sync:', err);
-            if (button) {
-                button.sensitive = true;
-                button.label = _('Sync Now');
-            }
-            if (window.add_toast) {
-                window.add_toast(new Adw.Toast({
-                    title: _('Could not launch pkexec to synchronize login screen'),
-                    timeout: 3,
-                }));
-            }
-        }
     }
 }

@@ -1,4 +1,5 @@
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 import Meta from 'gi://Meta';
 import { isActorValid } from './actors.js';
 import { reportFrameLoopError } from './logger.js';
@@ -52,18 +53,8 @@ export function lerpColorAt(start, startAlpha, target, targetAlpha, progress) {
     };
 }
 
-let _adaptiveColorMode = 'cross-fade';
-
-export function setAdaptiveColorMode(mode) {
-    _adaptiveColorMode = mode === 'rgb-lerp' ? 'rgb-lerp' : 'cross-fade';
-}
-
-export function getAdaptiveColorMode() {
-    return _adaptiveColorMode;
-}
-
 export function resolveCrossFade(start, target) {
-    return _adaptiveColorMode === 'cross-fade' && shouldCrossFadeColors(start, target);
+    return shouldCrossFadeColors(start, target);
 }
 
 class AdaptiveColorTweener {
@@ -150,16 +141,6 @@ class AdaptiveColorTweener {
 
 export const adaptiveColorTweener = new AdaptiveColorTweener();
 export const SAME_FRAME_WINDOW_US = 4000;
-let _frameSyncFrozen = false;
-
-export function setFrameSyncFrozen(frozen) {
-    _frameSyncFrozen = !!frozen;
-}
-
-export function isFrameSyncFrozen() {
-    return _frameSyncFrozen;
-}
-
 export function addBeforeRedraw(callback) {
     return global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, callback);
 }
@@ -168,28 +149,6 @@ export function removeBeforeRedraw(id) {
     if (!id)
         return;
     global.compositor.get_laters().remove(id);
-}
-
-export function startLaterLoop(slot, loop) {
-    if (slot.get() !== 0)
-        return false;
-    const tick = () => {
-        slot.set(0);
-        if (!loop.alive())
-            return GLib.SOURCE_REMOVE;
-        slot.set(addBeforeRedraw(tick));
-        if (loop.honourFreeze && isFrameSyncFrozen())
-            return GLib.SOURCE_REMOVE;
-        try {
-            loop.step();
-        }
-        catch (e) {
-            reportFrameLoopError(loop.errorTag, e);
-        }
-        return GLib.SOURCE_REMOVE;
-    };
-    slot.set(addBeforeRedraw(tick));
-    return true;
 }
 
 export function stopLaterLoop(slot) {
@@ -225,8 +184,6 @@ export function startSyncLoop(signal, first, loop) {
             stopStageLoop(signal, first);
             return;
         }
-        if (loop.honourFreeze && isFrameSyncFrozen())
-            return;
         const nowUs = GLib.get_monotonic_time();
         if (nowUs - lastUs < SAME_FRAME_WINDOW_US)
             return;
@@ -383,8 +340,8 @@ export class SwiftSpring {
         }
         const omega0 = (2 * Math.PI) / this.response;
         const zeta = this.dampingFraction;
-        let x_t = 0;
-        let v_t = 0;
+        let x_t;
+        let v_t;
         if (zeta < 0.999) {
             const omegaD = omega0 * Math.sqrt(1.0 - zeta * zeta);
             const alpha = zeta * omega0;
@@ -1014,4 +971,49 @@ function axisGaps(a, b) {
 function distance(a, b) {
     const [gx, gy] = axisGaps(a, b);
     return gx > 0 && gy > 0 ? Math.hypot(gx, gy) : Math.max(gx, gy);
+}
+
+// Plays the Control Center's opening spring on `actor`: it grows from the
+// pivot point (0..1 of its size) and settles at full size. Opacity is left to
+// the caller. Returns a function that stops it and restores full size.
+export function springIn(actor, pivotX, pivotY) {
+    if (!actor || !motionAllowed())
+        return () => {};
+    const spring = new Spring(120, 22, 1.0);
+    spring.target = 1;
+    actor.set_pivot_point(pivotX, pivotY);
+    let last = GLib.get_monotonic_time();
+    let id = 0;
+    const stop = () => {
+        if (id) {
+            removeFrameTicker(id);
+            id = 0;
+        }
+        if (isActorValid(actor))
+            actor.set_scale(1.0, 1.0);
+    };
+    id = addFrameTicker(() => {
+        if (!isActorValid(actor)) {
+            id = 0;
+            return GLib.SOURCE_REMOVE;
+        }
+        const now = GLib.get_monotonic_time();
+        const frame = stepMenuSpring(spring, (now - last) / 1000);
+        last = now;
+        if (frame.stopped) {
+            id = 0;
+            actor.set_scale(1.0, 1.0);
+            return GLib.SOURCE_REMOVE;
+        }
+        actor.set_scale(frame.scale, frame.scale);
+        return GLib.SOURCE_CONTINUE;
+    }, 16);
+    return stop;
+}
+
+// Whether decorative motion should play: animations on, and the user has not
+// asked GNOME to reduce motion (Settings → Accessibility → Reduce Motion).
+export function motionAllowed() {
+    const settings = St.Settings.get();
+    return settings.enable_animations && settings.reduced_motion !== St.ReducedMotion.REDUCE;
 }

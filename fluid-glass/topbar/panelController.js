@@ -312,6 +312,7 @@ export class PanelController {
             const pos = right ? right.get_n_children() : 0;
             PanelAdapter.addToStatusArea(CONTROL_CENTER_ROLE, cc, pos, 'right');
             this._controlCenter = cc;
+            this._redirectQuickSettingsShortcut(cc);
         } catch (e) {
             logError(e, 'fluid-glass: _addControlCenter');
         }
@@ -323,8 +324,7 @@ export class PanelController {
 
         const right = PanelAdapter.rightBox;
         let pos = right ? right.get_n_children() : 0;
-        const allowUserMenus = !Main.sessionMode?.isGreeter && !Main.sessionMode?.isLocked;
-        const showFluidGlass = allowUserMenus && this._settingBool('show-fluid-glass-menu', false);
+        const showFluidGlass = this._settingBool('show-fluid-glass-menu', false);
         if (showFluidGlass && !this._fluidGlassMenu) {
             const menu = new FluidGlassMenu(this._extension);
             PanelAdapter.addToStatusArea(FLUID_GLASS_ROLE, menu, pos++, 'right');
@@ -350,7 +350,7 @@ export class PanelController {
         }
         if (!this._batteryMenu) {
             const menu = new FluidGlassBatteryMenu();
-            PanelAdapter.addToStatusArea(BATTERY_ROLE, menu, pos++, 'right');
+            PanelAdapter.addToStatusArea(BATTERY_ROLE, menu, pos, 'right');
             this._batteryMenu = menu;
         }
     }
@@ -396,7 +396,28 @@ export class PanelController {
         this._batteryMenu = null;
     }
 
+    // GNOME's Super+S (and anything else calling Main.panel.toggleQuickSettings)
+    // opens the stock Quick Settings menu, whose button is hidden while the
+    // Control Center replaces it, so the menu would appear in the top-left
+    // corner. Point those calls at the Control Center instead.
+    _redirectQuickSettingsShortcut(cc) {
+        const panel = Main.panel;
+        const toggle = () => panel._toggleMenu(cc);
+        const close = () => panel._closeMenu(cc);
+        const original = {toggle: panel.toggleQuickSettings, close: panel.closeQuickSettings};
+        panel.toggleQuickSettings = toggle;
+        panel.closeQuickSettings = close;
+        this._restoreQuickSettingsShortcut = () => {
+            if (panel.toggleQuickSettings === toggle)
+                panel.toggleQuickSettings = original.toggle;
+            if (panel.closeQuickSettings === close)
+                panel.closeQuickSettings = original.close;
+        };
+    }
+
     _removeControlCenter() {
+        this._restoreQuickSettingsShortcut?.();
+        this._restoreQuickSettingsShortcut = null;
         if (!this._controlCenter)
             return;
         this._controlCenter.destroy();
@@ -416,10 +437,8 @@ export class PanelController {
     }
 
     _addNotificationCenter() {
-        if (!this._settingBool('notification-center-enabled', true) || Main.sessionMode?.isGreeter) {
-            this._removeNotificationCenter();
+        if (!this._settingBool('notification-center-enabled', true))
             return;
-        }
         if (this._notificationCenter) {
             this._notificationCenter.reapply();
             return;

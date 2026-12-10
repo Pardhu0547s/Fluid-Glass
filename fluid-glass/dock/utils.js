@@ -3,37 +3,19 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
-const pointer_wrapper = {
-  get_position: () => {
-    let [px, py] = global.get_pointer();
-    return [{}, px, py];
-  },
-  warp: (screen, x, y) => {
-    screen.simulated_pointer = [x, y];
-  },
-};
-
+// Generated stylesheets live in the user's private runtime directory
+// (/run/user/<uid>), not the shared /tmp where other users could read or
+// replace them.
 export const tempPath = (path) => {
-  let uuid = GLib.get_user_name();
-  return `/tmp/${uuid}-${path}`;
-};
-
-export const getPointer = () => {
-  return pointer_wrapper;
-};
-
-export const warpPointer = (pointer, x, y, extension) => {
-  pointer.warp(extension, x, y);
+  const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'fluid-glass']);
+  GLib.mkdir_with_parents(dir, 0o700);
+  return GLib.build_filenamev([dir, path]);
 };
 
 export const get_distance_sqr = (pos1, pos2) => {
   let a = pos1[0] - pos2[0];
   let b = pos1[1] - pos2[1];
   return a * a + b * b;
-};
-
-export const get_distance = (pos1, pos2) => {
-  return Math.sqrt(get_distance_sqr(pos1, pos2));
 };
 
 export const isOverlapRect = (r1, r2) => {
@@ -89,3 +71,14 @@ export const loadFile = function (fn) {
     }
   });
 };
+
+// Quote one argument for a .desktop Exec line. Desktop files have two escape
+// layers (Desktop Entry spec, "Exec key"): the Exec quoting rule (wrap in
+// double quotes, backslash-escape " ` $ \) is applied first, then the key
+// file string rule doubles every backslash. A literal % is written %%.
+export function execArg(value) {
+  const quoted = String(value)
+    .replace(/[\\"`$]/g, (c) => `\\${c}`)
+    .replace(/%/g, '%%');
+  return `"${quoted.replace(/\\/g, '\\\\')}"`;
+}

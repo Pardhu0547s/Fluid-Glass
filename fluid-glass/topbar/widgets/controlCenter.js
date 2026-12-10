@@ -27,9 +27,11 @@ import {
     CCTile,
 } from './ccTile.js';
 import {CCGrid} from './ccGrid.js';
+import {bundledIcon} from '../icons.js';
 import {attachGlass, attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
-import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker} from '../../glass/animation.js';
+import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed} from '../../glass/animation.js';
+import {reportError} from '../../report.js';
 
 const BACK_GLASS_KEY = 'control-center-back-glass';
 const ORDER_KEY = 'control-center-controls';
@@ -69,7 +71,6 @@ const AIRDROP_APP_IDS = [
     'bluetooth-sendto.desktop',
 ];
 
-const _tahoeIconCache = new Map();
 
 export const ControlCenter = GObject.registerClass({
     GTypeName: 'FluidGlass_ControlCenter',
@@ -237,12 +238,6 @@ export const ControlCenter = GObject.registerClass({
         const appSystem = Shell.AppSystem.get_default();
         this._serviceIds.push([appSystem,
             appSystem.connect('installed-changed', () => this._requestSync())]);
-        this._serviceIds.push([Main.sessionMode,
-            Main.sessionMode.connect('updated', () => {
-                if (!Main.sessionMode.allowSettings && this._editing)
-                    this._setEditing(false);
-                this._sync();
-            })]);
         for (const key of [ORDER_KEY, SIZES_KEY]) {
             if (this._settings)
                 this._settingsIds.push(this._settings.connect(`changed::${key}`,
@@ -297,13 +292,11 @@ export const ControlCenter = GObject.registerClass({
             () => this._net.setBluetooth(this._btTile.checked));
         this._airDropTile = this._tile(
             this._tahoeIcon('tahoe-airdrop-symbolic.svg', 'network-transmit-receive-symbolic'),
-            'AirDrop', () => this._openAirDrop(), false);
+            _('Share'), () => this._openAirDrop(), false);
         const stageManager = this._tile(
             this._tahoeIcon('tahoe-stage-manager-symbolic.svg', 'preferences-desktop-multitasking-symbolic'),
             _('Stage Manager'),
             () => {
-                if (!Main.sessionMode?.hasOverview)
-                    return;
                 this.menu.close();
                 Main.overview.toggle();
             }, false);
@@ -313,29 +306,19 @@ export const ControlCenter = GObject.registerClass({
         this._darkTile = this._tile(
             this._tahoeIcon('tahoe-dark-mode-symbolic.svg', 'dark-mode-symbolic'),
             _('Dark Mode'),
-            () => {
-                try {
-                    this._iface.set_string('color-scheme',
-                        this._darkTile.checked ? 'prefer-dark' : 'default');
-                } catch (_e) {}
-            });
+            () => this._iface.set_string('color-scheme',
+                this._darkTile.checked ? 'prefer-dark' : 'default'));
         const screenshot = this._tile(
             this._tahoeIcon('tahoe-screenshot-symbolic.svg', 'screenshot-selection-symbolic'),
             _('Screenshot'), () => {
-                if (Main.sessionMode?.isLocked || Main.sessionMode?.isGreeter)
-                    return;
                 this.menu.close();
                 Main.screenshotUI?.open();
             }, false);
         this._focusTile = this._tile(
             this._tahoeIcon('tahoe-focus-symbolic.svg', 'weather-clear-night-symbolic'),
             _('Focus'),
-            () => {
-                try {
-                    this._notif.set_boolean(
-                        'show-banners', !this._focusTile.checked);
-                } catch (_e) {}
-            });
+            () => this._notif.set_boolean(
+                'show-banners', !this._focusTile.checked));
         this._airplaneTile = this._tile('airplane-mode-symbolic',
             shellText('Airplane Mode'),
             () => this._net.setAirplane(this._airplaneTile.checked));
@@ -343,12 +326,8 @@ export const ControlCenter = GObject.registerClass({
             settingsText('Power'), () => this._cyclePowerProfile(), false);
         this._nightLightTile = this._tile('night-light-symbolic',
             shellText('Night Light'),
-            () => {
-                try {
-                    this._color?.set_boolean('night-light-enabled',
-                        this._nightLightTile.checked);
-                } catch (_e) {}
-            });
+            () => this._color?.set_boolean('night-light-enabled',
+                this._nightLightTile.checked));
 
         this._mediaCard = new CCMediaCard();
         this._mediaCard.connect('previous', () => this._media.previous());
@@ -388,7 +367,7 @@ export const ControlCenter = GObject.registerClass({
             ['network', this._wiredTile, settingsText('Network'), wide],
             ['media', this._mediaCard, _('Now Playing'), ['large']],
             ['bluetooth', this._btTile, _('Bluetooth'), wide],
-            ['airdrop', this._airDropTile, 'AirDrop', wide],
+            ['airdrop', this._airDropTile, _('Share'), wide],
             ['stage-manager', stageManager, _('Stage Manager'), wide],
             ['screen-mirroring', mirroring, _('Screen Mirroring'), wide],
             ['dark-mode', this._darkTile, _('Dark Mode'), wide],
@@ -440,11 +419,11 @@ export const ControlCenter = GObject.registerClass({
         this._adaptive = new AdaptiveClassContrast({
             label: 'controlCenter',
             logger: console,
-            perElement: false,
+            perElement: true,
             intervalMs: 280,
             lightClass: 'fluid-glass-cc-light',
             darkClass: 'fluid-glass-cc-dark',
-            getTargets: () => (this.menu?.box ? [this.menu.box] : []),
+            getTargets: () => this._getVisibleModules(),
             getGlasses: () => (this._glassHandle?.glass ? [this._glassHandle.glass] : []),
             getEnabled: () => this._isAdaptiveTextEnabled(),
             getPreference: () => this._getAdaptiveTextPreference(),
@@ -533,7 +512,7 @@ export const ControlCenter = GObject.registerClass({
                 removeFrameTicker(this._springTickId);
                 this._springTickId = 0;
             }
-            if (!St.Settings.get().enable_animations) {
+            if (!motionAllowed()) {
                 this.menu.box.set_scale(1.0, 1.0);
                 this.menu.box.opacity = targetValue === 1 ? 255 : 0;
                 return;
@@ -674,35 +653,7 @@ export const ControlCenter = GObject.registerClass({
     }
 
     _tahoeIcon(filename, fallbackName = '') {
-        const key = `${filename}|${fallbackName}`;
-        if (_tahoeIconCache.has(key))
-            return _tahoeIconCache.get(key);
-        let result = fallbackName;
-        let found = false;
-        try {
-            const uri = new URL(`../icons/${filename}`, import.meta.url).href;
-            const file = Gio.File.new_for_uri(uri);
-            if (file.query_exists(null)) {
-                result = new Gio.FileIcon({file});
-                found = true;
-            }
-        } catch (_e) {
-        }
-        if (!found) {
-            try {
-                if (this._extension?.path) {
-                    const path = GLib.build_filenamev([
-                        this._extension.path, 'topbar', 'icons', filename,
-                    ]);
-                    const file = Gio.File.new_for_path(path);
-                    if (file.query_exists(null))
-                        result = new Gio.FileIcon({file});
-                }
-            } catch (_e) {
-            }
-        }
-        _tahoeIconCache.set(key, result);
-        return result;
+        return bundledIcon(filename, fallbackName);
     }
 
     _tile(iconName, title, onClick, toggleMode = true) {
@@ -1080,8 +1031,7 @@ export const ControlCenter = GObject.registerClass({
         }
         this._grid.setModules(grid);
         if (this._adaptive?.isEnabled()) {
-            if (this.menu?.box)
-                this._adaptive.applyPending([this.menu.box]);
+            this._adaptive.applyPending(this._getVisibleModules());
             this._adaptive.invalidate();
         }
     }
@@ -1099,8 +1049,6 @@ export const ControlCenter = GObject.registerClass({
     }
 
     _openAirDrop() {
-        if (!Main.sessionMode?.allowSettings)
-            return;
         const app = this._airDropApp();
         if (!app) {
             this._openSettings('sharing');
@@ -1119,8 +1067,6 @@ export const ControlCenter = GObject.registerClass({
     }
 
     _openSettings(panel = '') {
-        if (!Main.sessionMode?.allowSettings)
-            return;
         if (!GLib.find_program_in_path('gnome-control-center'))
             return;
         try {
@@ -1144,7 +1090,9 @@ export const ControlCenter = GObject.registerClass({
                 return gs.get_boolean('panel-menu-enable-adaptive-text-color');
             if (gs.settings_schema.has_key('quick-settings-enable-adaptive-text-color'))
                 return gs.get_boolean('quick-settings-enable-adaptive-text-color');
-        } catch (_e) {}
+        } catch (_e) {
+            reportError('topbar/widgets/controlCenter.js ControlCenter._isAdaptiveTextEnabled', _e);
+        }
         return true;
     }
 
@@ -1157,7 +1105,9 @@ export const ControlCenter = GObject.registerClass({
                 return gs.get_string('panel-menu-adaptive-text-preference');
             if (gs.settings_schema.has_key('quick-settings-adaptive-text-preference'))
                 return gs.get_string('quick-settings-adaptive-text-preference');
-        } catch (_e) {}
+        } catch (_e) {
+            reportError('topbar/widgets/controlCenter.js ControlCenter._getAdaptiveTextPreference', _e);
+        }
         return 'auto';
     }
 
@@ -1170,7 +1120,7 @@ export const ControlCenter = GObject.registerClass({
             this.menu.box.remove_style_class_name('fluid-glass-cc-dark');
             this.menu.actor?.remove_style_class_name('fluid-glass-cc-light');
             this.menu.actor?.remove_style_class_name('fluid-glass-cc-dark');
-            this._adaptive.applyPending([this.menu.box]);
+            this._adaptive.applyPending(this._getVisibleModules());
         } else {
             this._adaptive?.clearClasses();
             this.menu.box.remove_style_class_name('fluid-glass-cc-light');
@@ -1214,23 +1164,16 @@ export const ControlCenter = GObject.registerClass({
                     connecting: settingsText('Connecting'),
                     unplugged: settingsText('Cable unplugged'),
                 }[wired] ?? '');
-            const isUserSession = Boolean(
-                Main.sessionMode?.allowSettings &&
-                !Main.sessionMode?.isLocked &&
-                !Main.sessionMode?.isGreeter
-            );
-            const notGreeter = !Main.sessionMode?.isGreeter;
-
             this._setTile('bluetooth', this._net.bluetoothAvailable,
                 this._net.bluetoothEnabled,
                 this._net.bluetoothEnabled ? _('On') : _('Off'));
-            this._setTile('airdrop', isUserSession, true,
+            this._setTile('airdrop', true, true,
                 this._airDropApp()?.get_name() || _('Contacts Only'));
 
             const dark = this._iface.get_string('color-scheme') === 'prefer-dark';
             this._setTile('dark-mode', true, dark, '');
             const dnd = !this._notif.get_boolean('show-banners');
-            this._setTile('focus', notGreeter, dnd, dnd ? _('On') : '');
+            this._setTile('focus', true, dnd, dnd ? _('On') : '');
 
             this._setTile('airplane', this._net.airplaneAvailable,
                 this._net.airplaneEnabled,
@@ -1244,20 +1187,10 @@ export const ControlCenter = GObject.registerClass({
             const night = this._color?.get_boolean('night-light-enabled') ?? false;
             this._setTile('night-light', Boolean(this._color), night,
                 night ? _('On') : _('Off'));
-            this._controls.get('stage-manager').available = Boolean(
-                Main.sessionMode?.hasOverview && isUserSession);
-            this._controls.get('screen-mirroring').available = isUserSession;
-            this._controls.get('screenshot').available = Boolean(
-                Main.screenshotUI && isUserSession);
-            this._controls.get('media').available = true;
-            if (this._editButton)
-                this._editButton.visible = isUserSession;
+            this._controls.get('screenshot').available = Boolean(Main.screenshotUI);
 
             this._mediaCard.setTrack(this._media.title, this._media.artist,
                 this._media.artUrl, this._media.playing);
-            this._mediaCard.setControlsSensitive(isUserSession || Boolean(this._media.title));
-            this._brightCard.setAccessoryVisible(isUserSession);
-            this._volCard.setAccessoryVisible(isUserSession);
 
             this._setCard('display', this._brightness.available,
                 this._brightness.level,

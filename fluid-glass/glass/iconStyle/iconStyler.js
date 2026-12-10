@@ -7,10 +7,10 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { hexToColorArray, startSyncLoop, stopStageLoop } from '../animation.js';
-import { accentColors, watchAccentColor, coglContext, safeRegisterClass } from '../shellVersion.js';
+import { accentColors, watchAccentColor, coglContext, safeRegisterClass } from '../gnomeApi.js';
 import { iconStyleColors, iconStyleUniforms } from './styleColors.js';
 import { LENS_SIZE, MAP_SIZE } from './styleMap.js';
-import { WorkerProcess } from '../workers/workerProcess.js';
+import { WorkerProcess, isCancelled } from '../workers/workerProcess.js';
 import { rectInOffscreen, configureSamplerLayer, splitShader } from '../rendering/pipelines.js';
 import { GlassRenderer } from '../rendering/glassRenderer.js';
 import { RelaySet, SAMPLE_MARGIN, relayHolder, StageCopier } from '../rendering/backdropGlass.js';
@@ -156,10 +156,6 @@ export class IconStyler {
         this._maps.destroy();
         this._pipeline = null;
         this._glassPipeline = null;
-    }
-
-    watchDock(dock) {
-        this._watch(dock, 'dock');
     }
 
     unwatchDock(root) {
@@ -474,7 +470,6 @@ export class IconStyler {
 
 const MAP_VERSION = 10;
 const MAX_WORKERS = 4;
-const IDLE_DELAY_MS = 1500;
 
 function loadFile(file, cancellable) {
     return new Promise((resolve, reject) => {
@@ -517,10 +512,6 @@ function exists(file, cancellable) {
             }
         });
     });
-}
-
-function isCancelled(e) {
-    return e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 }
 
 export class IconMaps {
@@ -858,7 +849,6 @@ export const IconBackdrop = safeRegisterClass(class IconBackdrop extends Clutter
         this._serialAtMap = this._copier.lastCopy?.serial ?? 0;
         startSyncLoop(this._signalSlot, this._firstSlot, {
             alive: () => !!this._host?.mapped,
-            honourFreeze: true,
             errorTag: 'IconBackdrop',
             step: () => this._sync(),
         });

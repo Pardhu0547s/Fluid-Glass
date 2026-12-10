@@ -29,15 +29,13 @@ export class Logger {
         console.log(...args);
     }
 
+    // Errors and warnings are always shown; `output-logs` only controls the
+    // verbose diagnostic messages below.
     error(...args) {
-        if (!this._outputLogs)
-            return;
         console.error(...args);
     }
 
     warn(...args) {
-        if (!this._outputLogs)
-            return;
         console.warn(...args);
     }
 
@@ -62,10 +60,6 @@ export function setUtilsLogger(logger) {
 
 export function utilsLog(msg) {
     _utilsLogger?.log(msg);
-}
-
-export function diagnosticLog(msg) {
-    console.log(msg);
 }
 
 const _frameLoopErrorLastLogged = new Map();

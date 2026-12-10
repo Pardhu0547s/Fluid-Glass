@@ -1,5 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import {reportError} from './report.js';
 
 const DISTRO_ACCENT_COLORS = {
     'fedora': '#007aff',
@@ -95,28 +96,6 @@ export function resolveDistroLogoFile(extensionDir, value) {
     return null;
 }
 
-const ICON_SEARCH_ROOTS = () => [
-    GLib.build_filenamev([GLib.get_user_data_dir(), 'icons']),
-    GLib.build_filenamev([GLib.get_home_dir(), '.icons']),
-    '/usr/local/share/icons',
-    '/usr/share/icons',
-];
-
-export function findIconThemeIndex(themeName) {
-    if (!themeName)
-        return null;
-    for (const root of ICON_SEARCH_ROOTS()) {
-        const idx = GLib.build_filenamev([root, themeName, 'index.theme']);
-        if (GLib.file_test(idx, GLib.FileTest.EXISTS))
-            return idx;
-    }
-    return null;
-}
-
-export function isIconThemeInstalled(themeName) {
-    return Boolean(findIconThemeIndex(themeName));
-}
-
 function getDistroAccentColor(distroNameOrLogo) {
     if (!distroNameOrLogo)
         return null;
@@ -146,7 +125,9 @@ function getHostSystemAccentColor() {
                 }
             }
         }
-    } catch (_e) {}
+    } catch (_e) {
+        reportError('distroColors.js getHostSystemAccentColor', _e);
+    }
 
     try {
         const id = (GLib.get_os_info('ID') || '').toLowerCase();
@@ -160,106 +141,16 @@ function getHostSystemAccentColor() {
             if (liked)
                 return liked;
         }
-    } catch (_e) {}
+    } catch (_e) {
+        reportError('distroColors.js getHostSystemAccentColor', _e);
+    }
 
     return '#007aff';
 }
 
-const SYSTEM_GREETER_PREFS_PATHS = [
-    '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io/greeter-prefs.json',
-    '/var/tmp/fluid-glass-greeter-prefs.json',
-];
-
-export function getUserGreeterPrefsPath() {
-    return GLib.build_filenamev([GLib.get_user_config_dir(), 'fluid-glass', 'greeter-prefs.json']);
-}
-
-export function isGreeterProcess() {
-    try {
-        if (GLib.getenv('RUNNING_UNDER_GDM') === 'true')
-            return true;
-        const user = (GLib.get_user_name() || '').toLowerCase();
-        return user === 'gdm' || user.startsWith('gdm-') || user.endsWith('-gdm');
-    } catch (_e) {
-        return false;
-    }
-}
-
-function getGreeterPrefsPaths() {
-    if (isGreeterProcess())
-        return SYSTEM_GREETER_PREFS_PATHS;
-    return [getUserGreeterPrefsPath(), ...SYSTEM_GREETER_PREFS_PATHS];
-}
-
-export function readGreeterPrefs() {
-    for (const path of getGreeterPrefsPaths()) {
-        try {
-            if (!GLib.file_test(path, GLib.FileTest.EXISTS))
-                continue;
-            const [ok, bytes] = GLib.file_get_contents(path);
-            if (!ok || !bytes)
-                continue;
-            const parsed = JSON.parse(new TextDecoder().decode(bytes));
-            if (parsed && typeof parsed === 'object')
-                return parsed;
-        } catch (_e) {}
-    }
-    return null;
-}
-
-export function syncGreeterPrefs(updates) {
-    if (!updates || typeof updates !== 'object' || isGreeterProcess())
-        return;
-    const current = readGreeterPrefs() ?? {};
-    let changed = false;
-    for (const [k, v] of Object.entries(updates)) {
-        if (v !== undefined && current[k] !== v) {
-            current[k] = v;
-            changed = true;
-        }
-    }
-    const payload = JSON.stringify(current, null, 2);
-    for (const path of getGreeterPrefsPaths()) {
-        try {
-            if (!changed && GLib.file_test(path, GLib.FileTest.EXISTS))
-                continue;
-            const parent = GLib.path_get_dirname(path);
-            if (parent && !GLib.file_test(parent, GLib.FileTest.IS_DIR))
-                GLib.mkdir_with_parents(parent, 0o755);
-            GLib.file_set_contents(path, payload);
-            GLib.chmod(path, 0o644);
-        } catch (_e) {}
-    }
-}
-
 export function resolveAccentColor(masterSettings, topbarSettings = null) {
-    const inGreeter = isGreeterProcess();
-    const greeterPrefs = inGreeter ? readGreeterPrefs() : null;
-
-    let raw = 'auto';
-    if (inGreeter && typeof greeterPrefs?.['accent-color'] === 'string') {
-        raw = greeterPrefs['accent-color'].trim().toLowerCase() || 'auto';
-    } else {
-        try {
-            raw = masterSettings?.get_string?.('accent-color')?.trim()?.toLowerCase() ?? 'auto';
-        } catch (_e) {
-            raw = 'auto';
-        }
-    }
-
-    let logo = '';
-    if (inGreeter && typeof greeterPrefs?.['system-menu-icon'] === 'string') {
-        logo = greeterPrefs['system-menu-icon'];
-    } else if (topbarSettings) {
-        try {
-            logo = topbarSettings.get_string('system-menu-icon') ?? '';
-        } catch (_e) {
-            logo = '';
-        }
-    }
-
-    if (!inGreeter)
-        syncGreeterPrefs({'accent-color': raw, 'system-menu-icon': logo});
+    const raw = masterSettings?.get_string('accent-color')?.trim().toLowerCase() || 'auto';
+    const logo = topbarSettings?.get_string('system-menu-icon') ?? '';
 
     if (raw && raw !== 'auto' && raw !== 'system' && raw !== 'default' && raw.startsWith('#'))
         return raw;

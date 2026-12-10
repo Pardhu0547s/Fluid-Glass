@@ -15,12 +15,10 @@ import { Dock } from './dock.js';
 import { Services } from './services.js';
 import { Integrations } from './integrations.js';
 
-import {
-  Extension,
-  gettext as _,
-} from 'resource:///org/gnome/shell/extensions/extension.js';
+import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { schemaId, SettingsKeys } from './preferences/keys.js';
+import {reportError} from '../report.js';
 
 const SERVICES_UPDATE_INTERVAL = 2500;
 
@@ -54,7 +52,7 @@ export default class FluidGlassDockExt extends Extension {
         let d_monitor = dc['monitor'] ?? {};
         for (let i = 0; i < Main.layoutManager.monitors.length; i++) {
           let m = Main.layoutManager.monitors[i];
-          if (m.x == dc_monitor['x'] && m.y == dc_monitor['y']) {
+          if (m.x == d_monitor['x'] && m.y == d_monitor['y']) {
             index = m.index;
             break;
           }
@@ -102,8 +100,11 @@ export default class FluidGlassDockExt extends Extension {
       dock.undock();
       dock.cancelAnimations();
       dock.destroyDash();
-      this.dock = null;
+      dock.struts?.destroy();
+      dock.dwell?.destroy();
+      dock.destroy();
     });
+    this.dock = null;
     this.docks = [];
   }
 
@@ -146,7 +147,9 @@ export default class FluidGlassDockExt extends Extension {
   _notifyOverviewLayout() {
     try {
       this._getOverviewControlsLayout()?.layout_changed?.();
-    } catch (_e) {}
+    } catch (_e) {
+        reportError('dock/extension.js FluidGlassDockExt._notifyOverviewLayout', _e);
+    }
   }
 
   _patchOverviewLayout() {
@@ -203,7 +206,9 @@ export default class FluidGlassDockExt extends Extension {
         glassExpand =
           (ext.getGlassSettings?.()?.get_int('dock-glass-expand') ?? 0) *
           scaleFactor;
-      } catch (_e) {}
+      } catch (_e) {
+          reportError('dock/extension.js FluidGlassDockExt._patchOverviewLayout', _e);
+      }
       const restingDockSpan = Math.ceil(
         iconSlot + pad + edgeDist + glassExpand + 10 * scaleFactor
       );
@@ -257,7 +262,9 @@ export default class FluidGlassDockExt extends Extension {
         this._origComputeWorkspacesBox;
       try {
         this._patchedControlsLayout.layout_changed?.();
-      } catch (_e) {}
+      } catch (_e) {
+          reportError('dock/extension.js FluidGlassDockExt._unpatchOverviewLayout', _e);
+      }
     }
     this._patchedControlsLayout = null;
     this._origComputeWorkspacesBox = null;
@@ -270,7 +277,9 @@ export default class FluidGlassDockExt extends Extension {
       if (!this.uuid) {
         this._customUuid = GLib.get_user_name();
       }
-    } catch (_e) {}
+    } catch (_e) {
+        reportError('dock/extension.js FluidGlassDockExt.enable', _e);
+    }
 
     this._timer = new Timer('loop timer');
     this._timer.initialize(3500);
@@ -297,6 +306,10 @@ export default class FluidGlassDockExt extends Extension {
 
     Main.overview.dash.__box = Main.overview.dash._box;
     this._showMainOverviewDash(false);
+    // The overview dash's icons are hidden while this dock replaces it, so
+    // their images may never be created; the shell's resize pass then reads
+    // a null icon. Resizing a hidden dash is pointless, so skip it.
+    Main.overview.dash._adjustIconSize = () => {};
     this._patchOverviewLayout();
     this.docks = [];
 
@@ -317,12 +330,11 @@ export default class FluidGlassDockExt extends Extension {
     this._updateShrink();
     this._updateIconResolution();
     this._updateStyle();
-    this._updateBlurredBackground();
 
     this._addEvents();
     this._queryDisplay();
 
-    console.log('fluid-glass dock enabled');
+    console.debug('fluid-glass dock enabled');
 
     this._loTimer.runOnce(() => {
       this.startUp();
@@ -343,7 +355,9 @@ export default class FluidGlassDockExt extends Extension {
     this._unloadConfig();
 
     this._unpatchOverviewLayout();
+    delete Main.overview.dash._adjustIconSize;
     this._showMainOverviewDash(true);
+    Main.overview.dash._queueRedisplay?.();
 
     this.destroyDocks();
     this.docks = [];
@@ -366,7 +380,7 @@ export default class FluidGlassDockExt extends Extension {
     this.icon_theme = null;
 
     Main.overview.fluidGlassDock = null;
-    console.log('fluid-glass dock disabled');
+    console.debug('fluid-glass dock disabled');
   }
 
   animate(settings = {}) {
@@ -440,7 +454,7 @@ export default class FluidGlassDockExt extends Extension {
         const contents = await loadFile(fn_config);
         this._config = JSON.parse(contents);
       } catch (err) {
-        console.log(err);
+        reportError('dock/extension.js:456', err);
       }
 
       {
@@ -479,7 +493,7 @@ export default class FluidGlassDockExt extends Extension {
             if (path.toLowerCase().endsWith('.svg')) {
               let file = Gio.File.new_for_path(`.config/fluid-glass-dock/${path}`);
               if (file.query_exists(null)) {
-                console.log(`loading icon ${file.get_path()}`);
+                console.debug(`loading icon ${file.get_path()}`);
                 this.icon_map_cache[k] = new Gio.FileIcon({ file: file });
               }
             }
@@ -493,14 +507,14 @@ export default class FluidGlassDockExt extends Extension {
             if (path.toLowerCase().endsWith('.svg')) {
               let file = Gio.File.new_for_path(`.config/fluid-glass-dock/${path}`);
               if (file.query_exists(null)) {
-                console.log(`loading icon ${file.get_path()}`);
+                console.debug(`loading icon ${file.get_path()}`);
                 this.app_map_cache[k] = new Gio.FileIcon({ file: file });
               }
             }
           });
         }
       } catch (err) {
-        console.log(err);
+        reportError('dock/extension.js:516', err);
       }
     }
 
@@ -537,7 +551,7 @@ export default class FluidGlassDockExt extends Extension {
         this
       );
     } catch (err) {
-      console.log(err);
+      reportError('dock/extension.js:553', err);
       this._interfaceSettings = null;
     }
 
@@ -554,7 +568,7 @@ export default class FluidGlassDockExt extends Extension {
             try {
               eval(value);
             } catch (err) {
-              console.log(err);
+              reportError('dock/extension.js:570', err);
             }
             this._settings.set_string('msg-to-ext', '');
           }
@@ -651,7 +665,6 @@ export default class FluidGlassDockExt extends Extension {
         case 'multi-monitor-preference':
           this._updateMultiMonitorPreference();
           break;
-        case 'icon-size':
         case 'preferred-monitor': {
           this._updateLayout();
           this.animate({ refresh: true });
@@ -667,10 +680,15 @@ export default class FluidGlassDockExt extends Extension {
           this.animate();
           break;
         }
-        case 'shrink-icons':
-        case 'icon-size': {
+        case 'shrink-icons': {
           this._updateShrink();
           this.animate();
+          break;
+        }
+        case 'icon-size': {
+          this._updateShrink();
+          this._updateLayout();
+          this.animate({ refresh: true });
           break;
         }
         case 'border-radius':
@@ -708,10 +726,6 @@ export default class FluidGlassDockExt extends Extension {
           break;
         }
         case 'background-color':
-        case 'blur-resolution':
-        case 'blur-background':
-          this.integrations.hookBms();
-          this._updateBlurredBackground();
           this._updateStyle();
           this._updateLayout();
           this.animate();
@@ -794,19 +808,12 @@ export default class FluidGlassDockExt extends Extension {
       'extensions-loaded',
       (manager) => {
         this.integrations.hookCompiz(true);
-        this.integrations.hookBms(true);
       },
       'extension-state-changed',
       (manager, extension) => {
         switch (extension.uuid) {
           case 'compiz-alike-magic-lamp-effect@hermes83.github.com':
             this.integrations.hookCompiz(extension.state == 1);
-            break;
-          case 'blur-my-shell@aunetx':
-            this.integrations.hookBms(extension.state == 1);
-            if (extension.state == 1) {
-              this.animate();
-            }
             break;
         }
       },
@@ -818,7 +825,6 @@ export default class FluidGlassDockExt extends Extension {
       () => {
         Main.overview.dash.last_child.visible = false;
         Main.overview.dash.opacity = 0;
-        this._updateBlurredBackground();
       },
       'monitors-changed',
       () => {
@@ -889,15 +895,6 @@ export default class FluidGlassDockExt extends Extension {
     global.stage.disconnectObject(this);
     St.TextureCache.get_default().disconnectObject(this);
     St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
-  }
-
-  _onKeyPressed(evt) {
-    this.docks.forEach((d) => {
-      if (d._list && d._list.visible) {
-        d._list.slideOut();
-      }
-    });
-    return Clutter.EVENT_PROPAGATE;
   }
 
   _onIconThemeChanged() {
@@ -991,32 +988,6 @@ export default class FluidGlassDockExt extends Extension {
       });
     });
     this.animate();
-  }
-
-  _updateBlurredBackground() {}
-
-  _getPreferredColorScheme() {
-    let scheme = 'light';
-
-    if (this._interfaceSettings) {
-      try {
-        scheme = this._interfaceSettings.get_string('color-scheme') || 'light';
-      } catch (err) {
-        console.log(err);
-      }
-    } else if (Main.panel?.has_style_pseudo_class?.('dark')) {
-      return 'dark';
-    }
-
-    if (scheme === 'prefer-dark') {
-      return 'dark';
-    }
-
-    if (scheme === 'default' && Main.panel?.has_style_pseudo_class?.('dark')) {
-      return 'dark';
-    }
-
-    return 'light';
   }
 
   _updateAnimationFPS() {
@@ -1141,7 +1112,6 @@ export default class FluidGlassDockExt extends Extension {
         ss.push(`background: rgba(${rgba});`);
       }
       styles.push(`#panelBox #panel {${ss.join(' ')}}`);
-      ss = [];
 
       if (this.topbar_foreground_color && this.topbar_foreground_color[3] > 0) {
         let rgba = this._style.rgba(this.topbar_foreground_color);

@@ -4,6 +4,7 @@ import Meta from 'gi://Meta';
 
 import { DockPosition } from './dock.js';
 import { isInRect, isOverlapRect } from './utils.js';
+import {reportError} from '../report.js';
 
 const DEBOUNCE_HIDE_TIMEOUT = 120;
 const PRESSURE_SENSE_DISTANCE = 40;
@@ -21,7 +22,7 @@ export let AutoHide = class {
     this._enabled = true;
     this._shown = true;
     this._dwell = 0;
-    console.log('autohide enabled');
+    console.debug('autohide enabled');
   }
 
   disable() {
@@ -42,7 +43,7 @@ export let AutoHide = class {
       }
     });
 
-    console.log('autohide disabled');
+    console.debug('autohide disabled');
   }
 
   _getScaleFactor() {
@@ -166,6 +167,7 @@ export let AutoHide = class {
         window._tracked = false;
       }
     } catch (err) {
+        reportError('dock/autohide.js _untrack', err);
     }
   }
 
@@ -258,6 +260,7 @@ export let AutoHide = class {
   }
 
   _checkHide() {
+    if (this.dock?._disposed) return;
     if (this._enabled) {
       if (this._checkOverlap()) {
         this.hide();

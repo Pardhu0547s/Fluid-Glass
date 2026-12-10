@@ -1,32 +1,34 @@
-# Fluid Glass for Linux 
+# Fluid Glass for Linux
 
-A unified **macOS Tahoe Fluid Glass** suite for GNOME:
-1. **Fluid Glass Unified Extension (`fluid-glass@pardhu0547s.github.io`)**: Combines a macOS Top Bar & floating Tahoe Control Center, real-time GLSL Liquid Glass Shaders (refraction & blur), and an animated magnification Dock.
-2. **Fluid Glass Settings App**: A standalone native GTK4 & Libadwaita desktop application to customize glass effects, presets, accent colors, dock animations, and layout on the fly.
-3. **Fluid Glass GTK & Shell Theme**: Translucent glass styling with specular highlights, rim reflections, and soft ambient shadows.
+A **liquid glass** desktop for GNOME, as one GNOME Shell extension
+(`fluid-glass@pardhu0547s.github.io`). It keeps your distribution's own GTK,
+shell and icon themes (Yaru on Ubuntu) and adds Apple-style glass on top:
+a top bar with a Control Center and Notification Center, glass menus,
+notifications and pop-ups, an app launcher and an animated dock.
 
 ---
 
 ## ✨ Features
 
-- **Floating Tahoe Control Center**:
-  - Direct floating glass modules with **zero opaque outer card** over your wallpaper.
-  - Authentic 6-row Tahoe layout: Wi-Fi (wide capsule), Now Playing (large 2×2 tile), Bluetooth & AirDrop (1×1 compact discs), Focus Mode (wide capsule), Stage Manager & Screen Mirroring (1×1 compact discs), Display & Sound sliders, and 4 circular action quick toggles (Dark Mode, Night Light, Screenshot, Airplane Mode).
-  - Luminous glass styling (`rgba(255, 255, 255, 0.22)`) with a 1.5px specular rim (`rgba(255, 255, 255, 0.45)`), drop shadow, inset top highlight, and electric blue (`#007aff`) active states.
-- **GLSL Liquid Glass Shader Engine**:
-  - Multi-pass Kawase blur and physical light refraction.
-  - Real-time dock glass backdrop with dynamic wallpaper adaptation.
-- **Fluid Animated Dock**:
-  - Smooth hover magnification and window dodging.
-  - Transparent base allowing the liquid glass shader to refract the desktop background.
-- **Native Extension Preferences (GTK4 + Libadwaita)**:
-  - Accessible directly via the Extensions app, Extension Manager, or `gnome-extensions prefs fluid-glass@pardhu0547s.github.io`.
-  - Switch presets in one click: **Tahoe Crystal (Recommended)**, **Deep Frosted Glass**, **Midnight Obsidian**, and **Electric Neon**.
-  - Custom accent color picker, real-time glass shader sliders, and component toggles.
+- **Live glass**: GPU shaders refract and frost whatever is behind each panel, every frame.
+- **Control Center**: GNOME's Quick Settings as separate floating glass tiles.
+- **Top-bar menus**: Wi-Fi, Bluetooth, battery and system menus as glass tiles.
+- **Notification Center**: notifications, calendar, weather and more as glass cards.
+- **App launcher**: a floating glass Applications window with search and folders.
+- **Dock**: magnification, autohide and window dodging on glass.
+- **Readable text**: text switches between light and dark from what is behind it; Menu Frost and Legibility settings.
+- **Settings window**: presets, accent colour, per-surface tint and frost, Reduce Motion and High Contrast support.
 
 ---
 
-## 🚀 Quick Install
+## Lock and login screens
+
+The glass effect and top bar stay active on the lock screen (the dock is
+paused while locked). The login screen is not supported.
+
+---
+
+## 🚀 Install
 
 ```bash
 git clone https://github.com/Pardhu0547s/Fluid-Glass.git
@@ -34,10 +36,10 @@ cd Fluid-Glass
 ./install.sh
 ```
 
-The installer will:
-1. Install the **Fluid Glass** extension to `~/.local/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io` and compile GSettings schemas.
-2. Install and apply the **MacTahoe Icon Theme** (`MacTahoe`, `MacTahoe-dark`, `MacTahoe-light`) to `~/.local/share/icons`.
-3. Install and apply the **Fluid Glass** GTK4 / Libadwaita, GNOME Shell, and Legacy Applications (GTK2, GTK3, and Flatpak) themes and icons.
+This installs the extension to
+`~/.local/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io`,
+compiles its settings schemas and enables it. Log out and back in to load it.
+`./install.sh --uninstall` removes it again.
 
 ---
 
@@ -52,11 +54,51 @@ gnome-extensions prefs fluid-glass@pardhu0547s.github.io
 
 ## 📦 Requirements
 
-- **Desktop**: GNOME Shell 45–51 (Wayland or X11, Fedora / Ubuntu / Arch / openSUSE)
-- **App Stack**: Python 3 with `PyGObject`, `GTK4`, and `Libadwaita` (preinstalled on standard GNOME desktops)
+- **Desktop**: GNOME Shell 51 (tested on Ubuntu, Wayland)
+- **Tools**: `glib-compile-schemas` (package `libglib2.0-bin`)
+
+---
+
+## 🧱 Project Layout
+
+```
+fluid-glass/              GNOME Shell extension (installed as fluid-glass@pardhu0547s.github.io)
+  extension.js            Entry point: starts/stops the three subsystems below, each isolated
+  presets.js              Glass presets + surface list, shared by Settings and the top-bar menu
+  prefs.js                Settings window (GTK4 / Libadwaita)
+  glassEngine.js          Starts the glass managers in glass/ (one failing manager never blocks the rest)
+  glass/                  Glass rendering, menus, pop-ups, notifications, app launcher, desktop widgets
+  topbar/                 Top bar, Control Center, Notification Center
+  dock/                   Animated magnifying dock
+  schemas/                GSettings schemas (one per subsystem + master switches)
+  shaders/                GLSL sources
+install.sh                Installs or removes the extension
+tests/                    Automated checks (see below)
+```
+
+---
+
+## 🧪 Testing
+
+```bash
+tests/run-all.sh            # everything (about 3 minutes)
+tests/run-all.sh --quick    # skip the headless GNOME Shell run
+```
+
+`run-all.sh` checks JavaScript syntax, that every import and runtime asset resolves (in the source
+tree **and** in the packed extension zip), strict schema compilation, the shell scripts, the gjs unit
+tests in `tests/unit.js`.
+
+The end-to-end run (`tests/run-headless.sh`) boots a private, headless GNOME Shell (its own dbus,
+dconf and data directories, so your session is untouched) with Fluid Glass enabled. It then opens the
+overview, app grid, every panel menu, quick settings, an OSD, a notification and the Settings window,
+applies every preset, toggles each subsystem, sets every settings key to a different valid value and
+back, and disables/enables the extension repeatedly while checking for leaked actors. Any JS error or
+GJS critical in the log fails the run. `FG_TEST_CONTROL=1 tests/run-headless.sh` runs the same
+scenario without Fluid Glass, as a baseline.
 
 ---
 
 ## 📄 License
 
-The combined work is licensed under **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. See [`COPYING`](file:///home/pavan/WorkSpace/Glass%20Theme/COPYING) and [`THIRD_PARTY_NOTICES.md`](file:///home/pavan/WorkSpace/Glass%20Theme/THIRD_PARTY_NOTICES.md) for full licensing details and third-party attribution.
+The combined work is licensed under **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. See [`COPYING`](COPYING) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for full licensing details and third-party attribution.

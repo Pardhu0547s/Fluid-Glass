@@ -45,6 +45,7 @@ export const FluidGlassBatteryMenu = GObject.registerClass({
             'changed', () => this._sync());
         this._profilesChangedId = this._profiles.connect(
             'changed', () => this._sync());
+        this.connect('destroy', () => this._release());
         this._sync();
     }
 
@@ -87,6 +88,7 @@ export const FluidGlassBatteryMenu = GObject.registerClass({
         });
         this._powerSourceItem.add_style_class_name('fluid-glass-battery-source');
         this.menu.addMenuItem(this._powerSourceItem);
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._profileHeading = new PopupMenu.PopupMenuItem(_('Power Mode'), {
             reactive: false,
@@ -154,7 +156,10 @@ export const FluidGlassBatteryMenu = GObject.registerClass({
         }
     }
 
-    destroy() {
+    // Runs on the 'destroy' signal, which also fires when the shell disposes
+    // the menu at logout without calling destroy(); otherwise late battery
+    // updates would reach the disposed menu.
+    _release() {
         this._disposed = true;
         if (this._batteryChangedId && this._battery)
             this._battery.disconnect(this._batteryChangedId);
@@ -166,6 +171,5 @@ export const FluidGlassBatteryMenu = GObject.registerClass({
         this._profiles?.destroy();
         this._battery = null;
         this._profiles = null;
-        super.destroy();
     }
 });

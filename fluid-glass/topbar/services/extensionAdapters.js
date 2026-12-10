@@ -8,6 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
 import {EXTENSION_ADAPTERS} from '../adapters/index.js';
+import {reportError} from '../../report.js';
 
 export const ExtensionAdapters = GObject.registerClass({
     GTypeName: 'FluidGlass_ExtensionAdapters',
@@ -92,6 +93,7 @@ export const ExtensionAdapters = GObject.registerClass({
             try {
                 Main.extensionManager?.disconnect(this._managerId);
             } catch (_e) {
+                reportError('topbar/services/extensionAdapters.js ExtensionAdapters.destroy', _e);
             }
             this._managerId = 0;
         }
@@ -197,6 +199,7 @@ export const ExtensionAdapters = GObject.registerClass({
             try {
                 record.settings.disconnect(id);
             } catch (_e) {
+                reportError('topbar/services/extensionAdapters.js ExtensionAdapters._closeRecord', _e);
             }
         }
         record.ids = [];

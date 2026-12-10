@@ -1,4 +1,4 @@
-import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, SwiftSpring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex } from './animation.js';
+import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, SwiftSpring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, motionAllowed } from './animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
@@ -9,7 +9,12 @@ import { BackdropGlass } from './rendering/backdropGlass.js';
 import { ContentLens } from './rendering/pipelines.js';
 import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
 import { UnpickableWidget, ensureGlassAllocated, resolveMonitorGeometry, getAllocatedSize, isActorValid, placeScreenGlass, resolveGlassOrigin, applyGlassScale, GLASS_SHADOW_MAX_RADIUS } from './actors.js';
-import { MENU_NO_ANIMATION, accentColors } from './shellVersion.js';
+import { accentColors } from './gnomeApi.js';
+
+// Separate-tile look for top-bar menus: how far a tile reaches around its
+// rows, and its corner radius (px).
+const TILE_OUTSET = 4;
+const TILE_RADIUS = 13;
 const SHADER_PADDING = 20;
 const SAMPLE_PER_ELEMENT = false;
 const MIN_MENU_SCALE = 0.5;
@@ -72,7 +77,6 @@ export class UIManager {
     _adaptiveInFlight;
     _styledActors;
     _hoverSignals = new Map();
-    _watchedMenuContainers = new Map();
     _pendingBackdropRoots = new Set();
     _backdropColored = new Set();
     _sampleColors = new Map();
@@ -347,10 +351,10 @@ export class UIManager {
             if (restored)
                 return;
             restored = true;
-            menu.close(MENU_NO_ANIMATION);
+            menu.close({animate: false});
             actor.opacity = opacity;
         };
-        menu.open(MENU_NO_ANIMATION);
+        menu.open({animate: false});
         actor.opacity = 0;
         this._restoreQuickSettings = restore;
         this._settleHeight(menu, height => {
@@ -455,6 +459,33 @@ export class UIManager {
         return `${this._keyPrefix}-${suffix}`;
     }
 
+    // Menus are text: like macOS, they always get some frost, so a busy
+    // window behind does not compete with the menu text. The minimum is the
+    // Menu Frost setting (0 = the glass exactly as configured).
+    _material() {
+        const frost = this._settings.settings_schema.has_key('glass-menu-frost')
+            ? this._settings.get_double('glass-menu-frost') : 0;
+        let blur = this._settings.get_int(this._key('blur-radius'));
+        let color = this._settings.get_string(this._key('tint-color'));
+        let strength = this._settings.get_double(this._key('tint-strength'));
+        blur = Math.max(blur, Math.round(24 * frost));
+        const minStrength = 0.36 * frost;
+        if (strength < minStrength) {
+            color = '#1c1c1e';
+            strength = minStrength;
+        }
+        return {blur, color, strength};
+    }
+
+    _applyMaterial() {
+        if (!this.glass)
+            return;
+        const {blur, color, strength} = this._material();
+        this.glass.setTintColor(...hexToColorArray(color));
+        this.glass.setTintStrength(strength);
+        this.glass.setBlurRadius(blur);
+    }
+
     _animationKey() {
         return `enable-${this._keyPrefix}-animation`;
     }
@@ -507,22 +538,8 @@ export class UIManager {
         connectSetting(this._key('animation-interval-ms'), () => {
             this._animationInterval = this._settings.get_int(this._key('animation-interval-ms'));
         });
-        connectSetting(this._key('tint-color'), () => {
-            if (this.glass) {
-                let colorArray = hexToColorArray(this._settings.get_string(this._key('tint-color')));
-                this.glass.setTintColor(...colorArray);
-            }
-        });
-        connectSetting(this._key('tint-strength'), () => {
-            if (this.glass) {
-                this.glass.setTintStrength(this._settings.get_double(this._key('tint-strength')));
-            }
-        });
-        connectSetting(this._key('blur-radius'), () => {
-            if (this.glass) {
-                this.glass.setBlurRadius(this._settings.get_int(this._key('blur-radius')));
-            }
-        });
+        for (const key of [this._key('tint-color'), this._key('tint-strength'), this._key('blur-radius'), 'glass-menu-frost'])
+            connectSetting(key, () => this._applyMaterial());
         connectSetting(this._key('brightness'), () => {
             if (this.glass) {
                 this.glass.setBrightness(this._settings.get_double(this._key('brightness')));
@@ -599,7 +616,6 @@ export class UIManager {
         this.menu?._boxPointer?.bin?.add_style_class_name?.('fluid-glass-transparent');
         this.animActor.add_style_class_name('fluid-glass-transparent');
         this.animActor.add_style_class_name('fluid-glass-menu-root');
-        this.animActor.add_style_class_name('fluid-glass-dark');
         this._menuXoffset = this._settings.get_int(this._key('x-offset'));
         this._menuYoffset = this._settings.get_int(this._key('y-offset'));
         this.animActor.translation_x = this._menuXoffset;
@@ -635,9 +651,7 @@ export class UIManager {
         else {
             Main.layoutManager.uiGroup.add_child(glass);
         }
-        let blurRadius = this._settings.get_int(this._key('blur-radius'));
-        let tintColorStr = this._settings.get_string(this._key('tint-color'));
-        let tintStrength = this._settings.get_double(this._key('tint-strength'));
+        const {blur: blurRadius, color: tintColorStr, strength: tintStrength} = this._material();
         let brightness = this._settings.get_double(this._key('brightness'));
         let contrast = this._settings.get_double(this._key('contrast'));
         let saturation = this._settings.get_double(this._key('saturation'));
@@ -659,7 +673,6 @@ export class UIManager {
             this._restackGlass();
             startSyncLoop(this._frameSignalSlot, this._frameSlot, {
                 alive: () => !!this.glass && this.targetActor.mapped,
-                honourFreeze: true,
                 errorTag: 'UIManager',
                 step: () => {
                     ensureGlassAllocated(this.glass);
@@ -685,7 +698,7 @@ export class UIManager {
                 }
             })
         });
-        this._watchMenuSubtree(this.menu.box);
+        this._watchNewRows(this.menu.box);
         this._signals.push({
             target: this.menu.actor,
             id: this.menu.actor.connect('notify::mapped', () => {
@@ -727,8 +740,78 @@ export class UIManager {
         let screenH = Math.max(1, monitor?.height ?? 1);
         if (!Number.isNaN(bgX) && !Number.isNaN(bgY) && w >= 1.0 && h >= 1.0)
             this._applyGlassBounds(this.glass, bgX, bgY, bgW, bgH, monitorX, monitorY, screenW, screenH);
+        this._syncTiles(monitorX, monitorY, scaleX);
         this._applyGlassScale(scaleX, scaleY);
         this.glass.syncSources();
+    }
+
+    // Top-bar menus are drawn as separate glass tiles, like the Control
+    // Center: each group of rows between two dividers gets its own rounded
+    // tile, and the dividers become gaps. Other menus stay one sheet.
+    _tileGroups() {
+        const box = this.menu?.box;
+        if (!box?.has_style_class_name?.('fluid-glass-system-menu-content'))
+            return null;
+        const groups = [];
+        let group = [];
+        for (const child of box.get_children()) {
+            if (!child.visible)
+                continue;
+            if (child.has_style_class_name?.('popup-separator-menu-item')) {
+                if (group.length)
+                    groups.push(group);
+                group = [];
+                continue;
+            }
+            group.push(child);
+        }
+        if (group.length)
+            groups.push(group);
+        return groups.length > 1 ? groups : null;
+    }
+
+    _syncTiles(monitorX, monitorY, scale) {
+        const groups = this._tileGroups();
+        const box = this.menu?.box;
+        if (!groups) {
+            if (this._tilesOn) {
+                this._tilesOn = false;
+                this.glass.setMultiRegionMode(false);
+                box?.remove_style_class_name('fluid-glass-tiles');
+            }
+            return;
+        }
+        if (!this._tilesOn) {
+            this._tilesOn = true;
+            this.glass.setMultiRegionMode(true);
+            box.add_style_class_name('fluid-glass-tiles');
+        }
+        const inset = TILE_OUTSET * scale;
+        const regions = [];
+        for (const group of groups) {
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            for (const actor of group) {
+                if (!actor.mapped)
+                    continue;
+                const r = actor.get_transformed_extents();
+                if (!(r.size.width > 0 && r.size.height > 0))
+                    continue;
+                x0 = Math.min(x0, r.origin.x);
+                y0 = Math.min(y0, r.origin.y);
+                x1 = Math.max(x1, r.origin.x + r.size.width);
+                y1 = Math.max(y1, r.origin.y + r.size.height);
+            }
+            if (!(x1 > x0 && y1 > y0))
+                continue;
+            regions.push({
+                x: x0 - inset - monitorX - SHADER_PADDING,
+                y: y0 - inset - monitorY - SHADER_PADDING,
+                w: x1 - x0 + 2 * inset + 2 * SHADER_PADDING,
+                h: y1 - y0 + 2 * inset + 2 * SHADER_PADDING,
+                cornerRadius: TILE_RADIUS * scale,
+            });
+        }
+        this.glass.setGlassRegions(regions);
     }
 
     _syncBgVisibility() {
@@ -861,49 +944,6 @@ export class UIManager {
         this._animateActorColor(actor, color, isInsensitive, 380, skipAnimations, batchStart);
     }
 
-    _syncSurfaceContrastClass(color) {
-        if (!this.animActor || !isActorValid(this.animActor))
-            return;
-        if (!color) {
-            this.animActor.remove_style_class_name('fluid-glass-light');
-            this.animActor.add_style_class_name('fluid-glass-dark');
-            return;
-        }
-        const useLightSurface = color === this._adaptiveConfig?.darkTextColor;
-        this.animActor.remove_style_class_name(useLightSurface ? 'fluid-glass-dark' : 'fluid-glass-light');
-        this.animActor.add_style_class_name(useLightSurface ? 'fluid-glass-light' : 'fluid-glass-dark');
-    }
-
-    _watchMenuSubtree(actor) {
-        if (!actor || !isActorValid(actor) || this._watchedMenuContainers.has(actor))
-            return;
-        if (actor instanceof St.Label || actor instanceof Clutter.Text || actor instanceof St.Icon)
-            return;
-        const addedId = actor.connect('child-added', (_a, child) => {
-            this._watchMenuSubtree(child);
-            this._queueNewTextColors();
-        });
-        const destroyId = actor.connect('destroy', () => {
-            this._watchedMenuContainers.delete(actor);
-        });
-        this._watchedMenuContainers.set(actor, [addedId, destroyId]);
-        for (const child of actor.get_children?.() ?? [])
-            this._watchMenuSubtree(child);
-    }
-
-    _unwatchMenuSubtree() {
-        for (const [actor, ids] of this._watchedMenuContainers.entries()) {
-            if (isActorValid(actor)) {
-                for (const id of ids) {
-                    try {
-                        actor.disconnect(id);
-                    } catch (_e) {}
-                }
-            }
-        }
-        this._watchedMenuContainers.clear();
-    }
-
     _clearAdaptiveStyles() {
         for (const [actor, originalStyle] of this._styledActors.entries()) {
             adaptiveColorTweener.cancel(actor);
@@ -915,7 +955,6 @@ export class UIManager {
         this._backdropColored.clear();
         this._sampleColors.clear();
         this._sharedColor = null;
-        this._syncSurfaceContrastClass(null);
         this._disconnectHoverWatchers();
     }
 
@@ -1127,7 +1166,6 @@ export class UIManager {
                 this._sharedColor = colorMap.get(placeholder) ?? null;
                 if (this._sharedColor !== null) {
                     this._awaitingOpenColors = false;
-                    this._syncSurfaceContrastClass(this._sharedColor);
                     this._colorNewText();
                 }
                 return;
@@ -1135,10 +1173,8 @@ export class UIManager {
             this._applyAdaptiveColorMap(colorMap, skipAnimations);
             if (colorMap.size > 0) {
                 this._awaitingOpenColors = false;
-                if (!this._adaptiveConfig.samplePerElement) {
+                if (!this._adaptiveConfig.samplePerElement)
                     this._sharedColor = colorMap.values().next().value ?? null;
-                    this._syncSurfaceContrastClass(this._sharedColor);
-                }
             }
         })
             .catch(e => {
@@ -1160,15 +1196,14 @@ export class UIManager {
         let themeNode = actor.get_theme_node();
         let startColor = themeNode.get_foreground_color();
         let targetRgb = hexToRgb(targetHexColor);
+        const darkText = (0.2126 * targetRgb.r + 0.7152 * targetRgb.g + 0.0722 * targetRgb.b) < 128;
         let targetAlpha = isInsensitive ? 0.5 : 1.0;
         let startAlpha = startColor.alpha / 255.0;
-        const isLightText = (targetRgb.r * 0.299 + targetRgb.g * 0.587 + targetRgb.b * 0.114) > 140;
-        const shadowCss = (actor instanceof St.Label || actor instanceof Clutter.Text)
-            ? (isLightText ? ' text-shadow: 0 1px 3px rgba(0, 0, 0, 0.46);' : ' text-shadow: none;')
-            : '';
         const apply = (r, g, b, a) => {
             const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};${shadowCss}`);
+            // Dark text gets no shadow: the theme's dark shadow is meant
+            // for light text and only smudges dark text.
+            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};${darkText ? ' text-shadow: none;' : ''}`);
         };
         if (skipAnimations) {
             adaptiveColorTweener.cancel(actor);
@@ -1191,7 +1226,7 @@ export class UIManager {
             this._tickId = 0;
         }
         this._endMorph();
-        if (!this._enableAnimation || !St.Settings.get().enable_animations) {
+        if (!this._enableAnimation || !motionAllowed()) {
             showMenuAtRest(this.glass, this.animActor);
             return;
         }
@@ -1467,11 +1502,31 @@ export class UIManager {
         this._releaseGlass();
     }
 
+    // New rows can appear anywhere in the menu, not only at its top level:
+    // the Wi-Fi network list rebuilds its rows inside a nested section.
+    // Watch every container so new rows get the menu's text colour at once.
+    _watchNewRows(actor) {
+        this._rowWatched ??= new Set();
+        if (!actor?.connectObject || this._rowWatched.has(actor))
+            return;
+        this._rowWatched.add(actor);
+        actor.connectObject(
+            'child-added', (_parent, child) => {
+                this._watchNewRows(child);
+                this._queueNewTextColors();
+            },
+            'destroy', () => this._rowWatched?.delete(actor),
+            this);
+        actor.get_children().forEach(child => this._watchNewRows(child));
+    }
+
     _disconnectEffectSources() {
-        this._unwatchMenuSubtree();
         for (let sig of this._signals)
             sig.target.disconnect(sig.id);
         this._signals = [];
+        for (const actor of this._rowWatched ?? [])
+            actor.disconnectObject(this);
+        this._rowWatched = null;
         if (this._tickId) {
             removeFrameTicker(this._tickId);
             this._tickId = 0;
@@ -1501,8 +1556,6 @@ export class UIManager {
         if (!this._actorDestroyed && this.animActor) {
             this.animActor.remove_style_class_name('fluid-glass-transparent');
             this.animActor.remove_style_class_name('fluid-glass-menu-root');
-            this.animActor.remove_style_class_name('fluid-glass-light');
-            this.animActor.remove_style_class_name('fluid-glass-dark');
             this.animActor.translation_x = 0;
             this.animActor.translation_y = 0;
             this.animActor.set_scale(1.0, 1.0);
@@ -1522,7 +1575,7 @@ export class UIManager {
         if (!this._actorDestroyed && this.menu.actor) {
             this.menu.actor.opacity = 255;
             if (this.menu.isOpen) {
-                this.menu.close(MENU_NO_ANIMATION);
+                this.menu.close({animate: false});
             }
         }
     }
