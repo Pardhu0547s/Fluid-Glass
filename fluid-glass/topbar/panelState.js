@@ -1,16 +1,10 @@
 import {PanelAdapter} from './gnome/panelAdapter.js';
 import {reportError} from '../core/report.js';
+import {isActorValid} from '../glass/actors.js';
 
-function _isAlive(actor) {
-    if (!actor)
-        return false;
-    try {
-        void actor.visible;
-        return true;
-    } catch (_e) {
-        return false;
-    }
-}
+// Whether the widget still exists, checked without touching a destroyed one
+// (reading any property of a destroyed widget makes GNOME log an error).
+const _isAlive = isActorValid;
 
 export class PanelSnapshot {
     constructor() {

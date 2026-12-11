@@ -11,6 +11,7 @@ import {PanelController} from './topbar/panelController.js';
 import {GlassEngine} from './glass/engine.js';
 import FluidGlassDockExt from './dock/extension.js';
 import {initGlassResources} from './glass/glassEffect.js';
+import {LoginWallpaper} from './core/loginWallpaper.js';
 
 const SCHEMA = 'org.gnome.shell.extensions.fluid-glass';
 const TAG = '[FluidGlass]';
@@ -65,6 +66,13 @@ export default class FluidGlassExtension extends Extension {
 
         initGlassResources(this.path, this._glassSettings, console);
 
+        // On the login screen (only after `sudo ./login-screen.sh --install`)
+        // the user's wallpaper goes behind the login box.
+        if (Main.sessionMode.isGreeter) {
+            this._loginWallpaper = new LoginWallpaper(this.path);
+            this._loginWallpaper.enable();
+        }
+
         // Order matters: the glass managers scan the panel's menus when they
         // start, so the top bar must be in place first.
         this._subsystems = {
@@ -90,7 +98,7 @@ export default class FluidGlassExtension extends Extension {
             },
             dock: {
                 key: 'enable-dock',
-                allowed: () => !Main.sessionMode.isLocked,
+                allowed: () => !Main.sessionMode.isLocked && !Main.sessionMode.isGreeter,
                 start: () => new DockSubsystem(this),
                 enable: s => s.enable(),
                 stop: s => s.disable(),
@@ -104,7 +112,8 @@ export default class FluidGlassExtension extends Extension {
         }
 
         // Locking and unlocking switch the session mode without disabling us;
-        // re-check what may run (the dock stops while locked).
+        // re-check what may run (the dock stops while locked and on the
+        // login screen).
         this._sessionModeId = Main.sessionMode.connect('updated', () => {
             for (const name of Object.keys(this._subsystems))
                 this._sync(name);
@@ -117,6 +126,8 @@ export default class FluidGlassExtension extends Extension {
     // only those visual subsystems run; the dock (which launches apps) is
     // stopped through the `updated` handler in enable(),
     // and nothing that accepts input or exposes user data stays active.
+    // It also declares `gdm`, used only when an administrator installs it for
+    // the login screen with login-screen.sh; there the dock never starts.
     disable() {
         if (this._sessionModeId) {
             Main.sessionMode.disconnect(this._sessionModeId);
@@ -130,6 +141,8 @@ export default class FluidGlassExtension extends Extension {
         for (const name of Object.keys(this._subsystems ?? {}).reverse())
             this._stop(name);
         this._subsystems = null;
+        this._loginWallpaper?.disable();
+        this._loginWallpaper = null;
         this._master = null;
         this._glassSettings = null;
         this._topbarSettings = null;

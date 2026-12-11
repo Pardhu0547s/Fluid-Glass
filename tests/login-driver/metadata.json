@@ -1,0 +1,7 @@
+{
+  "uuid": "fg-login-test-driver@local",
+  "name": "Fluid Glass login-screen test driver",
+  "description": "Checks Fluid Glass on a headless login screen; tests only.",
+  "shell-version": ["51"],
+  "session-modes": ["gdm"]
+}

@@ -218,7 +218,10 @@ export class NotificationManager {
         targetActor.add_style_class_name('fluid-glass-transparent');
         // Same opening spring as the Control Center, growing from the corner
         // by the clock; GNOME's own slide/fade still runs alongside it.
-        this._stopBannerSpring = springIn(targetActor, 1.0, 0.0);
+        // Grow from the top edge, at the side the banner is aligned to.
+        const align = this.tray.bannerAlignment;
+        const pivotX = align === Clutter.ActorAlign.START ? 0.0 : align === Clutter.ActorAlign.END ? 1.0 : 0.5;
+        this._stopBannerSpring = springIn(targetActor, pivotX, 0.0);
         if (this.tray._bannerBin) {
             this._originalBannerOffset = this.tray._bannerBin.translation_y;
             this.tray._bannerBin.translation_y = this._originalBannerOffset + this._notificationYOffset;
@@ -571,16 +574,15 @@ export class NotificationManager {
         let themeNode = actor.get_theme_node();
         let startColor = themeNode.get_foreground_color();
         let targetRgb = hexToRgb(targetHexColor);
-        const darkText = (0.2126 * targetRgb.r + 0.7152 * targetRgb.g + 0.0722 * targetRgb.b) < 128;
         const apply = (r, g, b, a) => {
             const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            // Dark text gets no shadow: the theme's dark shadow is meant
+            // No text shadow at all (it blurs the letters); the theme's dark shadow was meant
             // for light text and only smudges dark text.
-            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};${darkText ? ' text-shadow: none;' : ''}`);
+            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba}; text-shadow: none;`);
         };
         if (skipAnimations) {
             adaptiveColorTweener.cancel(actor);
-            actor.set_style(`${stylePrefix}color: ${targetHexColor}; -st-icon-foreground-color: ${targetHexColor};${darkText ? ' text-shadow: none;' : ''}`);
+            actor.set_style(`${stylePrefix}color: ${targetHexColor}; -st-icon-foreground-color: ${targetHexColor}; text-shadow: none;`);
             return;
         }
         const startRgb = { r: startColor.red, g: startColor.green, b: startColor.blue };

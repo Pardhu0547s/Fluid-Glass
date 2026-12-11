@@ -635,6 +635,16 @@
       <summary>Menu frost</summary>
       <description>Minimum blur and dark tint for menus, so text stays readable over busy windows (0 = menus use the glass exactly as configured; 1 = strongly frosted). The dock and other glass are not affected.</description>
     </key>
+    <key name="menu-tiles" type="b">
+      <default>true</default>
+      <summary>Separate menu tiles</summary>
+      <description>Top-bar menus (Wi-Fi, Bluetooth, app icons and the others) are drawn as separate glass tiles, one per group of rows, like the Control Center. Off: each menu is one merged glass sheet.</description>
+    </key>
+    <key name="glass-dark" type="b">
+      <default>true</default>
+      <summary>Dark glass</summary>
+      <description>Glass that carries text (menus, panels, dialogs, notifications, the login and lock screens) gets a dark, frosted backing that keeps text readable on any wallpaper. Off: the glass looks exactly as the preset and sliders set it, for example fully clear.</description>
+    </key>
     <key name="glass-legibility" type="d">
       <range min="0.0" max="1.0"/>
       <default>0.5</default>
@@ -1316,6 +1326,14 @@
       <default>0.22</default>
       <range min="0.0" max="0.85"/>
       <summary>LaunchWindow dark glass tint strength</summary>
+    </key>
+    <key name="launchwindow-saturation" type="d">
+      <default>1.2</default>
+      <summary>Applications window saturation</summary>
+    </key>
+    <key name="launchwindow-brightness" type="d">
+      <default>0.96</default>
+      <summary>Applications window brightness</summary>
     </key>
     <key name="launchwindow-custom-order" type="as">
       <default>[]</default>

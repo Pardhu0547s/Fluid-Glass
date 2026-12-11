@@ -10,7 +10,7 @@ import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.j
 import { BackdropGlass } from './rendering/backdropGlass.js';
 import { ContentLens } from './rendering/pipelines.js';
 import { ensureGlassAllocated, isActorValid } from './actors.js';
-import { startSyncLoop, stopStageLoop, hexToColorArray, RectTween, RectSpring } from './animation.js';
+import { startSyncLoop, stopStageLoop, hexToColorArray, RectTween, RectSpring, Spring, stepMenuSpring, motionAllowed } from './animation.js';
 import { isCancelled } from './workers/workerProcess.js';
 import { AdaptiveTextColor, sanitizeColorPreference } from './contrastSampler.js';
 const PINNED_EXTRA_WIDTH = 80;
@@ -24,7 +24,6 @@ const SETTLE_MS = 400;
 const SHADER_PADDING = 20;
 const SHADOW_MARGIN = 60;
 const FADE_MS = 150;
-const OPEN_SCALE = 1.06;
 const SHAPE_MS = 220;
 const TICK_MS = 50;
 const HINT_OPACITY = 178;
@@ -228,6 +227,7 @@ export class Launcher {
         if (!root)
             return;
         this._root = null;
+        this._pop = null;
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
         this._ticker?.stop();
         this._ticker = null;
@@ -337,12 +337,28 @@ export class Launcher {
         const rest = [panel.x, panel.y, w, h];
         const now = GLib.get_monotonic_time();
         if (!this._shapeStarted) {
+            // Opens with the same spring as the menus and the Control Center:
+            // the panel and its glass grow together from the centre.
             this._shapeStarted = true;
-            const grow = (OPEN_SCALE - 1) / 2;
-            this._shape.start([rest[0] - w * grow, rest[1] - h * grow, w * OPEN_SCALE, h * OPEN_SCALE], rest, now);
+            this._shape.start(rest, rest, now);
+            panel.set_pivot_point(0.5, 0.5);
+            if (motionAllowed()) {
+                const spring = new Spring(120, 22, 1.0);
+                spring.target = 1;
+                this._pop = {spring, last: now};
+            }
         }
         let x, y, gw, gh;
-        if (this._spring) {
+        if (this._pop) {
+            const frame = stepMenuSpring(this._pop.spring, (now - this._pop.last) / 1000);
+            this._pop.last = now;
+            const k = frame.stopped ? 1 : frame.scale;
+            panel.set_scale(k, k);
+            [x, y, gw, gh] = [rest[0] + w * (1 - k) / 2, rest[1] + h * (1 - k) / 2, w * k, h * k];
+            if (frame.stopped)
+                this._pop = null;
+        }
+        else if (this._spring) {
             this._spring.setTarget(rest, now);
             [x, y, gw, gh] = this._spring.rect(now);
         }
@@ -355,7 +371,9 @@ export class Launcher {
         glass.set_size(root.width, root.height);
         glass.setResolution(root.width, root.height);
         glass.setGlassGeometry(x - p, y - p, gw + p * 2, gh + p * 2);
-        const clip = [x - panel.x, y - panel.y, gw, gh];
+        // While the panel itself is scaling, it shows whole; otherwise it is
+        // clipped to the glass shape (which springs when results change).
+        const clip = this._pop ? [0, 0, w, h] : [x - panel.x, y - panel.y, gw, gh];
         panel.set_clip(clip[0], clip[1], clip[2], clip[3]);
         this._stepSwitch(now, [x, y, gw, gh], clip);
         this._keepTicking();
@@ -364,7 +382,7 @@ export class Launcher {
     }
 
     _shapeRemaining(nowUs) {
-        if (this._switch)
+        if (this._pop || this._switch)
             return TICK_MS;
         if (this._spring)
             return this._spring.settled() ? 0 : TICK_MS;

@@ -12,3 +12,6 @@ Thumbs.db
 # Build output (published as release artifacts, never committed)
 *.zip
 tests/last-run*.log
+
+# Copied in by login-screen.sh on the machine that runs it
+fluid-glass/login-wallpaper

@@ -39,7 +39,7 @@ const SIZES_KEY = 'control-center-control-sizes';
 
 const DEFAULT_ORDER = Object.freeze([
     'wifi', 'network', 'media', 'bluetooth', 'airdrop', 'stage-manager',
-    'screen-mirroring', 'dark-mode', 'screenshot', 'focus', 'display', 'sound',
+    'screen-mirroring', 'dark-mode', 'dark-glass', 'screenshot', 'focus', 'display', 'sound',
 ]);
 
 const DEFAULT_SIZES = Object.freeze({
@@ -50,6 +50,7 @@ const DEFAULT_SIZES = Object.freeze({
     'stage-manager': 'small',
     'screen-mirroring': 'small',
     'dark-mode': 'small',
+    'dark-glass': 'small',
     screenshot: 'small',
     focus: 'wide',
     airplane: 'small',
@@ -170,6 +171,7 @@ export const ControlCenter = GObject.registerClass({
         } catch (_e) {
             this._settings = null;
         }
+        this._addDarkGlassOnce();
 
         if (this._settings) {
             this._settingsIds.push(
@@ -235,6 +237,9 @@ export const ControlCenter = GObject.registerClass({
         }
         for (const s of [this._iface, this._notif, this._color].filter(Boolean))
             this._gsettingsIds.push([s, s.connect('changed', () => this._requestSync())]);
+        const glassSettings = this._darkGlassSettings();
+        if (glassSettings)
+            this._gsettingsIds.push([glassSettings, glassSettings.connect('changed::glass-dark', () => this._requestSync())]);
         const appSystem = Shell.AppSystem.get_default();
         this._serviceIds.push([appSystem,
             appSystem.connect('installed-changed', () => this._requestSync())]);
@@ -308,6 +313,10 @@ export const ControlCenter = GObject.registerClass({
             _('Dark Mode'),
             () => this._iface.set_string('color-scheme',
                 this._darkTile.checked ? 'prefer-dark' : 'default'));
+        this._darkGlassTile = this._tile(
+            this._tahoeIcon('tahoe-dark-glass-symbolic.svg', 'weather-clear-night-symbolic'),
+            _('Dark Glass'),
+            () => this._darkGlassSettings()?.set_boolean('glass-dark', this._darkGlassTile.checked));
         const screenshot = this._tile(
             this._tahoeIcon('tahoe-screenshot-symbolic.svg', 'screenshot-selection-symbolic'),
             _('Screenshot'), () => {
@@ -371,6 +380,7 @@ export const ControlCenter = GObject.registerClass({
             ['stage-manager', stageManager, _('Stage Manager'), wide],
             ['screen-mirroring', mirroring, _('Screen Mirroring'), wide],
             ['dark-mode', this._darkTile, _('Dark Mode'), wide],
+            ['dark-glass', this._darkGlassTile, _('Dark Glass'), wide],
             ['screenshot', screenshot, _('Screenshot'), wide],
             ['focus', this._focusTile, _('Focus'), wide],
             ['airplane', this._airplaneTile, shellText('Airplane Mode'), wide],
@@ -948,6 +958,27 @@ export const ControlCenter = GObject.registerClass({
         return Boolean(this._settings?.settings_schema?.has_key(key));
     }
 
+    // The glass settings, when they have the Dark Glass switch.
+    _darkGlassSettings() {
+        const glass = this._extension?.getGlassSettings?.() ?? null;
+        return glass?.settings_schema?.has_key('glass-dark') ? glass : null;
+    }
+
+    // Dark Glass was added after people arranged their Control Center: put
+    // the tile next to Dark Mode once (removing it in Edit Controls sticks).
+    _addDarkGlassOnce() {
+        const FLAG = 'control-center-dark-glass-added';
+        if (!this._hasKey(ORDER_KEY) || !this._hasKey(FLAG) || this._settings.get_boolean(FLAG))
+            return;
+        const order = this._settings.get_strv(ORDER_KEY);
+        if (!order.includes('dark-glass')) {
+            const at = order.indexOf('dark-mode');
+            order.splice(at >= 0 ? at + 1 : order.length, 0, 'dark-glass');
+            this._settings.set_strv(ORDER_KEY, order);
+        }
+        this._settings.set_boolean(FLAG, true);
+    }
+
     _controlOrder() {
         let order = this._localOrder ?? [...DEFAULT_ORDER];
         if (this._hasKey(ORDER_KEY))
@@ -1172,6 +1203,9 @@ export const ControlCenter = GObject.registerClass({
 
             const dark = this._iface.get_string('color-scheme') === 'prefer-dark';
             this._setTile('dark-mode', true, dark, '');
+            const glassSettings = this._darkGlassSettings();
+            this._setTile('dark-glass', Boolean(glassSettings),
+                glassSettings?.get_boolean('glass-dark') ?? false, '');
             const dnd = !this._notif.get_boolean('show-banners');
             this._setTile('focus', true, dnd, dnd ? _('On') : '');
 

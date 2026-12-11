@@ -27,6 +27,30 @@ function highContrast() {
     }
 }
 
+// Dark glass (the `glass-dark` setting, on by default). Glass that carries
+// text (everything but the dock and the top bar) keeps at least this much
+// frost and a dark tint, whatever preset is chosen, so text stays readable
+// over busy backgrounds; Menu Frost raises it further. Off, the glass is drawn
+// exactly as the preset and sliders set it.
+const NO_TEXT_SURFACES = new Set(['dock', 'top-bar']);
+// Glass without text that still follows Dark Glass, for a consistent look.
+const DARK_WITHOUT_TEXT = new Set(['dock']);
+const READABLE_BLUR = 16;
+const READABLE_TINT = 0.22;
+// Below the floor the glass is dimmed with a neutral dark tint (like macOS's
+// dark menus) rather than lightened, which would wash out light text.
+const READABLE_TINT_COLOR = [0.11, 0.11, 0.12];
+// How strongly text glass is pushed away from middle grey (shader `readability`).
+const READABLE_EXPAND = 1.0;
+
+// Dark Glass is read from the glass settings even by glass created with other
+// settings (the top bar's, the dock's), so every surface follows the switch.
+let _darkGlassSource = null;
+
+export function setDarkGlassSource(settings) {
+    _darkGlassSource = settings?.settings_schema?.has_key('glass-dark') ? settings : null;
+}
+
 export class GlassRenderer {
     passes;
     pipelines;
@@ -47,6 +71,13 @@ export class GlassRenderer {
 
     constructor(params) {
         this._repaint = params.repaint;
+        this._carriesText = !NO_TEXT_SURFACES.has(params.outline ?? 'panel-menu');
+        this._followsDark = this._carriesText || DARK_WITHOUT_TEXT.has(params.outline);
+        this._darkSettings = params.settings?.settings_schema?.has_key('glass-dark')
+            ? params.settings : _darkGlassSource;
+        this._darkId = 0;
+        if (this._followsDark && this._darkSettings)
+            this._darkId = this._darkSettings.connect('changed::glass-dark', () => this._applyDarkGlass());
         this.passes = new RenderPasses();
         this.pipelines = new ShaderPipelines(params.logger, params.shapeTexture ?? false);
         this.blur = new BlurRenderer(this.pipelines, this.passes, () => this._repaint());
@@ -54,6 +85,11 @@ export class GlassRenderer {
         this.geometry = new GlassGeometry(this.uniforms.values);
         this.material = new MaterialSettings(params.settings, this.uniforms, this.blur, () => this._repaintIfDirty());
         this.material.initialize();
+        // Text surfaces start at the readability floor even before their
+        // owner sets a material.
+        if (this._followsDark)
+            this.setTintStrength(0);
+        this._applyDarkGlass();
         if (params.settings && params.outline) {
             this._outline = new OutlineBinding(params.settings, params.outline, () => this._applyOutline());
             this._outline.initialize();
@@ -129,6 +165,10 @@ export class GlassRenderer {
 
     cleanup() {
         renderers.delete(this);
+        if (this._darkId) {
+            this._darkSettings?.disconnect(this._darkId);
+            this._darkId = 0;
+        }
         this._shapeTexture = null;
         this._boundLayerTex = null;
         this._boundShapeTex = null;
@@ -208,23 +248,57 @@ export class GlassRenderer {
         this.blur.setBlurMethod(method);
     }
 
+    // Whether this glass gets the dark, readable backing right now.
+    get _darkGlass() {
+        if (!this._followsDark)
+            return false;
+        try {
+            return this._darkSettings ? this._darkSettings.get_boolean('glass-dark') : true;
+        } catch {
+            return true;
+        }
+    }
+
+    _applyDarkGlass() {
+        this.uniforms.set('readability', this._carriesText && this._darkGlass ? READABLE_EXPAND : 0.0);
+        this._applyBlur();
+        this._applyTint();
+    }
+
     setBlurRadius(radius) {
-        this.blur.setBlurRadius(radius);
+        this._baseBlur = radius;
+        this._applyBlur();
+    }
+
+    _applyBlur() {
+        const radius = this._baseBlur ?? 24;
+        this.blur.setBlurRadius(this._darkGlass ? Math.max(radius, READABLE_BLUR) : radius);
         this._repaintIfDirty();
     }
 
     setTintColor(r, g, b) {
+        this._tintColor = [r, g, b];
+        this._applyTint();
+    }
+
+    _applyTint() {
+        const strength = this._baseTint ?? 0;
+        const floored = this._darkGlass && strength < READABLE_TINT;
+        const [r, g, b] = floored ? READABLE_TINT_COLOR : (this._tintColor ?? [1, 1, 1]);
+        let tint = floored ? READABLE_TINT : strength;
+        if (highContrast())
+            tint = Math.max(tint, HIGH_CONTRAST_TINT);
         this.uniforms.set('tint_r', r);
         this.uniforms.set('tint_g', g);
         this.uniforms.set('tint_b', b);
+        this.uniforms.set('tint_strength', tint);
         this._repaintIfDirty();
     }
 
     setTintStrength(strength) {
         this._baseTint = strength;
         renderers.add(this);
-        this.uniforms.set('tint_strength', highContrast() ? Math.max(strength, HIGH_CONTRAST_TINT) : strength);
-        this._repaintIfDirty();
+        this._applyTint();
     }
 
     setCornerRadius(radius) {

@@ -35,6 +35,7 @@ const CLOCK_STYLE_CLASS = 'fluid-glass-clock-button';
 const STRUCTURAL_KEYS = new Set([
     'hide-activities',
     'clock-on-right',
+    'notification-position',
     'show-system-menu',
     'system-menu-icon',
     'show-active-app',
@@ -138,10 +139,7 @@ export class PanelController {
 
         this._fullscreenReveal.enable();
 
-        if (this._settingBool('clock-on-right', true))
-            this._notifications.apply();
-        else
-            this._notifications.restore();
+        this._applyBannerPosition();
 
         if (!this._topBarGlass && this._extension?.getGlassSettings) {
             try {
@@ -202,12 +200,21 @@ export class PanelController {
         if (this._settingBool('clock-on-right', true)) {
             dateMenu?.add_style_class_name(CLOCK_STYLE_CLASS);
             this._moveClockRight();
-            this._notifications.apply();
         } else {
             dateMenu?.remove_style_class_name(CLOCK_STYLE_CLASS);
             this._moveClockHome();
-            this._notifications.restore();
         }
+        this._applyBannerPosition();
+    }
+
+    // Notification banners: top centre (Ubuntu's default) or top right, under
+    // the clock (only when the clock is on the right).
+    _applyBannerPosition() {
+        if (this._settingBool('clock-on-right', true) &&
+            this._settingString('notification-position', 'center') === 'right')
+            this._notifications.apply();
+        else
+            this._notifications.restore();
     }
 
     _moveClockRight() {

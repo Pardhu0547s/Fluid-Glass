@@ -60,6 +60,8 @@ uniform float brightness;
 uniform float contrast;
 uniform float saturation;
 uniform float legibility;
+// Text surfaces only (0 elsewhere): see `readability` below.
+uniform float readability;
 
 uniform float dock_x;
 uniform float dock_y;
@@ -740,6 +742,19 @@ void main() {
 
     vec3 insideBaseColor = mix(refracted, activeTint, activeBaseStrength);
     insideBaseColor = mix(insideBaseColor, vec3(tint_r, tint_g, tint_b), tint_strength);
+    // Readability (like macOS vibrancy): on glass that carries text, push the
+    // brightness away from the middle grey where neither light nor dark text
+    // reads well. Bright glass gets brighter, dark glass darker, smoothly; the
+    // pivot (0.47 encoded, about 0.19 linear) is where the adaptive text
+    // switches between light and dark. The push fades out towards black and
+    // white, so dark glass stays translucent instead of turning solid black.
+    if (readability > 0.0) {
+        float l = dot(insideBaseColor, vec3(0.2126, 0.7152, 0.0722));
+        float d = l - 0.47;
+        float reach = d < 0.0 ? 0.47 : 0.53;
+        float target = clamp(l + d * readability * (1.0 - abs(d) / reach), 0.0, 1.0);
+        insideBaseColor = clamp(insideBaseColor * (target / max(l, 0.001)), 0.0, 1.0);
+    }
 
     vec3 baseColor = insideBaseColor;
 

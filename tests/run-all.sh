@@ -57,6 +57,12 @@ fi
 if ! ${QUICK}; then
     step "Headless GNOME Shell end-to-end run"
     run "headless shell" bash -c "'${REPO}/tests/run-headless.sh' 60 >'${TMP}/headless.out' 2>&1; rc=\$?; '${REPO}/tests/summarize.sh'; exit \$rc"
+
+    step "Glass and open animation on every surface"
+    run "glass audit" bash -c "FG_TEST_AUDIT=1 FG_TEST_UBUNTU=1 '${REPO}/tests/run-headless.sh' 200 >'${TMP}/audit.out' 2>&1; rc=\$?; grep -E 'AUDIT|FAIL' '${TMP}/audit.out' | sed 's/.*\\[FG-TEST\\] //'; exit \$rc"
+
+    step "Headless login screen (GDM mode)"
+    run "login screen" bash -c "'${REPO}/tests/run-login-screen.sh' >'${TMP}/login.out' 2>&1 || { tail -20 '${TMP}/login.out'; exit 1; }"
 fi
 
 echo

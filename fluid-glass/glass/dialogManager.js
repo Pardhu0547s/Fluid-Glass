@@ -1,11 +1,16 @@
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as DateMenu from 'resource:///org/gnome/shell/ui/dateMenu.js';
+import * as UnlockDialog from 'resource:///org/gnome/shell/ui/unlockDialog.js';
+import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {attachGlass, attachMultiRegionGlass} from './glassEffect.js';
 import {AdaptiveClassContrast} from './contrastSampler.js';
 import {isActorValid} from './actors.js';
+import {springIn} from './animation.js';
 import {reportError} from '../core/report.js';
 
 function findByStyleClass(root, className, out = []) {
@@ -31,6 +36,7 @@ export class DialogManager {
         this._watchedContainers = new Map();
         this._taggedActors = new Set();
         this._scheduledModals = new WeakSet();
+        this._springs = new Map();
         this._pendingIdles = new Set();
         this._groupSignals = [];
         this._settingsSignals = [];
@@ -69,6 +75,29 @@ export class DialogManager {
                 this._watchUiGroupChild(child);
         }
 
+        // Lock screen: like the login screen, the wallpaper stays sharp behind
+        // the glass password box (GNOME normally blurs and dims it heavily).
+        this._lockInjection = new InjectionManager();
+        this._lockInjection.overrideMethod(UnlockDialog.UnlockDialog.prototype, '_updateBackgroundEffects',
+            original => function () {
+                original.call(this);
+                for (const widget of this._backgroundGroup?.get_children?.() ?? []) {
+                    const blur = widget.get_effect?.('blur');
+                    if (blur)
+                        blur.enabled = false;
+                }
+            });
+        Main.screenShield?._dialog?._updateBackgroundEffects?.();
+
+        // Screenshot tool (Print key): glass under its toolbar.
+        const shot = Main.screenshotUI;
+        if (shot?._panel && isActorValid(shot._panel)) {
+            let root = shot._panel;
+            while (root.get_parent() && root.get_parent() !== shot)
+                root = root.get_parent();
+            this._attachUiSurface(shot._panel, root);
+        }
+
         if (this._settings) {
             const keys = [
                 'panel-menu-blur-radius',
@@ -84,6 +113,29 @@ export class DialogManager {
                     this._settings.connect(`changed::${key}`, () => this._syncThemeSettings())
                 );
             }
+        }
+    }
+
+    // Plays the Fluid Glass open spring (the same as the top-bar menus and the
+    // Control Center) on a surface that has just appeared.
+    _popIn(actor, pivotX = 0.5, pivotY = 0.5) {
+        this._springs.get(actor)?.();
+        this._springs.set(actor, springIn(actor, pivotX, pivotY));
+    }
+
+    _stopPop(actor) {
+        this._springs.get(actor)?.();
+        this._springs.delete(actor);
+    }
+
+    // A menu grows from the side its arrow points to (its source).
+    _menuPivot(menu) {
+        const align = menu._arrowAlignment ?? 0.5;
+        switch (menu._arrowSide) {
+        case St.Side.BOTTOM: return [align, 1];
+        case St.Side.LEFT: return [0, align];
+        case St.Side.RIGHT: return [1, align];
+        default: return [align, 0];
         }
     }
 
@@ -236,14 +288,18 @@ export class DialogManager {
         const destroyIds = [
             [dialog, dialog.connect('destroy', () => this._detachActor(dialog))],
             [dialog, dialog.connect('notify::mapped', () => {
-                if (dialog.mapped)
+                if (dialog.mapped) {
                     adaptive.start(true);
-                else
+                    this._popIn(dialog);
+                } else {
                     adaptive.stop(false);
+                }
             })],
         ];
-        if (dialog.mapped)
+        if (dialog.mapped) {
             adaptive.start(true);
+            this._popIn(dialog);
+        }
         if (modalActor !== dialog) {
             destroyIds.push([
                 modalActor,
@@ -326,6 +382,15 @@ export class DialogManager {
         if (menu instanceof PopupMenu.PopupMenu) {
             if (this._uiPopups.has(menu))
                 return;
+            // Menus from outside the top bar (the window menu, dock and app
+            // menus) get their glass right away: GNOME often opens them in
+            // the same moment it creates them. Top-bar menus are styled after
+            // they are created, so those wait until the shell is idle.
+            if (!(menu.sourceActor instanceof PanelMenu.Button) && isActorValid(menu.box) &&
+                !this._isOwnedPopupMenu(menu)) {
+                this._attachUiPopup(menu);
+                return;
+            }
             const idleId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
                 this._pendingIdles.delete(idleId);
                 if (!isActorValid(child) || !isActorValid(menu.actor) || !isActorValid(menu.box))
@@ -417,20 +482,26 @@ export class DialogManager {
             adaptiveClasses[1]
         );
         const openId = menu.connect?.('open-state-changed', (_m, isOpen) => {
-            if (isOpen)
+            if (isOpen) {
                 adaptive.start(true);
-            else
+                this._popIn(menu.box, ...this._menuPivot(menu));
+            } else {
                 adaptive.stop(false);
+            }
         });
-        if (menu.isOpen || (menu.actor.visible && menu.actor.mapped))
+        if (menu.isOpen || (menu.actor.visible && menu.actor.mapped)) {
             adaptive.start(true);
+            // Menus that GNOME opens in the same moment it creates them (the
+            // window menu) are already open when this runs.
+            this._popIn(menu.box, ...this._menuPivot(menu));
+        }
         const destroyIds = [
             [menu.actor, menu.actor.connect('destroy', () => this._detachStyledEntry(this._uiPopups, menu))],
             [menu.box, menu.box.connect('destroy', () => this._detachStyledEntry(this._uiPopups, menu))],
         ];
         if (openId)
             destroyIds.push([menu, openId]);
-        this._uiPopups.set(menu, {handle, adaptive, adaptiveClasses, destroyIds, styledActors});
+        this._uiPopups.set(menu, {handle, adaptive, adaptiveClasses, destroyIds, styledActors, popActor: menu.box});
     }
 
     _attachUiSurface(surfaceActor, rootActor) {
@@ -456,21 +527,25 @@ export class DialogManager {
         const destroyIds = [
             [surfaceActor, surfaceActor.connect('destroy', () => this._detachStyledEntry(this._uiSurfaces, surfaceActor))],
             [surfaceActor, surfaceActor.connect('notify::mapped', () => {
-                if (surfaceActor.mapped)
+                if (surfaceActor.mapped) {
                     adaptive.start(true);
-                else
+                    this._popIn(surfaceActor);
+                } else {
                     adaptive.stop(false);
+                }
             })],
         ];
-        if (surfaceActor.mapped)
+        if (surfaceActor.mapped) {
             adaptive.start(true);
+            this._popIn(surfaceActor);
+        }
         if (rootActor !== surfaceActor) {
             destroyIds.push([
                 rootActor,
                 rootActor.connect('destroy', () => this._detachStyledEntry(this._uiSurfaces, surfaceActor)),
             ]);
         }
-        this._uiSurfaces.set(surfaceActor, {handle, adaptive, adaptiveClasses, destroyIds, styledActors});
+        this._uiSurfaces.set(surfaceActor, {handle, adaptive, adaptiveClasses, destroyIds, styledActors, popActor: surfaceActor});
     }
 
     _detachStyledEntry(map, key) {
@@ -478,6 +553,8 @@ export class DialogManager {
         if (!entry)
             return;
         map.delete(key);
+        if (entry.popActor)
+            this._stopPop(entry.popActor);
         for (const [actor, id] of entry.destroyIds) {
             if (!actor)
                 continue;
@@ -711,6 +788,7 @@ export class DialogManager {
         if (!entry)
             return;
         this._handles.delete(actor);
+        this._stopPop(actor);
         if (entry.destroyIds) {
             for (const [target, id] of entry.destroyIds) {
                 if (target && isActorValid(target)) {
@@ -746,6 +824,17 @@ export class DialogManager {
     }
 
     cleanup() {
+        for (const stop of this._springs.values())
+            stop();
+        this._springs.clear();
+        this._lockInjection?.clear();
+        this._lockInjection = null;
+        const unlock = Main.screenShield?._dialog;
+        if (unlock?._backgroundGroup) {
+            for (const widget of unlock._backgroundGroup.get_children())
+                widget.get_effect?.('blur')?.set_enabled(true);
+            unlock._updateBackgroundEffects?.();
+        }
         for (const sourceId of this._pendingIdles)
             try { GLib.Source.remove(sourceId); } catch (_e) {
                 reportError('glass/dialogManager.js DialogManager.cleanup', _e);

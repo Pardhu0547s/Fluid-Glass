@@ -534,7 +534,6 @@ export class OsdManager {
         let startColor = themeNode.get_foreground_color();
         let startBgColor = themeNode.get_background_color();
         let targetRgb = hexToRgb(targetHexColor);
-        const darkText = (0.2126 * targetRgb.r + 0.7152 * targetRgb.g + 0.0722 * targetRgb.b) < 128;
         let isProgressBar = actor.has_style_class_name('level');
         let trackTargetRgb = targetRgb;
         if (isProgressBar) {
@@ -562,9 +561,9 @@ export class OsdManager {
                 return;
             }
             const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            // Dark text gets no shadow: the theme's dark shadow is meant
+            // No text shadow at all (it blurs the letters); the theme's dark shadow was meant
             // for light text and only smudges dark text.
-            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};${darkText ? ' text-shadow: none;' : ''}`);
+            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba}; text-shadow: none;`);
         };
         if (skipAnimations) {
             adaptiveColorTweener.cancel(actor);

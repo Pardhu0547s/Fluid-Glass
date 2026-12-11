@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
 import { BackdropGlass } from './rendering/backdropGlass.js';
+import { setDarkGlassSource } from './rendering/glassRenderer.js';
 import { hexToColorArray, startSyncLoop, stopStageLoop } from './animation.js';
 import {
     ensureGlassAllocated,
@@ -23,6 +24,7 @@ export function initGlassResources(extensionPath, settings, logger) {
     _defaultExtensionPath = extensionPath;
     _defaultSettings = settings;
     _defaultLogger = logger;
+    setDarkGlassSource(settings);
 }
 
 export function getDefaultExtensionPath() {
@@ -247,6 +249,10 @@ function parentGlassActor(glass, targetActor) {
         container = Main.screenShield._lockDialogGroup;
     } else if (Main.layoutManager.screenShieldGroup?.contains?.(targetActor)) {
         container = Main.layoutManager.screenShieldGroup;
+    } else if (Main.screenshotUI?.contains?.(targetActor)) {
+        // The screenshot tool paints its frozen screenshot first; the glass
+        // goes inside it (it covers the whole stage) so it refracts that.
+        container = Main.screenshotUI;
     }
 
     if (targetActor === container) {

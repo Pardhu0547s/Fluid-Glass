@@ -15,6 +15,7 @@ import { accentColors } from './gnomeApi.js';
 // rows, and its corner radius (px).
 const TILE_OUTSET = 4;
 const TILE_RADIUS = 13;
+const TILED_MENU_CLASSES = ['fluid-glass-system-menu-content', 'fluid-glass-extra-status-menu-content'];
 const SHADER_PADDING = 20;
 const SAMPLE_PER_ELEMENT = false;
 const MIN_MENU_SCALE = 0.5;
@@ -745,12 +746,17 @@ export class UIManager {
         this.glass.syncSources();
     }
 
-    // Top-bar menus are drawn as separate glass tiles, like the Control
-    // Center: each group of rows between two dividers gets its own rounded
-    // tile, and the dividers become gaps. Other menus stay one sheet.
+    // Top-bar menus (our own and app icons' menus) are drawn as separate
+    // glass tiles, like the Control Center: each group of rows between two
+    // dividers gets its own rounded tile, and the dividers become gaps. The
+    // "menu-tiles" setting merges them back into one sheet. Other menus
+    // always stay one sheet.
     _tileGroups() {
         const box = this.menu?.box;
-        if (!box?.has_style_class_name?.('fluid-glass-system-menu-content'))
+        if (!box || !TILED_MENU_CLASSES.some(cls => box.has_style_class_name?.(cls)))
+            return null;
+        if (this._settings?.settings_schema?.has_key('menu-tiles') &&
+            !this._settings.get_boolean('menu-tiles'))
             return null;
         const groups = [];
         let group = [];
@@ -1196,14 +1202,13 @@ export class UIManager {
         let themeNode = actor.get_theme_node();
         let startColor = themeNode.get_foreground_color();
         let targetRgb = hexToRgb(targetHexColor);
-        const darkText = (0.2126 * targetRgb.r + 0.7152 * targetRgb.g + 0.0722 * targetRgb.b) < 128;
         let targetAlpha = isInsensitive ? 0.5 : 1.0;
         let startAlpha = startColor.alpha / 255.0;
         const apply = (r, g, b, a) => {
             const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            // Dark text gets no shadow: the theme's dark shadow is meant
+            // No text shadow at all (it blurs the letters); the theme's dark shadow was meant
             // for light text and only smudges dark text.
-            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba};${darkText ? ' text-shadow: none;' : ''}`);
+            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba}; text-shadow: none;`);
         };
         if (skipAnimations) {
             adaptiveColorTweener.cancel(actor);

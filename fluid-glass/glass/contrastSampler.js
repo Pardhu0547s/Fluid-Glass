@@ -14,7 +14,9 @@ import {reportError} from '../core/report.js';
 import {clamp} from '../core/math.js';
 
 const DARK_BG_MAX_LUMA = 0.13;
-const NEUTRAL_BG_LUMA = 0.28;
+// Where light (#f5f5f7) and dark (#1d1d1f) text read equally well: below it
+// light text has more contrast, above it dark text does (WCAG luminance).
+const NEUTRAL_BG_LUMA = 0.19;
 const LIGHT_BG_MIN_LUMA = 0.38;
 const LUMA_HYSTERESIS = 0.03;
 const BACKDROP_COVERS_GLASS_ALPHA = 190;
@@ -257,7 +259,7 @@ export function subscribeContrastEvents(listener) {
 export function decideUseDarkText(luminance, preference = 'auto', prevUseDarkText = null) {
     const luma = clamp(luminance, 0, 1);
     const hc = isHighContrast();
-    let pivot = hc ? 0.24 : NEUTRAL_BG_LUMA;
+    let pivot = hc ? 0.18 : NEUTRAL_BG_LUMA;
     if (preference === 'dark' || preference === true)
         pivot = hc ? 0.17 : DARK_BG_MAX_LUMA;
     else if (preference === 'light')

@@ -31,7 +31,8 @@ magnifying dock. It keeps your own GTK, shell and icon themes.
    ./install.sh
    ```
 
-   This copies the extension to
+   It asks for your password once, to set up the login screen as well (see
+   below). This copies the extension to
    `~/.local/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io`,
    compiles its settings and enables it.
 
@@ -56,6 +57,24 @@ gnome-extensions disable fluid-glass@pardhu0547s.github.io
 gnome-extensions enable fluid-glass@pardhu0547s.github.io
 ```
 
+## The login screen
+
+`./install.sh` also puts Fluid Glass on the login screen: your wallpaper, the
+glass top bar and a glass password box. That part changes system files, so
+it asks for your password once. To install without it:
+
+```bash
+./install.sh --no-login-screen
+```
+
+The login screen keeps the settings and wallpaper you had when you last ran
+`./install.sh`; run it again after changing them. To take it off the login
+screen only:
+
+```bash
+sudo ./login-screen.sh --remove
+```
+
 ## Settings
 
 Open the settings window from the **Extensions** app, or run:
@@ -63,6 +82,12 @@ Open the settings window from the **Extensions** app, or run:
 ```bash
 gnome-extensions prefs fluid-glass@pardhu0547s.github.io
 ```
+
+**Separate Tiles** (Fluid Glass menu and Settings) shows top-bar menus, app icon menus included, as separate glass tiles or merges each into one sheet.
+
+**Dark Glass** switches between dark, frosted glass that keeps text readable on
+any wallpaper and fully clear glass. It is a tile in the Control Center, a
+switch in the Fluid Glass menu and in Settings.
 
 Useful settings: presets, accent colour, **Menu Frost** and **Legibility**
 (for easier reading on busy wallpapers), tint per surface, dock size and
@@ -81,6 +106,7 @@ Get the newer version (`git pull`, or a fresh copy of the folder), run
 ```
 
 Then log out and back in.
+This removes it from the login screen too.
 
 ## If something looks wrong
 

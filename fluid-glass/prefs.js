@@ -387,6 +387,12 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 value: this.sGlass.get_double('dock-saturation') || 1.5,
                 onChange: v => setAll('saturation', k => this.sGlass.set_double(k, Number(v.toFixed(2)))),
             });
+            this._switchRow(groupShaders, this.sGlass, 'glass-dark',
+                _('Dark Glass'),
+                _('Dark, frosted glass behind text (menus, panels, dialogs, login and lock screen) so it reads on any wallpaper. Off: the glass is exactly as set below, e.g. fully clear'));
+            this._switchRow(groupShaders, this.sGlass, 'menu-tiles',
+                _('Separate Menu Tiles'),
+                _('Top-bar menus (Wi-Fi, Bluetooth, app icons…) as separate glass tiles like the Control Center. Off: one merged glass sheet per menu'));
             this._scaleRow(groupShaders, {
                 title: _('Menu Frost'),
                 subtitle: _('Frost behind menus so their text stays readable over busy windows (0 = clear)'),
@@ -759,6 +765,18 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         page.add(groupClock);
         this._switchRow(groupClock, this.sLintel, 'clock-on-right',
             _('Clock on Right'), null);
+        if (this._hasKey(this.sLintel, 'notification-position')) {
+            const positions = [['center', _('Top Centre (like Ubuntu)')], ['right', _('Top Right, under the Clock')]];
+            const positionRow = new Adw.ComboRow({
+                title: _('Notification Position'),
+                subtitle: _('Where notification banners appear'),
+                model: Gtk.StringList.new(positions.map(p => p[1])),
+            });
+            positionRow.selected = Math.max(0, positions.findIndex(p => p[0] === this.sLintel.get_string('notification-position')));
+            positionRow.connect('notify::selected', row =>
+                this.sLintel.set_string('notification-position', positions[row.selected][0]));
+            groupClock.add(positionRow);
+        }
         this._switchRow(groupClock, this.sLintel, 'clock-show-weekday',
             _('Show Weekday'), null);
         this._switchRow(groupClock, this.sLintel, 'clock-show-seconds',

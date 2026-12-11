@@ -16,7 +16,9 @@ notifications and pop-ups, an app launcher and an animated dock.
 - **Notification Center**: notifications, calendar, weather and more as glass cards.
 - **App launcher**: a floating glass Applications window with search and folders.
 - **Dock**: magnification, autohide and window dodging on glass.
+- **Dark Glass**: one switch (Control Center tile, Fluid Glass menu or Settings) between dark, frosted glass that keeps text readable on any wallpaper and fully clear glass.
 - **Readable text**: text switches between light and dark from what is behind it; Menu Frost and Legibility settings.
+- **Login and lock screens**: your wallpaper (sharp, not blurred), the glass top bar and a glass password box on both (set up by `./install.sh`, which asks for your password once; skip with `--no-login-screen`).
 - **Settings window**: presets, accent colour, per-surface tint and frost, Reduce Motion and High Contrast support.
 
 ---
@@ -24,7 +26,8 @@ notifications and pop-ups, an app launcher and an animated dock.
 ## Lock and login screens
 
 The glass effect and top bar stay active on the lock screen (the dock is
-paused while locked). The login screen is not supported.
+paused while locked). `./install.sh` also sets up the login screen; see
+[INSTALL.md](INSTALL.md#the-login-screen).
 
 ---
 
@@ -38,8 +41,9 @@ cd Fluid-Glass
 
 This installs the extension to
 `~/.local/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io`,
-compiles its settings schemas and enables it. Log out and back in to load it.
-`./install.sh --uninstall` removes it again.
+compiles its settings schemas, enables it and sets up the login screen (asking
+for your password once; `--no-login-screen` skips that). Log out and back in to
+load it. `./install.sh --uninstall` removes it again.
 
 ---
 
@@ -76,6 +80,7 @@ fluid-glass/                The GNOME Shell extension (installed as fluid-glass@
   shaders/                  GLSL sources
   icons/                    Extension and distribution-logo icons
 install.sh                  Installs or removes the extension
+login-screen.sh             Puts Fluid Glass on the login screen (run by install.sh)
 tests/                      Automated checks (see below)
 INSTALL.md                  Install and usage guide
 ```

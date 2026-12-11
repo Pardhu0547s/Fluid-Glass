@@ -372,9 +372,8 @@ export class ThemeManager {
         lines.push(`#panel.fluid-glass .fluid-glass-battery-percentage { color: rgb(${fg}) !important; }`);
         lines.push(`.fluid-glass-control-center-icon { color: rgb(${fg}) !important; }`);
 
-        const shadow = !useDarkFg
-            ? '0 1px 2px rgba(0, 0, 0, 0.34)'
-            : 'none';
+        // No shadows on top-bar text and icons: they blur the letters.
+        const shadow = 'none';
         lines.push(`#panel.fluid-glass { text-shadow: ${shadow}; }`);
         lines.push(`#panel.fluid-glass StIcon { icon-shadow: ${shadow}; }`);
 
@@ -412,7 +411,7 @@ export class ThemeManager {
 
         for (const [cls, col, sh] of [
             [SECTION_DARK_CLASS, darkFg, 'none'],
-            [SECTION_LIGHT_CLASS, lightFg, '0 1px 2px rgba(0, 0, 0, 0.34)'],
+            [SECTION_LIGHT_CLASS, lightFg, 'none'],
         ]) {
             lines.push(`#panel.fluid-glass .${cls}, #panel.fluid-glass .${cls} .panel-button, #panel.fluid-glass .${cls} .panel-button StLabel, #panel.fluid-glass .${cls} .panel-button .fluid-glass-active-app, #panel.fluid-glass .${cls} .fluid-glass-system-logo-glyph, #panel.fluid-glass .${cls} .fluid-glass-system-logo-silhouette, #panel.fluid-glass .${cls} .system-status-icon, #panel.fluid-glass .${cls} StIcon, #panel.fluid-glass .${cls} .clock-display-box .clock, #panel.fluid-glass .${cls} .fluid-glass-battery-percentage, #panel.fluid-glass .${cls} .fluid-glass-control-center-icon { color: rgb(${col}) !important; text-shadow: ${sh}; }`);
             lines.push(`#panel.fluid-glass .${cls} StIcon { icon-shadow: ${sh}; }`);

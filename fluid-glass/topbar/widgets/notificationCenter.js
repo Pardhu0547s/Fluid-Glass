@@ -158,6 +158,13 @@ export class FluidGlassNotificationCenter {
             can_focus: true,
             visible: false,
         });
+        // At logout GNOME destroys this overlay before the extension is
+        // disabled; stop the text-colour sampler then, so it never reads the
+        // destroyed widgets.
+        this._root.connect('destroy', () => {
+            this._open = false;
+            this._adaptive?.stop(false);
+        });
         this._column = new St.BoxLayout({
             name: 'lintelNotificationCenter',
             style_class: 'fluid-glass-notification-center',

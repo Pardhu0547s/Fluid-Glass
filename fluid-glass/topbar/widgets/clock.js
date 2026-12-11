@@ -71,6 +71,12 @@ export class FluidGlassClock {
             style_class: 'clock fluid-glass-clock',
             y_align: Clutter.ActorAlign.CENTER,
         });
+        // At logout GNOME destroys the panel before the extension; stop
+        // ticking then so the timer never writes to a destroyed label.
+        this._label.connect('destroy', () => {
+            this._stopTicker();
+            this._label = null;
+        });
         const idx = box.get_children().indexOf(native);
         box.insert_child_at_index(this._label, idx);
         native.hide();

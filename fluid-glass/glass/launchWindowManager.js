@@ -15,13 +15,12 @@ import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extensi
 
 import { BackdropGlass } from './rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from './actors.js';
-import { startSyncLoop, stopStageLoop, RectTween } from './animation.js';
+import { startSyncLoop, stopStageLoop, RectTween, Spring, stepMenuSpring, springIn, motionAllowed } from './animation.js';
 import {reportError} from '../core/report.js';
 
 const SHADER_PADDING = 20;
 const SHADOW_MARGIN = 60;
 const CORNER_RADIUS = 28.0;
-const OPEN_SCALE = 0.96;
 const SHAPE_MS = 180;
 const OPEN_FADE_MS = 170;
 const CLOSE_FADE_MS = 130;
@@ -164,6 +163,8 @@ export class LaunchWindow {
             'launchwindow-height-scale',
             'launchwindow-blur-radius',
             'launchwindow-tint-strength',
+            'launchwindow-saturation',
+            'launchwindow-brightness',
         ];
         for (const key of watchKeys) {
             this._settingsIds.push(
@@ -205,7 +206,8 @@ export class LaunchWindow {
         }
         if (!this.isOpen())
             return;
-        if (key === 'launchwindow-blur-radius' || key === 'launchwindow-tint-strength') {
+        if (['launchwindow-blur-radius', 'launchwindow-tint-strength',
+            'launchwindow-saturation', 'launchwindow-brightness'].includes(key)) {
             this._applyMaterial();
             return;
         }
@@ -522,6 +524,21 @@ export class LaunchWindow {
 
         root.add_child(panel);
         root.add_child(popupLayer);
+
+        // Glass under the launcher's own right-click menus and dialogs.
+        const floatGlass = new BackdropGlass({
+            extensionPath: this._path,
+            settings: this._settings,
+            logger: this._logger,
+            owner: 'launcherMenu',
+            outline: 'launcher',
+        });
+        floatGlass.setPadding(SHADER_PADDING);
+        floatGlass.setIsDock(false);
+        floatGlass.setShadowMaxRadius(SHADOW_MARGIN - 10);
+        floatGlass.hide();
+        root.insert_child_below(floatGlass, popupLayer);
+        this._floatGlass = floatGlass;
         Main.layoutManager.uiGroup.add_child(root);
 
         this._root = root;
@@ -2194,6 +2211,15 @@ export class LaunchWindow {
             duration: 110,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
+        // Grows out of the item it was opened from.
+        if (fixedCoords) {
+            this._popFloating(menu, 0, 0);
+        } else {
+            const [ax, ay] = anchorActor.get_transformed_position();
+            const [aw] = anchorActor.get_transformed_size();
+            const pivotX = Math.max(0, Math.min(1, (ax + aw / 2 - this._root.x - mx) / Math.max(1, menuW)));
+            this._popFloating(menu, pivotX, my < ay - this._root.y ? 1 : 0);
+        }
     }
 
     _toggleOptionsMenu() {
@@ -2589,6 +2615,7 @@ export class LaunchWindow {
         const cx = Math.round(this._panel.x + (this._panel.width - cw) / 2);
         const cy = Math.round(this._panel.y + Math.max(36, (this._panel.height - ch) * 0.36));
         card.set_position(cx, cy);
+        this._popFloating(card, 0.5, 0.5);
     }
 
     _openDisableAutoSortModal(onConfirm) {
@@ -2878,9 +2905,23 @@ export class LaunchWindow {
         glass.setTintStrength(tint);
         glass.setBlurRadius(blur);
         glass.setCornerRadius(CORNER_RADIUS);
-        glass.setBrightness(0.96);
+        const saturation = this._settings.get_double('launchwindow-saturation');
+        const brightness = this._settings.get_double('launchwindow-brightness');
+        glass.setBrightness(brightness);
         glass.setContrast(1.04);
-        glass.setSaturation(1.20);
+        glass.setSaturation(saturation);
+
+        // Right-click menus and dialogs use the same glass as the window
+        // (Dark Glass adds the frosted backing when it is on).
+        const floatGlass = this._floatGlass;
+        if (floatGlass) {
+            floatGlass.setTintColor(0.09, 0.10, 0.16);
+            floatGlass.setTintStrength(tint);
+            floatGlass.setBlurRadius(blur);
+            floatGlass.setBrightness(brightness);
+            floatGlass.setContrast(1.04);
+            floatGlass.setSaturation(saturation);
+        }
     }
 
     _syncGlass() {
@@ -2898,18 +2939,32 @@ export class LaunchWindow {
         const now = GLib.get_monotonic_time();
 
         if (!this._shapeStarted) {
+            // Opens with the same spring as the menus and the Control Center:
+            // the window and its glass grow together from the centre.
             this._shapeStarted = true;
-            const shrink = (1.0 - OPEN_SCALE) / 2;
-            this._shape.start(
-                [rest[0] + w * shrink, rest[1] + h * shrink, w * OPEN_SCALE, h * OPEN_SCALE],
-                rest,
-                now
-            );
+            this._shape.start(rest, rest, now);
+            panel.set_pivot_point(0.5, 0.5);
+            if (motionAllowed()) {
+                const spring = new Spring(120, 22, 1.0);
+                spring.target = 1;
+                this._pop = {spring, last: now};
+            }
         } else {
             this._shape.setTarget(rest, now);
         }
 
-        const [x, y, gw, gh] = this._shape.rect(now);
+        let x, y, gw, gh;
+        if (this._pop) {
+            const frame = stepMenuSpring(this._pop.spring, (now - this._pop.last) / 1000);
+            this._pop.last = now;
+            const k = frame.stopped ? 1 : frame.scale;
+            panel.set_scale(k, k);
+            [x, y, gw, gh] = [rest[0] + w * (1 - k) / 2, rest[1] + h * (1 - k) / 2, w * k, h * k];
+            if (frame.stopped)
+                this._pop = null;
+        } else {
+            [x, y, gw, gh] = this._shape.rect(now);
+        }
         const p = SHADER_PADDING;
 
         glass.set_position(0, 0);
@@ -2920,11 +2975,48 @@ export class LaunchWindow {
         this._keepTicking();
         ensureGlassAllocated(glass);
         glass.syncSources();
+        this._syncFloatGlass();
+    }
+
+    // Keeps the glass under the open right-click menu or dialog (if any).
+    _syncFloatGlass() {
+        const glass = this._floatGlass;
+        const root = this._root;
+        if (!glass || !root)
+            return;
+        const target = [this._activeMenu, this._activeModal].find(a => a && isActorValid(a) && a.mapped);
+        const [tw, th] = target ? target.get_transformed_size() : [0, 0];
+        if (!target || !(tw >= 1) || !(th >= 1)) {
+            if (glass.visible)
+                glass.hide();
+            return;
+        }
+        const [rx, ry] = root.get_transformed_position();
+        const [tx, ty] = target.get_transformed_position();
+        const scale = target.width > 0 ? tw / target.width : 1;
+        const radius = target.get_theme_node().get_border_radius(St.Corner.TOPLEFT) * scale;
+        const p = SHADER_PADDING;
+        glass.set_position(0, 0);
+        glass.set_size(root.width, root.height);
+        glass.setResolution(root.width, root.height);
+        glass.setGlassGeometry(tx - rx - p, ty - ry - p, tw + p * 2, th + p * 2);
+        glass.setCornerRadius(Math.min(radius, tw / 2, th / 2));
+        glass.opacity = target.get_paint_opacity();
+        if (!glass.visible)
+            glass.show();
+        ensureGlassAllocated(glass);
+        glass.syncSources();
+    }
+
+    // Opens a menu or dialog with the shared spring.
+    _popFloating(actor, pivotX, pivotY) {
+        this._stopFloatSpring?.();
+        this._stopFloatSpring = springIn(actor, pivotX, pivotY);
     }
 
     _keepTicking() {
         const ticker = this._ticker;
-        const left = this._shape.remaining(GLib.get_monotonic_time());
+        const left = this._pop ? TICK_MS : this._shape.remaining(GLib.get_monotonic_time());
         if (!ticker || ticker.is_playing() || left <= 0)
             return;
         ticker.set_duration(Math.ceil(left) + TICK_MS);
@@ -3003,6 +3095,11 @@ export class LaunchWindow {
 
         const root = this._root;
         const glass = this._glass;
+        const floatGlass = this._floatGlass;
+        this._stopFloatSpring?.();
+        this._stopFloatSpring = null;
+        this._pop = null;
+        this._floatGlass = null;
         this._root = null;
         this._glass = null;
         this._panel = null;
@@ -3025,6 +3122,7 @@ export class LaunchWindow {
 
         root?.remove_all_transitions?.();
         glass?.cleanup?.();
+        floatGlass?.cleanup?.();
         if (root && isActorValid(root))
             root.destroy();
     }

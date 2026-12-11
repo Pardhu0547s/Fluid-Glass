@@ -83,6 +83,8 @@ for (const preset of PRESETS) {
             }
         }
         eq(master.get_string('glass-preset'), preset.id, 'glass-preset');
+        for (const [key, value] of Object.entries(preset.optics ?? {}))
+            near(glass.get_double(key), value, key, 1e-6);
         if (preset.controlCenterMode)
             eq(topbar.get_string('control-center-mode'), preset.controlCenterMode, 'control-center-mode');
     });

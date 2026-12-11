@@ -103,7 +103,7 @@
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    text-shadow: none;
 }
 
 .fluid-glass-system-menu-content.fluid-glass-light {
@@ -245,12 +245,12 @@
 
 /* Separate glass tiles (like the Control Center): each group of rows sits on
    its own tile, so a divider becomes a clear gap between two tiles. */
-.fluid-glass-system-menu-content.fluid-glass-tiles .popup-separator-menu-item {
+.fluid-glass-tiles .popup-separator-menu-item {
     height: 18px !important;
     padding: 0 !important;
 }
 
-.fluid-glass-system-menu-content.fluid-glass-tiles .popup-separator-menu-item .popup-separator-menu-item-separator {
+.fluid-glass-tiles .popup-separator-menu-item .popup-separator-menu-item-separator {
     background-color: transparent !important;
 }
 
@@ -652,7 +652,7 @@
     color: #f5f5f7;
     font-family: "SF Pro Text";
     font-weight: 600;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.36);
+    text-shadow: none;
 }
 
 .fluid-glass-cc-tile-title {
@@ -664,7 +664,7 @@
     font-family: "SF Pro Text";
     font-weight: 500;
     font-size: 8pt;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+    text-shadow: none;
 }
 
 .fluid-glass-cc-media {
@@ -715,7 +715,7 @@
     color: rgba(255, 255, 255, 0.68);
     font-weight: 500;
     font-size: 8pt;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    text-shadow: none;
 }
 
 .fluid-glass-cc-media-controls {
@@ -898,7 +898,7 @@
     padding: 5px 16px;
     font-weight: 600;
     font-size: 9pt;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    text-shadow: none;
     box-shadow: none !important;
     transition-duration: 160ms;
 }
@@ -1065,7 +1065,7 @@
 .fluid-glass-cc-gallery-item {
     color: #ffffff;
     font-family: "SF Pro Text";
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.48);
+    text-shadow: none;
 }
 
 .fluid-glass-cc-edit-toolbar-title {
@@ -1157,7 +1157,7 @@
     color: #ffffff;
     font-size: 13.5pt;
     font-weight: 700;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    text-shadow: none;
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-heading,
@@ -1487,7 +1487,7 @@
     color: #ffffff;
     font-size: 11.25pt;
     font-weight: 700;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    text-shadow: none;
 }
 
 #lintelNotificationCenter.fluid-glass-nc-light .message-notification-group .message-group-header .message-group-title {
@@ -1541,7 +1541,7 @@
     background-color: transparent;
     border: none;
     box-shadow: none;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    text-shadow: none;
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-widget-card,
@@ -1947,7 +1947,7 @@
     border: none;
     background-color: transparent;
     background-gradient-direction: none;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    text-shadow: none;
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-weather-clear,
@@ -2235,7 +2235,7 @@
     font-size: 8.75pt;
     font-weight: 500;
     transition-duration: 120ms;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    text-shadow: none;
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-edit-button,
@@ -2960,7 +2960,7 @@
 .fluid-glass-clock-date {
     color: #ffffff;
     font-weight: bold;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    text-shadow: none;
 }
 
 .fluid-glass-edit-frame {
@@ -3153,7 +3153,7 @@
     font-feature-settings: "tnum";
     letter-spacing: -2px;
     color: #ffffff;
-    text-shadow: 0 4px 32px rgba(0, 0, 0, 0.45);
+    text-shadow: none;
 }
 
 .unlock-dialog-clock .unlock-dialog-clock-date {
@@ -3161,7 +3161,7 @@
     font-weight: 500;
     color: rgba(255, 255, 255, 0.92);
     letter-spacing: 0.2px;
-    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.4);
+    text-shadow: none;
 }
 
 .unlock-dialog-clock .unlock-dialog-clock-hint {
@@ -3258,7 +3258,7 @@
 .modal-dialog.fluid-glass-modal-dialog .dialog-list-item-description,
 .modal-dialog.fluid-glass-modal-dialog .caps-lock-warning-label {
     color: #ffffff !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.50);
+    text-shadow: none;
 }
 
 .modal-dialog.fluid-glass-modal-dialog .prompt-dialog-info-label {
@@ -3272,7 +3272,7 @@
     color: #ffd670 !important;
     background-color: rgba(255, 190, 50, 0.16) !important;
     border-radius: 12px !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    text-shadow: none;
 }
 
 .modal-dialog.fluid-glass-modal-dialog .modal-dialog-button-box .modal-dialog-linked-button,
@@ -3285,7 +3285,7 @@
     border-radius: 99px !important;
     box-shadow: none !important;
     color: #ffffff !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.40);
+    text-shadow: none;
     transition-duration: 120ms;
 }
 
@@ -3486,7 +3486,7 @@
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .modal-dialog-linked-button.default StLabel,
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .modal-dialog-button.default StLabel {
     color: #ffffff !important;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.30);
+    text-shadow: none;
 }
 
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .modal-dialog-button-box .modal-dialog-linked-button:insensitive,
@@ -3566,7 +3566,7 @@
     border: none !important;
     box-shadow: none !important;
     color: #ffffff !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    text-shadow: none;
 }
 
 .switcher-list.fluid-glass-ui-surface .item-box {
@@ -3616,7 +3616,7 @@
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22) !important;
     color: #ffffff !important;
     font-weight: 500;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    text-shadow: none;
 }
 
 .fluid-glass-dock-tooltip {
@@ -3631,7 +3631,7 @@
     font-weight: 500;
     letter-spacing: -0.01em;
     color: #f5f5f7;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+    text-shadow: none;
 }
 
 .fluid-glass-dock-tooltip-bottom {
@@ -3657,7 +3657,7 @@
 
 .fluid-glass-dock-tooltip.fluid-glass-dock-tooltip-dark .fluid-glass-dock-tooltip-label {
     color: #f5f5f7 !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+    text-shadow: none;
 }
 
 .screenshot-ui-panel,
@@ -3715,13 +3715,13 @@
     border: none !important;
     box-shadow: none !important;
     color: #ffffff !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    text-shadow: none;
     transition: none !important;
     transition-duration: 0ms !important;
 }
 
 .fluid-glass-login-glass StLabel {
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    text-shadow: none;
 }
 
 .login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item.fluid-glass-login-glass,
@@ -3761,7 +3761,7 @@
 .login-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text,
 .unlock-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text {
     color: rgba(255, 255, 255, 0.92) !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    text-shadow: none;
     caret-color: #ffffff !important;
 }
 
@@ -3801,7 +3801,7 @@
     font-size: 1.4em !important;
     font-weight: 600 !important;
     color: #ffffff !important;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5) !important;
+    text-shadow: none;
 }
 
 .login-dialog .login-button,
@@ -3988,7 +3988,7 @@
 }
 
 .fluid-glass-ui-popup-content StLabel {
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+    text-shadow: none;
 }
 
 .fluid-glass-ui-popup-content .popup-menu-item {
@@ -3998,7 +3998,7 @@
     border: none !important;
     border-radius: 10px !important;
     box-shadow: none !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+    text-shadow: none;
 }
 
 .fluid-glass-ui-popup-content .popup-menu-item:hover,
@@ -4048,7 +4048,7 @@
     border: none !important;
     box-shadow: none !important;
     color: #ffffff !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+    text-shadow: none;
 }
 
 .fluid-glass-ui-popup-content .quick-toggle:hover,
@@ -4203,7 +4203,7 @@
 
 .app-folder-dialog .overview-tile StLabel {
     color: #f5f5f7;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
+    text-shadow: none;
 }
 
 .app-folder-dialog-container {
@@ -4287,12 +4287,12 @@
     font-size: 16.5px;
     font-weight: 500;
     color: #ffffff !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+    text-shadow: none;
 }
 
 .lw-search-entry StLabel.hint-text {
     color: rgba(255, 255, 255, 0.78) !important;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    text-shadow: none;
 }
 
 .lw-clear-btn {
@@ -4344,7 +4344,7 @@
     background-color: rgba(0, 0, 0, 0.22);
     color: rgba(255, 255, 255, 0.94);
     border: 1px solid rgba(255, 255, 255, 0.16);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    text-shadow: none;
     transition-duration: 120ms;
 }
 
@@ -4418,7 +4418,7 @@
     color: #f5f5f7;
     margin-top: 6px;
     text-align: center;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    text-shadow: none;
 }
 
 .lw-running-dot {
@@ -4466,7 +4466,8 @@
     border-radius: 14px;
     padding: 6px;
     spacing: 2px;
-    background-color: rgba(30, 32, 44, 0.92);
+    /* Live glass sits underneath (launchWindowManager.js _syncFloatGlass). */
+    background-color: rgba(30, 32, 44, 0.12);
     border: 1px solid rgba(255, 255, 255, 0.22);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 36px rgba(0, 0, 0, 0.48);
 }
@@ -4519,7 +4520,8 @@
     border-radius: 22px;
     padding: 20px;
     spacing: 8px;
-    background-color: rgba(34, 36, 52, 0.94);
+    /* Live glass sits underneath (launchWindowManager.js _syncFloatGlass). */
+    background-color: rgba(34, 36, 52, 0.12);
     border: 1px solid rgba(255, 255, 255, 0.24);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 18px 48px rgba(0, 0, 0, 0.52);
 }
@@ -4645,7 +4647,7 @@
     font-size: 13.5px;
     font-weight: 600;
     color: #f5f5f7;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.40);
+    text-shadow: none;
 }
 
 .lw-list-desc {
@@ -4784,7 +4786,7 @@
     font-size: 9pt !important;
     font-weight: 600 !important;
     color: #f5f5f7 !important;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.34);
+    text-shadow: none;
 }
 
 .quick-settings .quick-toggle-subtitle,
@@ -4793,7 +4795,7 @@
     font-size: 7.5pt !important;
     font-weight: 500 !important;
     color: rgba(245, 245, 247, 0.74) !important;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+    text-shadow: none;
 }
 
 .quick-settings .quick-toggle .quick-toggle-icon,
@@ -5076,7 +5078,7 @@
 .quick-settings .quick-toggle.fluid-glass-qs-light:checked .quick-toggle-title,
 .quick-settings .quick-toggle-has-menu.fluid-glass-qs-light:checked .quick-toggle-title {
     color: #1d1d1f !important;
-    text-shadow: none !important;
+    text-shadow: none;
 }
 
 .quick-settings .quick-toggle.fluid-glass-qs-light .quick-toggle-subtitle,
@@ -5084,7 +5086,7 @@
 .quick-settings .quick-toggle.fluid-glass-qs-light:checked .quick-toggle-subtitle,
 .quick-settings .quick-toggle-has-menu.fluid-glass-qs-light:checked .quick-toggle-subtitle {
     color: rgba(29, 29, 31, 0.68) !important;
-    text-shadow: none !important;
+    text-shadow: none;
 }
 
 .quick-settings .quick-toggle.fluid-glass-qs-light .quick-toggle-icon,
@@ -5146,12 +5148,12 @@
 .quick-settings .quick-toggle-menu.fluid-glass-qs-light .header .title,
 .quick-settings .quick-toggle-menu.fluid-glass-qs-light .popup-menu-item {
     color: #1d1d1f !important;
-    text-shadow: none !important;
+    text-shadow: none;
 }
 
 .quick-settings .quick-toggle-menu.fluid-glass-qs-light .header .subtitle {
     color: rgba(29, 29, 31, 0.68) !important;
-    text-shadow: none !important;
+    text-shadow: none;
 }
 
 .quick-settings .quick-toggle-menu.fluid-glass-qs-light .popup-menu-item:hover,

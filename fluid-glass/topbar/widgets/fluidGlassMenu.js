@@ -137,6 +137,22 @@ export const FluidGlassMenu = GObject.registerClass({
         });
         this.menu.addMenuItem(this._toggle);
 
+        // Dark glass: the dark, frosted backing behind text (off = clear glass).
+        this._darkToggle = new PopupMenu.PopupSwitchMenuItem(_('Dark Glass'),
+            this._glassSettings?.get_boolean('glass-dark') ?? true);
+        this._darkToggle.add_style_class_name('fluid-glass-status-toggle');
+        this._darkToggle.connect('toggled', (_item, state) =>
+            this._glassSettings?.set_boolean('glass-dark', state));
+        this.menu.addMenuItem(this._darkToggle);
+
+        // Separate tiles (on) or one merged sheet (off) for top-bar menus.
+        this._tilesToggle = new PopupMenu.PopupSwitchMenuItem(_('Separate Tiles'),
+            this._glassSettings?.get_boolean('menu-tiles') ?? true);
+        this._tilesToggle.add_style_class_name('fluid-glass-status-toggle');
+        this._tilesToggle.connect('toggled', (_item, state) =>
+            this._glassSettings?.set_boolean('menu-tiles', state));
+        this.menu.addMenuItem(this._tilesToggle);
+
         const currentBlur = this._glassSettings?.get_int('dock-blur-radius') ?? 0;
         this._blurSlider = new SliderItem(
             _('Blur Radius'),
@@ -153,7 +169,7 @@ export const FluidGlassMenu = GObject.registerClass({
         const currentTint = this._glassSettings?.get_double('dock-tint-strength') || 0.12;
         this._tintSlider = new SliderItem(
             _('Tint Strength'),
-            0.04, 0.35,
+            0, 0.35,
             currentTint,
             v => `${Math.round(v * 100)}%`,
             v => {
@@ -296,6 +312,16 @@ export const FluidGlassMenu = GObject.registerClass({
         }
 
         if (this._glassSettings) {
+            this._settingsIds.push([
+                this._glassSettings,
+                this._glassSettings.connect('changed::glass-dark', () =>
+                    this._darkToggle?.setToggleState(this._glassSettings.get_boolean('glass-dark'))),
+            ]);
+            this._settingsIds.push([
+                this._glassSettings,
+                this._glassSettings.connect('changed::menu-tiles', () =>
+                    this._tilesToggle?.setToggleState(this._glassSettings.get_boolean('menu-tiles'))),
+            ]);
             this._settingsIds.push([
                 this._glassSettings,
                 this._glassSettings.connect('changed::dock-blur-radius', () => {

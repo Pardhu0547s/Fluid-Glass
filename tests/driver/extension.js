@@ -37,7 +37,18 @@ function check(cond, what) {
     }
 }
 
+function walkTree(actor, out = []) {
+    out.push(actor);
+    for (const child of actor.get_children())
+        walkTree(child, out);
+    return out;
+}
+
+// Counts actors on stage, leaving out GNOME's Wi-Fi network rows: GNOME adds
+// and removes them by itself as nearby networks appear, which is not a leak.
 function countActors(actor = global.stage) {
+    if (actor.constructor?.name === 'NMWirelessNetworkItem')
+        return 0;
     let n = 1;
     for (const child of actor.get_children())
         n += countActors(child);
@@ -83,10 +94,291 @@ function altValue(schemaKey, current) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// FG_TEST_AUDIT=1: open every surface Fluid Glass should decorate and report,
+// for each, whether new glass appeared and how it animated when opening.
+const isGlass = a => /BackdropGlass|GlassActor|LiquidGlass/.test(a.constructor?.name ?? '');
+const walk = (a, out = []) => { out.push(a); for (const c of a.get_children()) walk(c, out); return out; };
+const shownGlass = () => new Set(walk(global.stage).filter(a => isGlass(a) && a.mapped && a.get_paint_opacity() > 0));
+
+function chain(actor) {
+    const out = [];
+    for (let a = actor; a && a !== global.stage; a = a.get_parent())
+        out.push(a);
+    return out;
+}
+
+// Stage rect of the glass shape a BackdropGlass draws (null for tiled glass).
+function glassRect(g) {
+    const geom = g._renderer?.geometry;
+    if (!geom || geom.multiRegion || !geom.rect)
+        return null;
+    const [gx, gy] = g.get_transformed_position();
+    const [x, y, w, h] = geom.rect;
+    return [gx + x, gy + y, w, h];
+}
+
+async function screenshot(path) {
+    const file = Gio.File.new_for_path(path);
+    const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
+    await new Promise(r => new Shell.Screenshot().screenshot(false, stream, (o, res) => {
+        try { o.screenshot_finish(res); } catch (_e) {}
+        stream.close(null);
+        r();
+    }));
+}
+
+// Samples scale/opacity/translation of the surface (its parents and the
+// widgets inside it) while it opens, which glass appears, how far the glass
+// shape trails the content, and (with FG_TEST_SHOTS) the text contrast.
+async function measure(name, open, getActor, close) {
+    const before = shownGlass();
+    const seen = new Set();
+    let actor = null;
+    const frames = [];
+    const trail = new Map(); // glass -> [[content rect, glass rect], ...]
+    let wasShown = false;
+    try {
+        await open();
+    } catch (e) {
+        log('INFO', `AUDIT ${name}: could not open (${e.message})`);
+        return;
+    }
+    for (let i = 0; i < 30; i++) {
+        actor ??= getActor();
+        if (actor && actor.mapped) {
+            wasShown = true;
+            const inside = walk(actor).filter(a => a.mapped).slice(0, 400);
+            const all = [...chain(actor), ...inside];
+            frames.push({
+                s: Math.min(...all.map(a => Math.min(a.scale_x, a.scale_y))),
+                o: actor.get_paint_opacity(),
+                t: chain(actor).reduce((m, a) => Math.max(m, Math.abs(a.translation_x) + Math.abs(a.translation_y)), 0),
+            });
+            // Every widget's rect this frame, to find later which one the
+            // glass wraps.
+            const rects = new Map();
+            for (const a of [actor, ...inside]) {
+                const e = a.get_transformed_extents();
+                rects.set(a, [e.origin.x, e.origin.y, e.size.width, e.size.height]);
+            }
+            for (const g of shownGlass()) {
+                if (before.has(g))
+                    continue;
+                const r = glassRect(g);
+                if (r && r.every(Number.isFinite)) {
+                    if (!trail.has(g))
+                        trail.set(g, []);
+                    trail.get(g).push([rects, r]);
+                }
+            }
+        }
+        if (i % 5 === 4)
+            for (const g of shownGlass()) if (!before.has(g)) seen.add(g);
+        await sleep(16);
+    }
+    await sleep(300);
+    for (const g of shownGlass()) if (!before.has(g)) seen.add(g);
+    let motion = 'none';
+    if (frames.length) {
+        const smin = Math.min(...frames.map(f => f.s));
+        const ds = Math.max(...frames.map(f => f.s)) - smin;
+        const dop = Math.max(...frames.map(f => f.o)) - Math.min(...frames.map(f => f.o));
+        const dt = Math.max(...frames.map(f => f.t)) - Math.min(...frames.map(f => f.t));
+        const parts = [];
+        if (ds > 0.02) parts.push(`scale ${smin.toFixed(2)}→1`);
+        if (dop > 20) parts.push('fade');
+        if (dt > 2) parts.push('slide');
+        motion = parts.join('+') || 'none';
+    } else {
+        motion = wasShown ? 'none' : 'NOT SHOWN';
+    }
+    // Glass lag: how far the glass centre and size stray from the content's,
+    // relative to how they sit once settled (the glass is padded).
+    let lag = null;
+    const best = [...trail.values()].sort((a, b) => b.length - a.length)[0];
+    if (best && best.length > 3) {
+        // The wrapped widget: the one whose settled rect best matches the
+        // settled glass (the glass is padded, so compare centres and sizes).
+        const [lastRects, g0] = best[best.length - 1];
+        const fit = c => Math.hypot((g0[0] + g0[2] / 2) - (c[0] + c[2] / 2), (g0[1] + g0[3] / 2) - (c[1] + c[3] / 2)) +
+            Math.abs((g0[2] - c[2]) - 40) + Math.abs((g0[3] - c[3]) - 40);
+        let target = null, score = Infinity;
+        for (const [a, c] of lastRects) {
+            const v = fit(c);
+            if (v < score) { score = v; target = a; }
+        }
+        const c0 = lastRects.get(target);
+        const dx0 = (g0[0] + g0[2] / 2) - (c0[0] + c0[2] / 2), dy0 = (g0[1] + g0[3] / 2) - (c0[1] + c0[3] / 2);
+        const dw0 = g0[2] - c0[2], dh0 = g0[3] - c0[3];
+        lag = Math.max(...best.filter(([rects]) => rects.has(target)).map(([rects, g]) => {
+            const c = rects.get(target);
+            return Math.hypot((g[0] + g[2] / 2) - (c[0] + c[2] / 2) - dx0, (g[1] + g[3] / 2) - (c[1] + c[3] / 2) - dy0) +
+                Math.abs((g[2] - c[2]) - dw0) + Math.abs((g[3] - c[3]) - dh0);
+        }));
+    }
+    const shot = GLib.getenv('FG_TEST_SHOTS');
+    if (shot && actor && actor.mapped) {
+        const base = `${shot}/audit-${name.replace(/[^a-z0-9]+/gi, '-')}`;
+        await screenshot(`${base}.png`);
+        // Same picture without the text, to measure what the text sits on.
+        const labels = walk(actor).filter(a => a instanceof St.Label && a.mapped && a.text?.trim() && a.get_paint_opacity() > 30);
+        const info = labels.map(l => {
+            const e = l.get_transformed_extents();
+            const c = l.get_theme_node().get_foreground_color();
+            return {x: Math.round(e.origin.x), y: Math.round(e.origin.y), w: Math.round(e.size.width), h: Math.round(e.size.height),
+                r: c.red, g: c.green, b: c.blue, text: l.text.slice(0, 24)};
+        });
+        const saved = labels.map(l => l.opacity);
+        labels.forEach(l => { l.opacity = 0; });
+        await sleep(60);
+        await screenshot(`${base}.bg.png`);
+        labels.forEach((l, i) => { l.opacity = saved[i]; });
+        log('INFO', `LABELS ${name} ${JSON.stringify(info)}`);
+    }
+    log('INFO', `AUDIT ${name.padEnd(28)} glass=${seen.size ? `yes(${seen.size})` : 'NO '} motion=${motion}${lag === null ? '' : ` lag=${lag.toFixed(1)}px`} blur=${[...seen].map(g => `${g._renderer?.blur?.radius ?? '?'}`).join('/')} tint=${[...seen].map(g => (g._renderer?._baseTint ?? -1).toFixed?.(2)).join('/')}`);
+    check(seen.size > 0 && motion.startsWith('scale'), `${name}: has glass and opens with the spring`);
+    try {
+        await close?.();
+    } catch (_e) {}
+    await sleep(700);
+}
+
+async function runAudit() {
+    const ModalDialog = await import('resource:///org/gnome/shell/ui/modalDialog.js');
+    const Dialog = await import('resource:///org/gnome/shell/ui/dialog.js');
+    const WorkspaceSwitcherPopup = await import('resource:///org/gnome/shell/ui/workspaceSwitcherPopup.js');
+    const AltTab = await import('resource:///org/gnome/shell/ui/altTab.js');
+    const MessageTray = await import('resource:///org/gnome/shell/ui/messageTray.js');
+    Main.overview.hide();
+    await sleep(1500);
+
+    // Top-bar menus and Control Center.
+    for (const [name, button] of Object.entries(Main.panel.statusArea)) {
+        const menu = button?.menu;
+        if (!menu?.open || menu.constructor.name === 'PopupDummyMenu' || !button.visible || !button.mapped || name === 'dateMenu')
+            continue;  // (a button without a real menu, like the app title, is skipped)
+        await measure(`panel:${name}`, () => menu.open(true), () => menu.actor, () => menu.close());
+    }
+
+    // Notification Center (opens through Fluid Glass's own code).
+    const nc = Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.topbar?.instance?._notificationCenter;
+    if (nc)
+        await measure('notification-center', () => nc.open(), () => nc._column ?? null, () => nc.close());
+
+    // Notification banner.
+    await measure('notification', () => {
+        const source = new MessageTray.Source({title: 'Audit', iconName: 'dialog-information-symbolic'});
+        Main.messageTray.add(source);
+        source.addNotification(new MessageTray.Notification({source, title: 'Fluid Glass audit', body: 'Banner'}));
+    }, () => Main.messageTray._bannerBin?.get_first_child() ?? null, () => Main.messageTray._hideNotification?.(true));
+
+    // Volume pop-up.
+    await measure('osd', () => Main.osdWindowManager.showAll(Gio.ThemedIcon.new('audio-volume-medium-symbolic'), 'Volume', 0.5, 1),
+        () => Main.osdWindowManager._osdWindows?.find(w => w.visible) ?? null);
+
+    // Dialogs.
+    let dialog = null;
+    await measure('dialog:generic', () => {
+        dialog = new ModalDialog.ModalDialog();
+        dialog.contentLayout.add_child(new Dialog.MessageDialogContent({title: 'Audit dialog', description: 'Glass check'}));
+        dialog.addButton({label: 'OK', action: () => dialog.close()});
+        dialog.open();
+    }, () => dialog?.dialogLayout ?? null, () => dialog?.close());
+    await measure('dialog:run (Alt+F2)', () => Main.openRunDialog(),
+        () => Main.layoutManager.modalDialogGroup.get_children().find(c => c.visible) ?? null,
+        () => Main.layoutManager.modalDialogGroup.get_children().forEach(c => c._delegate?.close?.() ?? c.close?.()));
+
+    // Desktop (background) right-click menu.
+    const bgActor = walk(Main.layoutManager._backgroundGroup).find(a => a._backgroundMenu);
+    if (bgActor)
+        await measure('desktop:right-click', () => bgActor._backgroundMenu.open(true), () => bgActor._backgroundMenu.actor, () => bgActor._backgroundMenu.close());
+
+    // Text-field right-click menu (overview search entry).
+    const entry = Main.overview.searchEntry ?? Main.overview._overview?.controls?._searchEntry;
+    if (entry?.menu) {
+        await measure('entry:right-click', async () => { Main.overview.show(); await sleep(900); entry.menu.open(true); },
+            () => entry.menu.actor, async () => { entry.menu.close(); Main.overview.hide(); await sleep(800); });
+    }
+
+    // Dock icon right-click menu (GNOME's app menu, created on first use).
+    const dockRoot = walk(global.stage).find(a => a.name === 'dashtodockContainer' && a.mapped);
+    const dockIcon = dockRoot ? walk(dockRoot).find(a => typeof a.popupMenu === 'function' && a.app && a.mapped) : null;
+    if (dockIcon) {
+        await measure('dock:right-click', () => dockIcon.popupMenu(), () => dockIcon._menu?.actor ?? null, () => dockIcon._menu?.close());
+    } else {
+        log('INFO', 'AUDIT dock:right-click: no dock app icon found');
+    }
+
+    // Workspace switcher pop-up.
+    let wsPopup = null;
+    await measure('workspace-switcher', () => {
+        wsPopup = new WorkspaceSwitcherPopup.WorkspaceSwitcherPopup();
+        wsPopup.display(global.workspace_manager.get_active_workspace_index());
+    }, () => wsPopup, () => wsPopup?.destroy());
+
+    // Fluid Glass launchers.
+    const ext = Main.extensionManager.lookup(UUID);
+    const lwMod = await import(`file://${ext.path}/glass/launchWindowManager.js`);
+    const lcMod = await import(`file://${ext.path}/glass/launcherManager.js`);
+    const lw = lwMod.LaunchWindow.instance;
+    if (lw) {
+        await measure('launcher:applications', () => Main.overview.showApps(), () => lw._root ?? null, async () => {});
+        const tile = lw._root ? walk(lw._root).find(a => a.has_style_class_name?.('lw-app-tile') && a.mapped) : null;
+        const app = Shell.AppSystem.get_default().get_installed().map(i => Shell.AppSystem.get_default().lookup_app(i.get_id())).find(Boolean);
+        if (tile && app)
+            await measure('launcher:right-click', () => lw._openAppContextMenu(tile, app, 0, [app]), () => lw._activeMenu ?? null, () => lw._closeActiveMenu());
+        Main.overview.showApps();
+        Main.overview.hide();
+        await sleep(1000);
+    }
+    const lc = lcMod.Launcher.instance;
+    if (lc)
+        await measure('launcher:search', () => lc.open(), () => lc._root ?? null, () => lc.close());
+
+    // Alt+Tab and the window menu need a window: start an app.
+    const appSys = Shell.AppSystem.get_default();
+    const app = ['org.gnome.TextEditor.desktop', 'org.gnome.Calculator.desktop', 'org.gnome.Characters.desktop'].map(id => appSys.lookup_app(id)).find(Boolean);
+    if (app) {
+        app.activate();
+        for (let i = 0; i < 40 && !global.display.get_tab_list(0, null).length; i++)
+            await sleep(250);
+        await sleep(1500);
+        const win = global.display.get_tab_list(0, null)[0];
+        if (win) {
+            let switcher = null;
+            await measure('alt-tab', () => {
+                switcher = new AltTab.AppSwitcherPopup();
+                // No modifier mask: GNOME then keeps it up for a moment
+                // instead of closing it at once (no key is really held).
+                switcher.show(false, 'switch-applications', 0);
+            }, () => switcher, () => switcher?.destroy());
+            await measure('window-menu', () => {
+                const r = win.get_frame_rect();
+                Main.wm._windowMenuManager.showWindowMenuForWindow(win, 0, {x: r.x + 40, y: r.y + 10, width: 1, height: 1});
+            }, () => Main.wm._windowMenuManager._manager?.activeMenu?.actor ?? null,
+            () => Main.wm._windowMenuManager._manager?.activeMenu?.close());
+            win.delete(global.get_current_time());
+        }
+    }
+
+    // Screenshot tool.
+    if (Main.screenshotUI)
+        await measure('screenshot-ui', () => Main.screenshotUI.open(), () => Main.screenshotUI._panel ?? null, () => Main.screenshotUI.close(true));
+
+    log('DONE', `failures=${failures}`);
+    global.context.terminate();
+}
+
 async function runSuite() {
     const duration = Number(GLib.getenv('FG_TEST_DURATION') ?? 60) * 1000;
     const started = GLib.get_monotonic_time();
     await sleep(4000);
+
+    if (GLib.getenv('FG_TEST_AUDIT')) {
+        await runAudit();
+        return;
+    }
 
     // FG_TEST_MOTIONLOG=1: record how the Control Center and a top-bar menu
     // open (scale and opacity of what moves, every 16 ms).
@@ -453,6 +745,20 @@ async function runSuite() {
             const neon = ps.PRESETS.find(p => p.id === 'electric-neon');
             check(Math.abs(glassSettings.get_double('menu-saturation') - neon.material.saturation) < 1e-6,
                 'top-bar menu and Settings use the same preset values');
+            // Separate tiles <-> one merged sheet, from the "menu-tiles" switch.
+            glassMenu.menu.open(false);
+            await sleep(800);
+            const tiled = () => glassMenu.menu.box.has_style_class_name('fluid-glass-tiles');
+            const wasTiled = tiled();
+            glassSettings.set_boolean('menu-tiles', false);
+            await sleep(500);
+            const merged = !tiled();
+            glassSettings.set_boolean('menu-tiles', true);
+            await sleep(500);
+            check(wasTiled && merged && tiled(), `menu tiles separate and merge (tiled=${wasTiled}, merged=${merged}, again=${tiled()})`);
+            check(Boolean(glassMenu._tilesToggle), 'Fluid Glass menu has a Separate Tiles switch');
+            glassMenu.menu.close(false);
+            await sleep(300);
             masterSettings.reset('glass-preset');
             masterSettings.reset('accent-color');
             for (const k of glassSettings.settings_schema.list_keys())
@@ -551,6 +857,28 @@ async function runSuite() {
         }
     }
 
+    // Dark Glass switch: text glass and the dock get the dark backing only
+    // while it is on.
+    {
+        const glassSettings = settingsFor('org.gnome.shell.extensions.fluid-glass.glass');
+        const textGlass = () => walkTree(global.stage).filter(a => /BackdropGlass/.test(a.constructor.name) && a._renderer?._followsDark);
+        const before = glassSettings.get_boolean('glass-dark');
+        glassSettings.set_boolean('glass-dark', true);
+        await sleep(300);
+        const glasses = textGlass();
+        const on = glasses.map(g => (g._renderer._darkGlass ? 1 : 0));
+        glassSettings.set_boolean('glass-dark', false);
+        await sleep(300);
+        const off = glasses.map(g => (g._renderer._darkGlass ? 1 : 0));
+        glassSettings.set_boolean('glass-dark', before);
+        const stuck = glasses.filter((g, i) => !(on[i] > 0) || off[i] !== 0)
+            .map((g, i) => `${g._owner ?? g._renderer?._outline ?? '?'} on=${on[glasses.indexOf(g)]} off=${off[glasses.indexOf(g)]} src=${Boolean(g._renderer?._darkSettings)}`);
+        check(on.length > 0 && stuck.length === 0 && glasses.some(g => g._renderer._outline !== undefined || true), `Dark Glass switches the glass (${on.length} surfaces, dock: ${glasses.some(g => !g._renderer._carriesText) ? 'yes' : 'no'})${stuck.length ? `; not following: ${stuck.join(', ')}` : ''}`);
+        const cc = Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.topbar?.instance?._controlCenter;
+        const tile = cc?._controls?.get?.('dark-glass');
+        check(!cc || Boolean(tile), 'Control Center has a Dark Glass tile');
+    }
+
     // Lock screen: only the visual subsystems keep running while locked.
     if (Main.screenShield) {
         const subs = () => Main.extensionManager.lookup(UUID)?.stateObj?._subsystems ?? {};
@@ -560,6 +888,30 @@ async function runSuite() {
         check(Main.sessionMode.isLocked && state === 1, `stays ACTIVE on the lock screen ${error}`);
         check(!subs().dock?.instance, 'dock is stopped while locked');
         check(Boolean(subs().glass?.instance), 'glass keeps running while locked');
+        // The lock screen looks like the login screen: sharp wallpaper and a
+        // glass password box.
+        const unlock = Main.screenShield._dialog;
+        const blurs = (unlock?._backgroundGroup?.get_children() ?? []).map(w => w.get_effect('blur')).filter(Boolean);
+        check(blurs.length > 0 && blurs.every(b => !b.enabled), 'lock screen wallpaper is sharp (no GNOME blur)');
+        try {
+            unlock?._showPrompt?.();
+        } catch (e) {
+            log('INFO', `could not show the lock screen password box: ${e.message}`);
+        }
+        await sleep(1500);
+        const lockEntry = unlock ? walkTree(unlock).find(a => a.has_style_class_name?.('login-dialog-prompt-entry') && a.mapped) : null;
+        check(Boolean(lockEntry) && lockEntry.has_style_class_name('fluid-glass-login-glass'), 'lock screen password box has glass');
+        // FG_TEST_LOCKSHOT=<dir>: save a picture of the lock screen.
+        if (GLib.getenv('FG_TEST_LOCKSHOT'))
+            await new Promise(resolve => {
+                const file = Gio.File.new_for_path(`${GLib.getenv('FG_TEST_LOCKSHOT')}/lock-screen.png`);
+                const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
+                new Shell.Screenshot().screenshot(false, stream, (o, res) => {
+                    try { o.screenshot_finish(res); } catch (_e) {}
+                    stream.close(null);
+                    resolve();
+                });
+            });
         Main.screenShield.deactivate(false);
         await sleep(3000);
         check(!Main.sessionMode.isLocked && Boolean(subs().dock?.instance), 'dock restarts after unlock');

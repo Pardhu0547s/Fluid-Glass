@@ -47,6 +47,15 @@
       <default>true</default>
       <summary>Hide the Activities / workspace indicator</summary>
     </key>
+    <key name="notification-position" type="s">
+      <choices>
+        <choice value="center"/>
+        <choice value="right"/>
+      </choices>
+      <default>'center'</default>
+      <summary>Where notification banners appear</summary>
+      <description>center: top centre, like Ubuntu. right: top right, under the clock (when the clock is on the right).</description>
+    </key>
     <key name="clock-on-right" type="b">
       <default>true</default>
       <summary>Move the clock (date menu) to the far right</summary>
@@ -113,8 +122,13 @@
       <default>'custom'</default>
       <summary>custom = separate Wi-Fi, battery and Control Center menus; native = open Quick Settings</summary>
     </key>
+    <key name="control-center-dark-glass-added" type="b">
+      <default>false</default>
+      <summary>Dark Glass tile added once</summary>
+      <description>Set after the Dark Glass tile has been added to an existing Control Center layout, so removing it later sticks.</description>
+    </key>
     <key name="control-center-controls" type="as">
-      <default>['wifi', 'network', 'media', 'bluetooth', 'airdrop', 'stage-manager', 'screen-mirroring', 'dark-mode', 'screenshot', 'focus', 'display', 'sound']</default>
+      <default>['wifi', 'network', 'media', 'bluetooth', 'airdrop', 'stage-manager', 'screen-mirroring', 'dark-mode', 'dark-glass', 'screenshot', 'focus', 'display', 'sound']</default>
       <summary>Ordered identifiers of the controls shown in the custom Control Center</summary>
       <description>Grid controls are laid out in this order; display, sound and microphone are the sliders below the grid, in their relative order.</description>
     </key>
