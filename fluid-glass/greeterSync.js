@@ -358,15 +358,9 @@ export function resolveSessionShellStylesheet({inGreeter = false} = {}) {
 }
 
 export function resolveGreeterWallpaperStyle() {
-    try {
-        const info = Gio.resources_get_info(
-            '/org/gnome/shell/theme/background',
-            Gio.ResourceLookupFlags.NONE
-        );
-        if (info)
-            return "background-image: url('resource:///org/gnome/shell/theme/background'); background-position: center; background-size: cover;";
-    } catch (_e) {}
-
+    // The user's own wallpaper first (synced from their session), so the
+    // login screen looks like their desktop; GNOME's built-in login
+    // background only when there is none.
     const prefs = readGreeterPrefs();
     const wpPath = typeof prefs?.['wallpaper-path'] === 'string' ? prefs['wallpaper-path'].trim() : '';
     if (wpPath && GLib.file_test(wpPath, GLib.FileTest.EXISTS)) {
@@ -375,6 +369,15 @@ export function resolveGreeterWallpaperStyle() {
             return `background-image: url('${uri}'); background-position: center; background-size: cover;`;
         } catch (_e) {}
     }
+
+    try {
+        const info = Gio.resources_get_info(
+            '/org/gnome/shell/theme/background',
+            Gio.ResourceLookupFlags.NONE
+        );
+        if (info)
+            return "background-image: url('resource:///org/gnome/shell/theme/background'); background-position: center; background-size: cover;";
+    } catch (_e) {}
     return null;
 }
 

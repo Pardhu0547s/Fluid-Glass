@@ -137,6 +137,24 @@ export default class FluidGlassDockExt extends Extension {
     Main.overview.dash._showAppsIcon.child.track_hover = show;
   }
 
+  // GNOME's own dash is hidden while this dock runs, so an app icon added to
+  // it later is never styled and has no icon yet; GNOME's size check would
+  // then fail on it. Skip that check until the icon exists.
+  _guardOverviewDashSize() {
+    const dash = Main.overview.dash;
+    if (this._origAdjustIconSize || !dash?._adjustIconSize)
+      return;
+    const original = dash._adjustIconSize;
+    this._origAdjustIconSize = original;
+    dash._adjustIconSize = function (...args) {
+      const first = this._box?.get_children().find(
+        (a) => a.child?._delegate?.icon && !a.animatingOut
+      );
+      if (first && !first.child._delegate.icon.icon) return;
+      return original.apply(this, args);
+    };
+  }
+
   _getOverviewControlsLayout() {
     const controls =
       Main.overview?._overview?._controls ?? Main.overview?._controls ?? null;
@@ -297,6 +315,7 @@ export default class FluidGlassDockExt extends Extension {
 
     Main.overview.dash.__box = Main.overview.dash._box;
     this._showMainOverviewDash(false);
+    this._guardOverviewDashSize();
     this._patchOverviewLayout();
     this.docks = [];
 
@@ -344,6 +363,10 @@ export default class FluidGlassDockExt extends Extension {
 
     this._unpatchOverviewLayout();
     this._showMainOverviewDash(true);
+    if (this._origAdjustIconSize) {
+      Main.overview.dash._adjustIconSize = this._origAdjustIconSize;
+      this._origAdjustIconSize = null;
+    }
 
     this.destroyDocks();
     this.docks = [];

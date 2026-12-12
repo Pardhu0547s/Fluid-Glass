@@ -35,7 +35,7 @@ export default class LoginDriver extends Extension {
         check(!global.stage.get_children().some(a => a.name === 'dashtodockContainer') &&
             !findAll(global.stage, a => a.name === 'dashtodockContainer').length, 'dock not started');
         const style = Main.screenShield?._lockDialogGroup?.get_style?.() ?? '';
-        check(style.includes('background-image'), 'login wallpaper applied');
+        check(style.includes('file://'), `the user's wallpaper on the login screen (${style.slice(0, 80)})`);
         const glass = findAll(global.stage, a => /BackdropGlass|GlassActor/.test(a.constructor.name));
         check(glass.length > 0, `glass actors present (${glass.length})`);
 
