@@ -254,6 +254,44 @@ async function measure(name, open, getActor, close) {
     await sleep(700);
 }
 
+// Tray icons from other apps (StatusNotifierItem, shown by Ubuntu's
+// AppIndicator extension): each must sit centred in its highlight, with the
+// same padding as Fluid Glass's own icons.
+async function checkTrayIcons() {
+    const here = Main.extensionManager.lookup('fg-test-driver@local')?.path;
+    if (!Main.extensionManager.lookup('ubuntu-appindicators@ubuntu.com') || !here)
+        return;
+    for (const [icon, label] of [['view-refresh-symbolic', ''], ['starred-symbolic', ' ']])
+        GLib.spawn_async(null, ['gjs', '-m', `${here}/fake-tray-icon.js`, icon, label], null, GLib.SpawnFlags.SEARCH_PATH, null);
+    let trays = [];
+    for (let i = 0; i < 40 && trays.length < 2; i++) {
+        await sleep(250);
+        trays = Object.entries(Main.panel.statusArea)
+            .filter(([name, b]) => name.includes('StatusNotifierItem') && b?.visible && b.mapped)
+            .map(([, b]) => b);
+    }
+    check(trays.length >= 2, `tray icons from other apps shown (${trays.length})`);
+    const own = Object.values(Main.panel.statusArea).find(b => b?.has_style_class_name?.('fluid-glass-status-button') && b.visible);
+    const ownW = own ? own.width - (own.get_first_child()?.width ?? 0) : null;
+    for (const b of trays) {
+        b.add_style_pseudo_class('checked');
+        await sleep(200);
+        const icon = b._icon;
+        const [bx] = b.get_transformed_position();
+        const [ix] = icon.get_transformed_position();
+        const left = ix - bx, right = bx + b.width - (ix + icon.width);
+        const pad = b.width - icon.width;
+        log('INFO', `TRAY ${icon.icon_name ?? icon.gicon?.to_string?.() ?? '?'} button=${b.width.toFixed(0)} icon=${icon.width.toFixed(0)} left=${left.toFixed(1)} right=${right.toFixed(1)} own-padding=${ownW?.toFixed?.(0)} box=${b._box?.width?.toFixed?.(0)} children=${b._box?.get_n_children?.()}`);
+        check(Math.abs(left - right) <= 2, `tray icon centred in its highlight (left ${left.toFixed(1)} / right ${right.toFixed(1)})`);
+        if (ownW !== null)
+            check(Math.abs(pad - ownW) <= 4, `tray icon padding matches Fluid Glass icons (${pad.toFixed(0)} vs ${ownW.toFixed(0)})`);
+        const shot = GLib.getenv('FG_TEST_SHOTS');
+        if (shot)
+            await screenshot(`${shot}/tray-${trays.indexOf(b)}.png`);
+        b.remove_style_pseudo_class('checked');
+    }
+}
+
 async function runAudit() {
     const ModalDialog = await import('resource:///org/gnome/shell/ui/modalDialog.js');
     const Dialog = await import('resource:///org/gnome/shell/ui/dialog.js');
@@ -266,7 +304,8 @@ async function runAudit() {
     // Top-bar menus and Control Center.
     for (const [name, button] of Object.entries(Main.panel.statusArea)) {
         const menu = button?.menu;
-        if (!menu?.open || menu.constructor.name === 'PopupDummyMenu' || !button.visible || !button.mapped || name === 'dateMenu')
+        if (!menu?.open || menu.constructor.name === 'PopupDummyMenu' || !button.visible || !button.mapped || name === 'dateMenu' ||
+            (name.includes('StatusNotifierItem') && menu.isEmpty?.()))
             continue;  // (a button without a real menu, like the app title, is skipped)
         await measure(`panel:${name}`, () => menu.open(true), () => menu.actor, () => menu.close());
     }
@@ -386,6 +425,7 @@ async function runSuite() {
     await sleep(4000);
 
     if (GLib.getenv('FG_TEST_AUDIT')) {
+        await checkTrayIcons();
         await runAudit();
         return;
     }

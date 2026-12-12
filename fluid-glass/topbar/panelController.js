@@ -5,6 +5,7 @@ import {PanelAdapter} from './compat/panelAdapter.js';
 import {PanelSnapshot} from './panelState.js';
 import {NotificationAlignment} from './notificationAlignment.js';
 import {ExternalIndicators} from './externalIndicators.js';
+import {TrayIcons} from './trayIcons.js';
 import {FluidGlassSystemMenu} from './widgets/systemMenu.js';
 import {ActiveApp} from './widgets/activeApp.js';
 import {ControlCenter} from './widgets/controlCenter.js';
@@ -51,6 +52,7 @@ export class PanelController {
         this._snapshot = null;
         this._notifications = new NotificationAlignment();
         this._externalIndicators = new ExternalIndicators();
+        this._trayIcons = new TrayIcons();
         this._clock = new FluidGlassClock(extension);
         this._theme = new ThemeManager(extension);
         this._fullscreenReveal = new FullscreenReveal(
@@ -81,6 +83,7 @@ export class PanelController {
         if (this._enabled)
             return;
         this._enabled = true;
+        this._trayIcons.enable();
 
         try {
             this._settings = this._extension?.getSettings?.() ?? null;
@@ -562,6 +565,7 @@ export class PanelController {
         shutdownSystemStats();
 
         this._externalIndicators.destroy();
+        this._trayIcons.destroy();
         this._notifications.destroy();
         this._snapshot?.destroy();
         this._snapshot = null;
