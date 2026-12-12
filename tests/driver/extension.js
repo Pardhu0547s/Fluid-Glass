@@ -780,6 +780,26 @@ async function runSuite() {
             win = findPrefs();
         }
         check(Boolean(win), `preferences window opened (${win?.get_title() ?? 'none'})`);
+        // FG_TEST_PREFSHOT=<dir>: a picture of each Settings page.
+        const prefShot = GLib.getenv('FG_TEST_PREFSHOT');
+        if (win && prefShot) {
+            win.move_resize_frame(false, 600, 40, 720, 1020);
+            await sleep(1500);
+            await screenshot(`${prefShot}/settings-1.png`);
+            // Click each page's tab in the header bar (found by its title).
+            const seat = global.stage.context.get_backend().get_default_seat();
+            const mouse = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            const r = win.get_frame_rect();
+            const tabs = (GLib.getenv('FG_TEST_PREFTABS') ?? '').split(',').filter(Boolean).map(Number);
+            for (const [i, x] of tabs.entries()) {
+                const t = GLib.get_monotonic_time();
+                mouse.notify_absolute_motion(t, r.x + x, r.y + 22);
+                mouse.notify_button(t + 10, Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+                mouse.notify_button(t + 20, Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+                await sleep(1200);
+                await screenshot(`${prefShot}/settings-${i + 2}.png`);
+            }
+        }
         await sleep(3000); // let every page build
         win?.delete(global.get_current_time());
         await sleep(1000);

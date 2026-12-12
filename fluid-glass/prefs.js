@@ -144,12 +144,27 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             return false;
         });
 
+        // Four pages: everyday choices first, fine-tuning on Advanced.
+        const addPage = (name, title, icon) => {
+            const page = new Adw.PreferencesPage({name, title, icon_name: icon});
+            window.add(page);
+            return page;
+        };
+        this._pages = {
+            general: addPage('general', _('General'), 'fluid-glass-symbolic'),
+            topbar: addPage('topbar', _('Top Bar'), 'open-menu-symbolic'),
+            dock: addPage('dock', _('Dock & Apps'), 'dock-bottom-symbolic'),
+            advanced: addPage('advanced', _('Advanced'), 'preferences-other-symbolic'),
+        };
+
         this._buildPresetsPage(window);
-        this._buildGlassPage(window);
+        this._buildTopBarPage(window);
         this._buildControlCenterPage(window);
+        this._buildGlassPage(window);
+        this._buildLogoIconPicker(this._pages.topbar);
         this._buildDockPage(window);
         this._buildAppGridPage(window);
-        this._buildTopBarPage(window);
+        this._pages.advanced.add(this._maintenanceGroup);
         this._buildAboutPage(window);
     }
 
@@ -256,40 +271,17 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _buildPresetsPage(window) {
-        const page = new Adw.PreferencesPage({
-            name: 'general',
-            title: _('General'),
-            icon_name: 'fluid-glass-symbolic',
-        });
-        window.add(page);
-
-        if (this.sMaster) {
-            const groupSub = new Adw.PreferencesGroup({
-                title: _('Components'),
-                description: _('Choose which parts of Fluid Glass are active'),
-            });
-            page.add(groupSub);
-
-            this._switchRow(groupSub, this.sMaster, 'enable-dock',
-                _('Dock'), _('Magnifying dock with a liquid glass backdrop'));
-            this._switchRow(groupSub, this.sMaster, 'enable-glass-shaders',
-                _('Liquid Glass Shaders'), _('Real-time blur, refraction and specular rims'));
-            this._switchRow(groupSub, this.sMaster, 'enable-topbar',
-                _('Menu Bar'), _('macOS-style top bar with logo, app name and clock'));
-            this._switchRow(groupSub, this.sMaster, 'enable-control-center',
-                _('Control Center'), _('Tahoe-style floating glass modules'));
-        }
+        const page = this._pages.general;
 
         // Desktop look: the whole desktop as macOS (Fluid Glass GTK theme,
         // MacTahoe icons) or as Ubuntu (Yaru). The glass top bar, dock and
         // menus stay either way.
         const groupLook = new Adw.PreferencesGroup({
-            title: _('Desktop Look'),
-            description: _('App windows and icons. The glass top bar, dock and menus stay either way'),
+            title: _('Look'),
         });
         page.add(groupLook);
         const lookRow = new Adw.ComboRow({
-            title: _('Look'),
+            title: _('Desktop Style'),
             subtitle: isMacLookInstalled()
                 ? _('Switch apps and icons between macOS and Ubuntu (reopen apps to see it)')
                 : _('Ubuntu only: run ./install.sh to add the macOS look'),
@@ -321,40 +313,29 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         });
         groupLook.add(lookRow);
 
-        const groupPresets = new Adw.PreferencesGroup({
-            title: _('Theme Preset'),
-            description: _('Sets blur, tint and accent on every glass surface at once'),
+        const presetIds = PRESETS.map(p => p.id);
+        const presetRow = new Adw.ComboRow({
+            title: _('Preset'),
+            subtitle: _('Sets blur, tint and accent on every glass surface at once'),
+            model: Gtk.StringList.new([...PRESETS.map(p => _(p.title)), _('Custom')]),
         });
-        page.add(groupPresets);
-
-        const currentPreset = this.sMaster?.get_string('glass-preset') ?? '';
-        let firstCheck = null;
-        for (const {id, title: rawTitle, description} of PRESETS) {
-            const title = _(rawTitle);
-            const subtitle = _(description);
-            const check = new Gtk.CheckButton({valign: Gtk.Align.CENTER});
-            if (firstCheck)
-                check.set_group(firstCheck);
-            else
-                firstCheck = check;
-            check.set_active(id === currentPreset);
-            check.connect('toggled', b => {
-                if (b.get_active())
-                    this._applyPreset(id);
-            });
-            const row = new Adw.ActionRow({title, subtitle, activatable_widget: check});
-            row.add_prefix(check);
-            groupPresets.add(row);
-        }
-
-        const groupAccent = new Adw.PreferencesGroup({title: _('Accent')});
-        page.add(groupAccent);
+        const showPreset = () => {
+            const i = presetIds.indexOf(this.sMaster?.get_string('glass-preset') ?? '');
+            presetRow.selected = i >= 0 ? i : PRESETS.length;
+        };
+        showPreset();
+        presetRow.connect('notify::selected', () => {
+            const id = presetIds[presetRow.selected];
+            if (id && id !== this.sMaster?.get_string('glass-preset'))
+                this._applyPreset(id);
+        });
+        groupLook.add(presetRow);
 
         const rowAcc = new Adw.ActionRow({
             title: _('Accent Color'),
             subtitle: _('Used for active toggles and highlights'),
         });
-        groupAccent.add(rowAcc);
+        groupLook.add(rowAcc);
 
         const boxColors = new Gtk.Box({
             orientation: Gtk.Orientation.HORIZONTAL,
@@ -405,8 +386,34 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         if (this.sTopbar)
             this.sTopbar.connect('changed::system-menu-icon', updateAccentSubtitle);
 
+        if (this.sGlass) {
+            this._switchRow(groupLook, this.sGlass, 'glass-dark',
+                _('Dark Glass'),
+                _('Dark, frosted glass behind text so it reads on any wallpaper. Off: clear glass'));
+            this._switchRow(groupLook, this.sGlass, 'menu-tiles',
+                _('Separate Menu Tiles'),
+                _('Top-bar menus as separate glass tiles. Off: one glass sheet per menu'));
+        }
+
+        if (this.sMaster) {
+            const groupSub = new Adw.PreferencesGroup({
+                title: _('Parts'),
+                description: _('Turn whole parts of Fluid Glass on or off'),
+            });
+            page.add(groupSub);
+
+            this._switchRow(groupSub, this.sMaster, 'enable-dock',
+                _('Dock'), _('Magnifying dock with a liquid glass backdrop'));
+            this._switchRow(groupSub, this.sMaster, 'enable-glass-shaders',
+                _('Liquid Glass Shaders'), _('Real-time blur, refraction and specular rims'));
+            this._switchRow(groupSub, this.sMaster, 'enable-topbar',
+                _('Menu Bar'), _('macOS-style top bar with logo, app name and clock'));
+            this._switchRow(groupSub, this.sMaster, 'enable-control-center',
+                _('Control Center'), _('Tahoe-style floating glass modules'));
+        }
+
         const groupActions = new Adw.PreferencesGroup({title: _('Maintenance')});
-        page.add(groupActions);
+        this._maintenanceGroup = groupActions;
 
         const reloadRow = new Adw.ActionRow({
             title: _('Reload Extension'),
@@ -443,17 +450,12 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _buildGlassPage(window) {
-        const page = new Adw.PreferencesPage({
-            name: 'glass',
-            title: _('Glass'),
-            icon_name: 'image-adjust-shadows-symbolic',
-        });
-        window.add(page);
+        const page = this._pages.advanced;
 
         if (this.sGlass) {
             const groupShaders = new Adw.PreferencesGroup({
-                title: _('Material'),
-                description: _('Applied to the dock, menus and Control Center'),
+                title: _('Glass Material'),
+                description: _('Fine-tuning; a preset on the General page sets all of these'),
             });
             page.add(groupShaders);
 
@@ -480,12 +482,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 value: this.sGlass.get_double('dock-saturation') || 1.5,
                 onChange: v => setAll('saturation', Number(v.toFixed(2))),
             });
-            this._switchRow(groupShaders, this.sGlass, 'glass-dark',
-                _('Dark Glass'),
-                _('Dark, frosted glass behind text (menus, panels, dialogs, login and lock screen) so it reads on any wallpaper. Off: the glass is exactly as set below, e.g. fully clear'));
-            this._switchRow(groupShaders, this.sGlass, 'menu-tiles',
-                _('Separate Menu Tiles'),
-                _('Top-bar menus (Wi-Fi, Bluetooth, app icons…) as separate glass tiles like the Control Center. Off: one merged glass sheet per menu'));
             this._scaleRow(groupShaders, {
                 title: _('Menu Frost'),
                 subtitle: _('Frost behind menus so their text stays readable over busy windows (0 = clear)'),
@@ -544,30 +540,22 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         }
 
         if (this.sTopbar) {
-            const groupMenu = new Adw.PreferencesGroup({
-                title: _('Top Bar Quick Adjust'),
-                description: _('Quick access menu in the top bar to adjust glass settings live'),
-            });
-            page.add(groupMenu);
-
-            this._switchRow(groupMenu, this.sTopbar, 'show-fluid-glass-menu',
-                _('Show in Top Bar'),
-                _('Add a Fluid Glass status icon to the top bar with live sliders and presets'));
+            this._switchRow(this._topbarLayoutGroup, this.sTopbar, 'show-fluid-glass-menu',
+                _('Fluid Glass Menu'),
+                _('A Fluid Glass icon in the top bar with quick switches and presets'));
         }
     }
 
     _buildControlCenterPage(window) {
-        const page = new Adw.PreferencesPage({
-            name: 'cc',
-            title: _('Control Center'),
-            icon_name: 'control-center-symbolic',
-        });
-        window.add(page);
+        const page = this._pages.topbar;
 
         if (!this.sTopbar)
             return;
 
-        const groupCC = new Adw.PreferencesGroup({title: _('Control Center')});
+        const groupCC = new Adw.PreferencesGroup({
+            title: _('Control Center'),
+            description: _('To add, remove or reorder modules, open the Control Center and click “Edit Controls”'),
+        });
         page.add(groupCC);
 
         const modeRow = new Adw.ComboRow({
@@ -590,31 +578,15 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         };
         modeRow.connect('notify::selected', syncSensitive);
         syncSensitive();
-
-        const groupHint = new Adw.PreferencesGroup({
-            title: _('Layout'),
-        });
-        page.add(groupHint);
-        const hintRow = new Adw.ActionRow({
-            title: _('Rearrange Modules'),
-            subtitle: _('Open the Control Center and click “Edit Controls” to add, remove, resize or reorder modules'),
-        });
-        hintRow.add_prefix(new Gtk.Image({icon_name: 'view-grid-symbolic', valign: Gtk.Align.CENTER}));
-        groupHint.add(hintRow);
     }
 
     _buildDockPage(window) {
-        const page = new Adw.PreferencesPage({
-            name: 'dock',
-            title: _('Dock'),
-            icon_name: 'dock-bottom-symbolic',
-        });
-        window.add(page);
+        const page = this._pages.dock;
 
         if (!this.sDock)
             return;
 
-        const groupDock = new Adw.PreferencesGroup({title: _('Behavior')});
+        const groupDock = new Adw.PreferencesGroup({title: _('Dock')});
         page.add(groupDock);
 
         if (this._hasKey(this.sDock, 'dock-location')) {
@@ -670,25 +642,20 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _buildAppGridPage(window) {
-        const page = new Adw.PreferencesPage({
-            name: 'appgrid',
-            title: _('App Grid'),
-            icon_name: 'view-app-grid-symbolic',
-        });
-        window.add(page);
+        const page = this._pages.dock;
 
         if (!this.sGlass)
             return;
 
         const groupLw = new Adw.PreferencesGroup({
-            title: _('LaunchWindow (macOS Tahoe Apps)'),
-            description: _('Floating Liquid Glass Applications window replacing the App Grid'),
+            title: _('Applications Window'),
+            description: _('The floating glass window that replaces the app grid (Super+A)'),
         });
         page.add(groupLw);
 
         this._switchRow(groupLw, this.sGlass, 'enable-launchwindow',
-            _('Enable LaunchWindow'),
-            _('Open floating Liquid Glass Apps window from the Dock and Super+A'));
+            _('Use the Applications Window'),
+            _('Off: GNOME’s own app grid'));
 
         const lwModes = ['scroll', 'page', 'list'];
         const lwViewRow = new Adw.ComboRow({
@@ -726,23 +693,25 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             _('Show Category Folder Chips'),
             _('Display All Apps and folder category pills below the search bar'));
 
-        this._scaleRow(groupLw, {
+        const groupLwSize = new Adw.PreferencesGroup({title: _('Applications Window Size and Glass')});
+        this._pages.advanced.add(groupLwSize);
+        this._scaleRow(groupLwSize, {
             title: _('Columns'),
-            subtitle: _('Number of columns in LaunchWindow (0 = Auto)'),
+            subtitle: _('0 = automatic'),
             min: 0, max: 10, step: 1, digits: 0,
             value: this.sGlass.get_int('launchwindow-columns'),
             onChange: v => this.sGlass.set_int('launchwindow-columns', Math.round(v)),
         });
 
-        this._scaleRow(groupLw, {
+        this._scaleRow(groupLwSize, {
             title: _('Rows per Page (Page View)'),
-            subtitle: _('Number of rows per page in Page View (0 = Auto)'),
+            subtitle: _('0 = automatic'),
             min: 0, max: 8, step: 1, digits: 0,
             value: this.sGlass.get_int('launchwindow-rows'),
             onChange: v => this.sGlass.set_int('launchwindow-rows', Math.round(v)),
         });
 
-        this._scaleRow(groupLw, {
+        this._scaleRow(groupLwSize, {
             title: _('Window Width (%)'),
             subtitle: _('Percentage of screen width'),
             min: 50, max: 90, step: 2, digits: 0,
@@ -750,7 +719,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             onChange: v => this.sGlass.set_int('launchwindow-width-scale', Math.round(v)),
         });
 
-        this._scaleRow(groupLw, {
+        this._scaleRow(groupLwSize, {
             title: _('Window Height (%)'),
             subtitle: _('Percentage of screen height'),
             min: 50, max: 90, step: 2, digits: 0,
@@ -758,15 +727,15 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             onChange: v => this.sGlass.set_int('launchwindow-height-scale', Math.round(v)),
         });
 
-        this._scaleRow(groupLw, {
-            title: _('Gaussian Blur'),
-            subtitle: _('Gaussian blur radius behind LaunchWindow (0 = Clear Liquid Glass)'),
+        this._scaleRow(groupLwSize, {
+            title: _('Blur'),
+            subtitle: _('Blur behind the window (0 = clear glass)'),
             min: 0, max: 64, step: 2, digits: 0,
             value: this.sGlass.get_int('launchwindow-blur-radius'),
             onChange: v => this.sGlass.set_int('launchwindow-blur-radius', Math.round(v)),
         });
 
-        this._scaleRow(groupLw, {
+        this._scaleRow(groupLwSize, {
             title: _('Glass Tint Strength'),
             subtitle: _('Dark glass tint contrast behind app labels'),
             min: 0.0, max: 0.85, step: 0.02, digits: 2,
@@ -775,10 +744,10 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         });
 
         const groupBg = new Adw.PreferencesGroup({
-            title: _('Overview Wallpaper Background'),
-            description: _('Blurred desktop wallpaper behind Overview and workspace transitions'),
+            title: _('Overview Background'),
+            description: _('Blurred wallpaper behind the Overview and workspace switching'),
         });
-        page.add(groupBg);
+        this._pages.advanced.add(groupBg);
 
         this._switchRow(groupBg, this.sGlass, 'app-grid-wallpaper-bg',
             _('Show Wallpaper Background'),
@@ -802,18 +771,13 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _buildTopBarPage(window) {
-        const page = new Adw.PreferencesPage({
-            name: 'menubar',
-            title: _('Menu Bar'),
-            icon_name: 'open-menu-symbolic',
-        });
-        window.add(page);
+        const page = this._pages.topbar;
 
         if (!this.sTopbar)
             return;
 
         const groupBar = new Adw.PreferencesGroup({title: _('Layout')});
-        page.add(groupBar);
+        this._topbarLayoutGroup = groupBar;
         this._switchRow(groupBar, this.sTopbar, 'show-system-menu',
             _('System Logo Menu'), _('Logo menu on the far left'));
         this._switchRow(groupBar, this.sTopbar, 'show-active-app',
@@ -823,17 +787,15 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         this._switchRow(groupBar, this.sTopbar, 'fullscreen-reveal',
             _('Reveal in Fullscreen'), _('Show the bar when the pointer hits the top edge'));
 
-        this._buildLogoIconPicker(page);
-
         const groupClock = new Adw.PreferencesGroup({title: _('Clock')});
         page.add(groupClock);
         this._switchRow(groupClock, this.sTopbar, 'clock-on-right',
             _('Clock on Right'), _('On: macOS style, opens the Notification Center. Off: clock in the centre, opens the calendar and notifications, like Ubuntu'));
         if (this._hasKey(this.sTopbar, 'notification-position')) {
-            const positions = [['center', _('Top Centre (like Ubuntu)')], ['right', _('Top Right, under the Clock')]];
+            const positions = [['center', _('Centre')], ['right', _('Right')]];
             const positionRow = new Adw.ComboRow({
                 title: _('Notification Position'),
-                subtitle: _('Where notification banners appear'),
+                subtitle: _('Where notification banners appear at the top of the screen'),
                 model: Gtk.StringList.new(positions.map(p => p[1])),
             });
             positionRow.selected = Math.max(0, positions.findIndex(p => p[0] === this.sTopbar.get_string('notification-position')));
@@ -845,6 +807,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             _('Show Weekday'), null);
         this._switchRow(groupClock, this.sTopbar, 'clock-show-seconds',
             _('Show Seconds'), null);
+        page.add(groupBar);
     }
 
     _formatLogoSubtitle(val) {
@@ -1056,50 +1019,15 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _buildAboutPage(window) {
-        const page = new Adw.PreferencesPage({
-            name: 'about',
-            title: _('About'),
-            icon_name: 'help-about-symbolic',
-        });
-        window.add(page);
+        const page = this._pages.advanced;
 
-        const groupHero = new Adw.PreferencesGroup();
-        page.add(groupHero);
-
-        const heroBox = new Gtk.Box({
-            orientation: Gtk.Orientation.VERTICAL,
-            spacing: 6,
-            margin_top: 18,
-            margin_bottom: 18,
-            halign: Gtk.Align.CENTER,
-        });
-        const iconFile = this.dir.get_child('icons').get_child('fluid-glass-symbolic.svg');
-        const heroImg = iconFile.query_exists(null)
-            ? Gtk.Image.new_from_file(iconFile.get_path())
-            : new Gtk.Image({icon_name: 'fluid-glass-symbolic'});
-        heroImg.set_pixel_size(96);
-        heroImg.set_margin_bottom(6);
-        heroBox.append(heroImg);
-        heroBox.append(new Gtk.Label({
-            label: 'Fluid Glass',
-            css_classes: ['fg-hero-title'],
-        }));
-        heroBox.append(new Gtk.Label({
-            label: _('macOS Tahoe Liquid Glass for GNOME Shell'),
-            css_classes: ['dim-label'],
-        }));
         const version = this.metadata?.['version-name'] ?? this.metadata?.version ?? '1.0.0';
-        heroBox.append(new Gtk.Label({
-            label: _('Version %s').format(version),
-            css_classes: ['caption', 'dim-label'],
-        }));
-        groupHero.add(heroBox);
-
-        const groupInfo = new Adw.PreferencesGroup({title: _('System')});
+        const groupInfo = new Adw.PreferencesGroup({title: _('About Fluid Glass')});
         page.add(groupInfo);
 
         const session = GLib.getenv('XDG_SESSION_TYPE') || 'wayland';
         const infoRows = [
+            [_('Version'), String(version)],
             [_('Session'), session.charAt(0).toUpperCase() + session.slice(1)],
             [_('Extension ID'), EXTENSION_UUID],
             [_('License'), 'GPL-3.0-or-later'],
