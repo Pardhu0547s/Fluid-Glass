@@ -6,8 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { attachGlass, SHADER_PADDING } from '../glass/glassEffect.js';
 import { AdaptiveClassContrast } from '../glass/contrastSampler.js';
 import { isActorValid } from '../glass/actors.js';
-import {reportError} from '../core/report.js';
-import {motionAllowed} from '../glass/animation.js';
+import { motionAllowed } from '../glass/animation.js';
 
 const POINTER_DEPTH_PX = 9;
 const POINTER_GAP_PX = 6;
@@ -283,9 +282,7 @@ export const DockTooltip = GObject.registerClass(
                 return;
             this._destroyed = true;
             this._shown = false;
-            try { this.remove_all_transitions(); } catch (_e) {
-                reportError('dock/dockTooltip.js DockTooltip.destroy', _e);
-            }
+            try { this.remove_all_transitions(); } catch (_e) {}
             this._adaptive?.destroy();
             this._adaptive = null;
             this._glassHandle?.destroy();

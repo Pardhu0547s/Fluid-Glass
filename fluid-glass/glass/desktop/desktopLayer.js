@@ -8,6 +8,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { MonitorGroup } from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import { isActorValid } from '../actors.js';
 import { addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop } from '../animation.js';
+import { MENU_ANIMATION, canCloneSource, resetHoverCursor, setHoverCursor } from '../shellVersion.js';
 import { UIManager } from '../uiManager.js';
 import { WeatherWidget, EventsWidget, MediaWidget } from './widgets.js';
 import { parseAnchors, parsePositions, placeAtFraction, fractionOf, sanitizeAnchor, stackAt, stackColumns, snapMove, placeBeside, resizeRect } from './placement.js';
@@ -137,6 +138,7 @@ export class DesktopLayer {
         this._signals.push({ target: Main.layoutManager._backgroundGroup, id: Main.layoutManager._backgroundGroup.connect('child-added', () => this._restack()) });
         startSyncLoop(this._frameSignalSlot, this._frameSlot, {
             alive: () => !!this._container,
+            honourFreeze: true,
             errorTag: 'DesktopLayer',
             step: () => this._step(),
         });
@@ -146,7 +148,7 @@ export class DesktopLayer {
         this._menu = menu;
         this._menuManager = new PopupMenu.PopupMenuManager(container);
         this._menuManager.addMenu(menu);
-        this._menuGlass = new UIManager(this._path, this._settings, this._logger, { menu }, false, 'enable-desktop-menu-glass', 'panel-menu', 'menu:desktop', false, 'desktop-widget-menu-animation');
+        this._menuGlass = new UIManager(this._path, this._settings, this._logger, { menu }, false, 'enable-extra-menu-glass', 'panel-menu', 'menu:desktop', false, 'desktop-widget-menu-animation');
         this._menuGlass.setup();
         this._syncWorkspace();
     }
@@ -162,7 +164,7 @@ export class DesktopLayer {
 
     _addToSwitch(actor) {
         const container = this._container;
-        if (!container || !(actor instanceof MonitorGroup))
+        if (!container || !(actor instanceof MonitorGroup) || !canCloneSource(container))
             return;
         const group = actor;
         const firstOnly = this._firstWorkspaceOnly();
@@ -341,7 +343,7 @@ export class DesktopLayer {
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction('Desktop Settings', () => this._openPreferences());
         Main.layoutManager.setDummyCursorGeometry(x, y, 0, 0);
-        menu.open({animate: true});
+        menu.open(MENU_ANIMATION);
     }
 
     _startEdit(item) {
@@ -403,10 +405,6 @@ const HANDLES = [
     [-1, -1, 'nw'], [0, -1, 'n'], [1, -1, 'ne'], [1, 0, 'e'],
     [1, 1, 'se'], [0, 1, 's'], [-1, 1, 'sw'], [-1, 0, 'w'],
 ];
-const CURSORS = {
-    n: 'N_RESIZE', s: 'S_RESIZE', e: 'E_RESIZE', w: 'W_RESIZE',
-    ne: 'NE_RESIZE', nw: 'NW_RESIZE', se: 'SE_RESIZE', sw: 'SW_RESIZE',
-};
 
 export class EditFrame {
     item;
@@ -427,7 +425,7 @@ export class EditFrame {
         this._layer = new St.Widget({ name: 'fluid-glass-edit', reactive: true, x: 0, y: 0 });
         this._layer.set_size(global.stage.width, global.stage.height);
         this._frame = new St.Widget({ style_class: 'fluid-glass-edit-frame', reactive: true });
-        this._frame.set_cursor_type(Clutter.CursorType.MOVE);
+        setHoverCursor(this._frame, 'move');
         this._layer.add_child(this._frame);
         if (_callbacks.resized) {
             for (const [, , cursor] of HANDLES) {
@@ -435,7 +433,7 @@ export class EditFrame {
                     style_class: 'fluid-glass-edit-handle', reactive: true,
                     width: HANDLE_SIZE, height: HANDLE_SIZE
                 });
-                handle.set_cursor_type(Clutter.CursorType[CURSORS[cursor]]);
+                setHoverCursor(handle, cursor);
                 this._layer.add_child(handle);
                 this._handles.push(handle);
             }
@@ -631,6 +629,7 @@ export class EditFrame {
         }
         if (isActorValid(this._layer))
             this._layer.destroy();
+        resetHoverCursor();
         this._callbacks.ended();
     }
 }

@@ -6,10 +6,11 @@ import { trySpawnCommandLine } from './utils.js';
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
+import Graphene from 'gi://Graphene';
+const Point = Graphene.Point;
 
 import { DockPosition } from './dock.js';
 import { Vector } from './vector.js';
-import {reportError} from '../core/report.js';
 
 const ANIM_POSITION_PER_SEC = 450 / 1000;
 
@@ -170,7 +171,7 @@ export const DockItemList = GObject.registerClass(
           this.dock._maybeBounce(this._target);
 
           trySpawnCommandLine(cmd).catch((err) => {
-            reportError('dock/dockItemMenu.js:172', err);
+            console.log(err);
           });
         });
       });
@@ -253,6 +254,8 @@ export const DockItemList = GObject.registerClass(
       if (children.length == 0) return;
 
       let first = children[0];
+      let fx = first.x;
+      let fy = first.y;
       children.forEach((l) => {
         l._ox = first.x;
         l._oy = first.y;
@@ -314,6 +317,7 @@ export const DockItemList = GObject.registerClass(
       if (!list) return;
 
       let target = list._target;
+      let list_coef = 2;
 
       let speed = 3 * ANIM_POSITION_PER_SEC;
       let didAnimate = false;
@@ -331,6 +335,9 @@ export const DockItemList = GObject.registerClass(
           target._icon.translationY;
       }
 
+      let tw = target.width * target._icon.scaleX;
+      let th = target.height * target._icon.scaleY;
+      let prev = null;
 
       if (list._box) {
         list._labels.x = list._box.x;

@@ -1,28 +1,24 @@
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import { BlurRenderer, ShaderPipelines, SHAPE_LAYER, RenderPasses, clearSharedPipelines } from './pipelines.js';
-import { setUniformArray } from '../gnomeApi.js';
+import { setUniformArray } from '../shellVersion.js';
 import { hexToColorArray } from '../animation.js';
-import {reportError} from '../../core/report.js';
+import { reportError } from '../../report.js';
 
 const MAX_GLASS_REGIONS = 64;
-
-// High Contrast (Settings → Accessibility): glass behind text turns nearly
-// solid so text stays readable. Every live renderer re-applies its tint
-// when the setting changes.
 const HIGH_CONTRAST_TINT = 0.85;
 const renderers = new Set();
 let a11y = null;
 
 function highContrast() {
     try {
-        a11y ??= new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.interface'});
-        if (!a11y._fluidGlassWatched) {
+        if (!a11y) {
+            a11y = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
             a11y.connect('changed::high-contrast', () => renderers.forEach(r => r.setTintStrength(r._baseTint ?? 0)));
-            a11y._fluidGlassWatched = true;
         }
         return a11y.get_boolean('high-contrast');
-    } catch {
+    }
+    catch {
         return false;
     }
 }
@@ -97,8 +93,6 @@ export class GlassRenderer {
         this._applyOutline();
     }
 
-    // The outline a surface asks for itself (e.g. dock tooltips) is the base;
-    // the user's `<surface>-outline-*` settings override it while enabled.
     _applyOutline() {
         const [width, r, g, b] = this._outline?.override() ?? this._baseOutline;
         this.uniforms.set('outline_width', width);
@@ -682,7 +676,7 @@ export class UniformState {
             loc = this._pipeline.get_uniform_location(name);
             this._compUniformArrays.set(name, loc);
         }
-        setUniformArray(this._pipeline, loc, values);
+        setUniformArray(this._pipeline, loc, name, values);
         this._appliedUniformArrays.set(name, values.slice());
     }
 }
@@ -761,7 +755,7 @@ class MaterialSettings {
             this._uniforms.set('rim_power', 3.0);
             this._uniforms.set('rim_light_color_intensity', 1.0);
             this._uniforms.set('sheen_intensity', 0.05);
-            this._uniforms.set('legibility', 0.5);
+            this._uniforms.set('legibility', 0.0);
             this._uniforms.set('light_angle_deg', 90.0);
             this._uniforms.set('shadow_radius', 50.0);
             this._uniforms.set('shadow_intensity', 0.22);
@@ -796,7 +790,6 @@ class MaterialSettings {
             { key: 'glass-rim-power', uniform: 'rim_power' },
             { key: 'glass-rim-light-color-intensity', uniform: 'rim_light_color_intensity' },
             { key: 'glass-sheen-intensity', uniform: 'sheen_intensity' },
-            { key: 'glass-legibility', uniform: 'legibility' },
             { key: 'glass-light-angle-deg', uniform: 'light_angle_deg' },
             { key: 'shadow-radius', uniform: 'shadow_radius' },
             { key: 'shadow-intensity', uniform: 'shadow_intensity' },
@@ -807,6 +800,10 @@ class MaterialSettings {
         const settings = this._settings;
         if (!settings)
             return;
+        if (settings.settings_schema?.has_key('glass-legibility'))
+            mappings.push({ key: 'glass-legibility', uniform: 'legibility' });
+        else
+            this._uniforms.set('legibility', 0.0);
         mappings.forEach(map => {
             this._uniforms.set(map.uniform, settings.get_double(map.key));
             const id = settings.connect(`changed::${map.key}`, () => {
@@ -850,7 +847,6 @@ class MaterialSettings {
     }
 }
 
-// Reads `<prefix>-outline-enabled|width|color` and reports changes.
 export class OutlineBinding {
     _settings;
     _keys = null;
@@ -882,7 +878,6 @@ export class OutlineBinding {
         this._ids = [];
     }
 
-    // [width, r, g, b] when the user enabled an outline, otherwise null.
     override() {
         if (!this._keys || !this._settings.get_boolean(this._keys.enabled))
             return null;

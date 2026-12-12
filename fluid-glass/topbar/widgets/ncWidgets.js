@@ -15,7 +15,7 @@ import {
     settingsText,
     shellContextText,
     shellText,
-} from '../gnome/borrowedStrings.js';
+} from '../compat/borrowedStrings.js';
 import {BatteryService} from '../services/battery.js';
 import {MediaService} from '../services/media.js';
 import {ScreenTimeService} from '../services/screenTime.js';
@@ -32,7 +32,7 @@ const UP_NEXT_ROWS = Object.freeze({small: 2, medium: 3, large: 12});
 const WEATHER_PLACEHOLDERS = Object.freeze({
     'loading': ['content-loading-symbolic', _('Updating…')],
     'locating': ['find-location-symbolic', _('Finding your location…')],
-    'no-location': ['find-location-symbolic', _('Choose a city in Fluid Glass settings')],
+    'no-location': ['find-location-symbolic', _('Choose a city in Lintel settings')],
     'location-disabled': ['location-services-disabled-symbolic',
         _('Location Services are off. Choose a city in settings')],
     'location-error': ['location-services-disabled-symbolic',

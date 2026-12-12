@@ -2,6 +2,7 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.fluid-glass.glass" path="/org/gnome/shell/extensions/fluid-glass/glass/">
 
+
     <key name="enable-dock-glass" type="b">
       <default>true</default>
       <summary>Enable glass effect for Dock</summary>
@@ -309,7 +310,7 @@
       <summary>Tint color (Hex)</summary>
     </key>
     <key name="notification-tint-strength" type="d">
-      <default>0.12</default>
+      <default>0.36</default>
       <summary>Tint strength</summary>
     </key>
     <key name="notification-blur-radius" type="i">
@@ -407,7 +408,7 @@
       <summary>Tint color (Hex)</summary>
     </key>
     <key name="quick-settings-tint-strength" type="d">
-      <default>0.12</default>
+      <default>0.36</default>
       <summary>Custom color strength</summary>
       <description>How strongly quick-settings-tint-color is applied. Independent of quick-settings-toggle-tint-strength.</description>
     </key>
@@ -520,7 +521,7 @@
     </key>
 
     <key name="enable-desktop-menu-glass" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Enable glass effect for the desktop menu</summary>
       <description>Apply the liquid glass effect to the menu that opens when you right-click the desktop.</description>
     </key>
@@ -631,7 +632,7 @@
 
     <key name="glass-menu-frost" type="d">
       <range min="0.0" max="1.0"/>
-      <default>0.5</default>
+      <default>0.0</default>
       <summary>Menu frost</summary>
       <description>Minimum blur and dark tint for menus, so text stays readable over busy windows (0 = menus use the glass exactly as configured; 1 = strongly frosted). The dock and other glass are not affected.</description>
     </key>
@@ -647,7 +648,7 @@
     </key>
     <key name="glass-legibility" type="d">
       <range min="0.0" max="1.0"/>
-      <default>0.5</default>
+      <default>0.0</default>
       <summary>Legibility over bright backdrops</summary>
       <description>Tones down bright, busy areas seen through the glass so text stays readable (0 = off). Darker areas are not changed.</description>
     </key>
@@ -884,7 +885,7 @@
       <description>"light" or "dark" decides when both are equally readable; "auto" favours neither.</description>
     </key>
     <key name="enable-glass-clock" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Show a clock with glass digits on the desktop</summary>
     </key>
     <key name="glass-clock-position" type="s">
@@ -1257,14 +1258,46 @@
       <default>"#000000"</default>
       <summary>Outline color on Launcher (Hex)</summary>
     </key>
+    <key name="enable-custom-app-grid" type="b">
+      <default>false</default>
+      <summary>Enable Custom App Grid</summary>
+    </key>
+    <key name="app-grid-columns" type="i">
+      <default>6</default>
+      <range min="0" max="12"/>
+      <summary>App Grid columns per page (0 = Auto)</summary>
+    </key>
+    <key name="app-grid-rows" type="i">
+      <default>3</default>
+      <range min="0" max="8"/>
+      <summary>App Grid rows per page (0 = Auto)</summary>
+    </key>
+    <key name="app-grid-icon-size" type="i">
+      <default>0</default>
+      <range min="0" max="144"/>
+      <summary>App Grid max icon size in pixels (0 = Auto)</summary>
+    </key>
+    <key name="app-grid-spacing" type="i">
+      <default>20</default>
+      <range min="8" max="64"/>
+      <summary>App Grid spacing in pixels</summary>
+    </key>
+    <key name="app-grid-active-previews" type="b">
+      <default>false</default>
+      <summary>Show clickable active app previews inside folder icons</summary>
+    </key>
     <key name="app-grid-search-width" type="i">
       <default>340</default>
       <range min="240" max="960"/>
       <summary>Overview search bar width</summary>
     </key>
+    <key name="app-grid-hide-page-indicators" type="b">
+      <default>false</default>
+      <summary>Hide App Grid page indicator dots</summary>
+    </key>
     <key name="app-grid-apple-style" type="b">
       <default>true</default>
-      <summary>Apply full-screen launcher glass styling to the App Grid</summary>
+      <summary>Apply Apple Launchpad Liquid Glass styling to the App Grid</summary>
     </key>
     <key name="app-grid-wallpaper-bg" type="b">
       <default>true</default>
@@ -1279,6 +1312,34 @@
       <default>0.75</default>
       <range min="0.2" max="1.0"/>
       <summary>App Grid wallpaper brightness</summary>
+    </key>
+    <key name="app-grid-page-width-scale" type="i">
+      <default>72</default>
+      <range min="50" max="100"/>
+      <summary>App Grid page width percentage</summary>
+    </key>
+    <key name="app-grid-page-height-scale" type="i">
+      <default>92</default>
+      <range min="50" max="100"/>
+      <summary>App Grid page height percentage</summary>
+    </key>
+    <key name="app-grid-order" type="i">
+      <default>0</default>
+      <range min="0" max="3"/>
+      <summary>App Grid sort order (0=Custom, 1=A-Z Folders First, 2=A-Z Folders Last, 3=Usage)</summary>
+    </key>
+    <key name="app-grid-names-mode" type="i">
+      <default>1</default>
+      <range min="0" max="2"/>
+      <summary>App label mode (0=Single line expand on hover, 1=Multi-line, 2=Show on hover)</summary>
+    </key>
+    <key name="app-grid-show-page-arrows" type="b">
+      <default>true</default>
+      <summary>Show left/right page navigation arrows in App Grid</summary>
+    </key>
+    <key name="app-grid-hide-ws-thumbnails" type="b">
+      <default>false</default>
+      <summary>Hide workspace thumbnails in App Grid view</summary>
     </key>
     <key name="enable-launchwindow" type="b">
       <default>true</default>
@@ -1323,7 +1384,7 @@
       <summary>LaunchWindow Liquid Glass Gaussian blur radius</summary>
     </key>
     <key name="launchwindow-tint-strength" type="d">
-      <default>0.22</default>
+      <default>0.0</default>
       <range min="0.0" max="0.85"/>
       <summary>LaunchWindow dark glass tint strength</summary>
     </key>

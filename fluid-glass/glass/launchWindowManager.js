@@ -16,7 +16,8 @@ import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extensi
 import { BackdropGlass } from './rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from './actors.js';
 import { startSyncLoop, stopStageLoop, RectTween, Spring, stepMenuSpring, springIn, motionAllowed } from './animation.js';
-import {reportError} from '../core/report.js';
+import {reportError} from '../report.js';
+import { verticalBoxParams } from './shellVersion.js';
 
 const SHADER_PADDING = 20;
 const SHADOW_MARGIN = 60;
@@ -500,7 +501,7 @@ export class LaunchWindow {
             width: geom.stageW,
             height: geom.stageH,
             style: `width: ${geom.logicalW}px; height: ${geom.logicalH}px;`,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
 
         this._buildHeader(panel);
@@ -512,7 +513,7 @@ export class LaunchWindow {
             y_expand: true,
             x_align: Clutter.ActorAlign.FILL,
             y_align: Clutter.ActorAlign.FILL,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
         panel.add_child(bodyBin);
 
@@ -632,6 +633,7 @@ export class LaunchWindow {
         this._shapeStarted = false;
         startSyncLoop(this._frameSignalSlot, this._frameSlot, {
             alive: () => Boolean(this._root),
+            honourFreeze: true,
             errorTag: 'LaunchWindow',
             step: () => this._syncGlass(),
         });
@@ -726,7 +728,7 @@ export class LaunchWindow {
         const chipsWrap = new St.BoxLayout({
             style_class: 'lw-chips-wrap',
             x_expand: true,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
 
         const chipsScroll = new St.ScrollView({
@@ -778,9 +780,7 @@ export class LaunchWindow {
                 const categories = fSettings.get_strv('categories') || [];
                 const excluded = fSettings.get_strv('excluded-apps') || [];
                 result.push({ id, name, rawName: fSettings.get_string('name') || id, translate, settings: fSettings, apps, categories, excluded });
-            } catch (_e) {
-                reportError('glass/launchWindowManager.js LaunchWindow._getFoldersList', _e);
-            }
+            } catch (_e) {}
         }
         return result;
     }
@@ -1009,9 +1009,7 @@ export class LaunchWindow {
         if (this._pageSwipeTracker) {
             try {
                 this._pageSwipeTracker.destroy();
-            } catch (_e) {
-                reportError('glass/launchWindowManager.js LaunchWindow._destroyPageSwipeTracker', _e);
-            }
+            } catch (_e) {}
             this._pageSwipeTracker = null;
         }
     }
@@ -1045,7 +1043,7 @@ export class LaunchWindow {
                 y_expand: true,
                 x_align: Clutter.ActorAlign.CENTER,
                 y_align: Clutter.ActorAlign.CENTER,
-                orientation: Clutter.Orientation.VERTICAL,
+                ...verticalBoxParams(),
             });
             emptyBox.add_child(new St.Label({
                 text: this._searchQuery ? 'No matching applications' : 'No applications in this folder',
@@ -1075,7 +1073,7 @@ export class LaunchWindow {
                 x_expand: true,
                 x_align: Clutter.ActorAlign.START,
                 y_align: Clutter.ActorAlign.START,
-                orientation: Clutter.Orientation.VERTICAL,
+                ...verticalBoxParams(),
             });
 
             const folders = this._getVisibleFolders(false);
@@ -1138,7 +1136,7 @@ export class LaunchWindow {
                 x_align: Clutter.ActorAlign.FILL,
                 y_align: Clutter.ActorAlign.START,
                 style: `padding: 14px 0 18px 0; spacing: ${rowGap}px;`,
-                orientation: Clutter.Orientation.VERTICAL,
+                ...verticalBoxParams(),
             });
 
             const totalRows = Math.ceil(apps.length / cols);
@@ -1175,7 +1173,7 @@ export class LaunchWindow {
                 y_expand: true,
                 x_align: Clutter.ActorAlign.FILL,
                 y_align: Clutter.ActorAlign.FILL,
-                orientation: Clutter.Orientation.VERTICAL,
+                ...verticalBoxParams(),
             });
 
             const dotsReserve = nPages > 1 ? 30 : 8;
@@ -1209,7 +1207,7 @@ export class LaunchWindow {
                     x_align: Clutter.ActorAlign.START,
                     y_align: Clutter.ActorAlign.START,
                     style: `width: ${pageLogicalW}px; height: ${Math.max(120, pageLogicalH - 14)}px; padding: 14px 0 0 0; spacing: ${rowGap}px;`,
-                    orientation: Clutter.Orientation.VERTICAL,
+                    ...verticalBoxParams(),
                 });
 
                 const startIdx = p * perPage;
@@ -1392,7 +1390,7 @@ export class LaunchWindow {
             style_class: 'lw-list-text-col',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
 
         const nameLbl = new St.Label({
@@ -1477,7 +1475,7 @@ export class LaunchWindow {
             y_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.START,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
 
         const iconWrap = new St.Bin({
@@ -1631,7 +1629,7 @@ export class LaunchWindow {
         const ghostBox = new St.BoxLayout({
             style_class: 'lw-drag-ghost',
             x_align: Clutter.ActorAlign.CENTER,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
         ghostBox.add_child(this._createStyledAppIcon(cand.app, cand.iconSize || 56));
         const lbl = new St.Label({
@@ -1878,9 +1876,7 @@ export class LaunchWindow {
         if (this._grab) {
             try {
                 Main.popModal(this._grab);
-            } catch (_e) {
-                reportError('glass/launchWindowManager.js LaunchWindow._activateApp', _e);
-            }
+            } catch (_e) {}
             this._grab = null;
         }
 
@@ -1899,9 +1895,7 @@ export class LaunchWindow {
                     app.activate();
                 }
             }
-        } catch (_e) {
-            reportError('glass/launchWindowManager.js LaunchWindow._activateApp', _e);
-        }
+        } catch (_e) {}
 
         this.close();
     }
@@ -2095,7 +2089,7 @@ export class LaunchWindow {
         const menu = new St.BoxLayout({
             style_class: 'lw-popup-menu',
             reactive: true,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
 
         if (parentItems) {
@@ -2626,7 +2620,7 @@ export class LaunchWindow {
         const card = new St.BoxLayout({
             style_class: 'lw-modal-card',
             reactive: true,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
 
         card.add_child(new St.Bin({
@@ -2653,7 +2647,7 @@ export class LaunchWindow {
         const stackActions = new St.BoxLayout({
             style_class: 'lw-modal-actions-vertical',
             x_expand: true,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
 
         const confirmBtn = new St.Button({
@@ -2695,7 +2689,7 @@ export class LaunchWindow {
         const card = new St.BoxLayout({
             style_class: 'lw-modal-card',
             reactive: true,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
 
         card.add_child(new St.Bin({
@@ -2767,7 +2761,7 @@ export class LaunchWindow {
         const card = new St.BoxLayout({
             style_class: 'lw-modal-card',
             reactive: true,
-            orientation: Clutter.Orientation.VERTICAL,
+            ...verticalBoxParams(),
         });
 
         const badge = new St.Bin({
@@ -2884,9 +2878,7 @@ export class LaunchWindow {
             const children = (this._folderSettings.get_strv('folder-children') || [])
                 .filter(id => id !== folder.id);
             this._folderSettings.set_strv('folder-children', children);
-        } catch (_e) {
-            reportError('glass/launchWindowManager.js LaunchWindow._deleteFolder', _e);
-        }
+        } catch (_e) {}
 
         if (this._activeCategory === folder.id)
             this._activeCategory = '__all__';
@@ -3034,9 +3026,7 @@ export class LaunchWindow {
         if (this._grab) {
             try {
                 Main.popModal(this._grab);
-            } catch (_e) {
-                reportError('glass/launchWindowManager.js LaunchWindow.close', _e);
-            }
+            } catch (_e) {}
             this._grab = null;
         }
 
@@ -3075,9 +3065,7 @@ export class LaunchWindow {
         if (this._closeSwipeTracker) {
             try {
                 this._closeSwipeTracker.destroy();
-            } catch (_e) {
-                reportError('glass/launchWindowManager.js LaunchWindow._destroyImmediate', _e);
-            }
+            } catch (_e) {}
             this._closeSwipeTracker = null;
         }
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
@@ -3087,9 +3075,7 @@ export class LaunchWindow {
         if (this._grab) {
             try {
                 Main.popModal(this._grab);
-            } catch (_e) {
-                reportError('glass/launchWindowManager.js LaunchWindow._destroyImmediate', _e);
-            }
+            } catch (_e) {}
             this._grab = null;
         }
 
@@ -3134,18 +3120,14 @@ export class LaunchWindow {
         if (this._appSysId) {
             try {
                 Shell.AppSystem.get_default()?.disconnect(this._appSysId);
-            } catch (_e) {
-                reportError('glass/launchWindowManager.js LaunchWindow.cleanup', _e);
-            }
+            } catch (_e) {}
             this._appSysId = 0;
         }
 
         if (this._folderSettings && this._folderSettingsId) {
             try {
                 this._folderSettings.disconnect(this._folderSettingsId);
-            } catch (_e) {
-                reportError('glass/launchWindowManager.js LaunchWindow.cleanup', _e);
-            }
+            } catch (_e) {}
             this._folderSettingsId = 0;
         }
         this._folderSettings = null;
@@ -3153,9 +3135,7 @@ export class LaunchWindow {
         for (const id of this._settingsIds) {
             try {
                 this._settings.disconnect(id);
-            } catch (_e) {
-                reportError('glass/launchWindowManager.js LaunchWindow.cleanup', _e);
-            }
+            } catch (_e) {}
         }
         this._settingsIds = [];
 

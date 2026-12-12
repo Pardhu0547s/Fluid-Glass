@@ -3,7 +3,6 @@
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 import { tempPath } from './utils.js';
-import {reportError} from '../core/report.js';
 
 export const Style = class {
   constructor() {
@@ -21,7 +20,7 @@ export const Style = class {
       try {
         fn.delete(null);
       } catch (err) {
-        reportError('dock/style.js:23', err);
+        console.log(err);
       }
     });
   }
@@ -48,7 +47,7 @@ export const Style = class {
     }
 
     this.style_contents[name] = content;
-    fn.replace_contents(
+    const [, etag] = fn.replace_contents(
       content,
       null,
       false,
@@ -75,6 +74,7 @@ export const Style = class {
     if (g.length == 1) g += g;
     if (b.length == 1) b += b;
     let res = `#${r}${g}${b}`;
+    console.log(`${color} ${res}`);
     return res;
   }
 };

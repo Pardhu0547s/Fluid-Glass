@@ -4,14 +4,25 @@
 // dock). Each subsystem is switched by a key
 // in the master schema and started/stopped through the same guarded path, so
 // a failure in one never prevents the others from loading or unloading.
+import './guard.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
 
 import {PanelController} from './topbar/panelController.js';
-import {GlassEngine} from './glass/engine.js';
+import {GlassEngine} from './glassEngine.js';
 import FluidGlassDockExt from './dock/extension.js';
 import {initGlassResources} from './glass/glassEffect.js';
-import {LoginWallpaper} from './core/loginWallpaper.js';
+import {isGreeterProcess} from './distroColors.js';
+import {
+    GreeterSyncWatcher,
+    applyGreeterPrefsInGdm,
+    resolveGreeterWallpaperStyle,
+    resolveSessionShellStylesheet,
+} from './greeterSync.js';
+import {LegacyThemeSync} from './legacyThemeSync.js';
 
 const SCHEMA = 'org.gnome.shell.extensions.fluid-glass';
 const TAG = '[FluidGlass]';
@@ -41,6 +52,25 @@ class DockSubsystem extends FluidGlassDockExt {
     }
 }
 
+// On the login screen the settings come from the snapshot sync-gdm.sh
+// wrote; they are copied into memory so nothing is written to GDM's dconf.
+function memorySettings(base) {
+    if (!base?.settings_schema)
+        return base;
+    try {
+        const schema = base.settings_schema;
+        const mem = Gio.Settings.new_full(schema, Gio.memory_settings_backend_new(), null);
+        for (const key of schema.list_keys() ?? []) {
+            try {
+                mem.set_value(key, base.get_value(key));
+            } catch (_e) {}
+        }
+        return mem;
+    } catch (_e) {
+        return base;
+    }
+}
+
 function guarded(what, fn) {
     try {
         return fn();
@@ -64,14 +94,38 @@ export default class FluidGlassExtension extends Extension {
         this._glassSettings = this.getSettings(`${SCHEMA}.glass`);
         this._topbarSettings = this.getSettings(`${SCHEMA}.topbar`);
 
-        initGlassResources(this.path, this._glassSettings, console);
-
-        // On the login screen (only after `sudo ./login-screen.sh --install`)
-        // the user's wallpaper goes behind the login box.
-        if (Main.sessionMode.isGreeter) {
-            this._loginWallpaper = new LoginWallpaper(this.path);
-            this._loginWallpaper.enable();
+        this._appliedSessionStylesheet = null;
+        this._greeterBackdropIdleId = 0;
+        this._inGreeter = Boolean(Main.sessionMode?.isGreeter) || isGreeterProcess();
+        if (this._inGreeter) {
+            // Login screen: the user's look, as `./install.sh` (sync-gdm.sh)
+            // copied it, plus their wallpaper behind the login box.
+            this._master = memorySettings(this._master);
+            this._topbarSettings = memorySettings(this._topbarSettings);
+            this._glassSettings = memorySettings(this._glassSettings);
+            guarded('applying the login screen look', () => applyGreeterPrefsInGdm({
+                masterSettings: this._master,
+                glassSettings: this._glassSettings,
+                topbarSettings: this._topbarSettings,
+                onIconsUpdated: () => St.TextureCache.get_default()?.rescan_icon_theme?.(),
+            }));
+        } else if (!Main.sessionMode?.isLocked) {
+            // Keep the login screen copy and legacy GTK apps in step with
+            // the user's settings.
+            this._greeterSync = guarded('starting the login screen sync', () => {
+                const w = new GreeterSyncWatcher(this._master, this._glassSettings, this._topbarSettings);
+                w.enable();
+                return w;
+            });
+            this._legacyThemeSync = guarded('starting the legacy theme sync', () => {
+                const t = new LegacyThemeSync();
+                t.enable();
+                return t;
+            });
         }
+        this._syncSessionTheme();
+
+        initGlassResources(this.path, this._glassSettings, console);
 
         // Order matters: the glass managers scan the panel's menus when they
         // start, so the top bar must be in place first.
@@ -115,6 +169,7 @@ export default class FluidGlassExtension extends Extension {
         // re-check what may run (the dock stops while locked and on the
         // login screen).
         this._sessionModeId = Main.sessionMode.connect('updated', () => {
+            this._syncSessionTheme();
             for (const name of Object.keys(this._subsystems))
                 this._sync(name);
         });
@@ -127,7 +182,8 @@ export default class FluidGlassExtension extends Extension {
     // stopped through the `updated` handler in enable(),
     // and nothing that accepts input or exposes user data stays active.
     // It also declares `gdm`, used only when an administrator installs it for
-    // the login screen with login-screen.sh; there the dock never starts.
+    // the login screen with `./install.sh` (sync-gdm.sh); there the dock never
+    // starts.
     disable() {
         if (this._sessionModeId) {
             Main.sessionMode.disconnect(this._sessionModeId);
@@ -141,11 +197,69 @@ export default class FluidGlassExtension extends Extension {
         for (const name of Object.keys(this._subsystems ?? {}).reverse())
             this._stop(name);
         this._subsystems = null;
-        this._loginWallpaper?.disable();
-        this._loginWallpaper = null;
+
+        if (this._greeterBackdropIdleId) {
+            GLib.Source.remove(this._greeterBackdropIdleId);
+            this._greeterBackdropIdleId = 0;
+        }
+        if (this._appliedSessionStylesheet) {
+            guarded('restoring the shell theme', () => {
+                if (Main.getThemeStylesheet?.()?.get_path?.() === this._appliedSessionStylesheet) {
+                    Main.setThemeStylesheet(null);
+                    Main.loadTheme();
+                }
+            });
+            this._appliedSessionStylesheet = null;
+        }
+        guarded('stopping the legacy theme sync', () => this._legacyThemeSync?.disable());
+        this._legacyThemeSync = null;
+        guarded('stopping the login screen sync', () => this._greeterSync?.disable());
+        this._greeterSync = null;
         this._master = null;
         this._glassSettings = null;
         this._topbarSettings = null;
+    }
+
+    // Login screen: the user's wallpaper behind the login box. Lock screen:
+    // the installed Fluid Glass shell theme, when that is the session theme.
+    _syncSessionTheme() {
+        if (this._inGreeter) {
+            this._applyGreeterBackdrop();
+            return;
+        }
+        if (!Main.sessionMode?.isLocked) {
+            this._appliedSessionStylesheet = null;
+            return;
+        }
+        guarded('applying the lock screen shell theme', () => {
+            const targetCss = resolveSessionShellStylesheet({inGreeter: false});
+            if (!targetCss)
+                return;
+            const currentCss = Main.getThemeStylesheet?.()?.get_path?.() ?? null;
+            if (currentCss && !currentCss.toLowerCase().includes('fluid-glass'))
+                return;
+            if (currentCss !== targetCss) {
+                Main.setThemeStylesheet(targetCss);
+                Main.loadTheme();
+            }
+            this._appliedSessionStylesheet = targetCss;
+        });
+    }
+
+    _applyGreeterBackdrop() {
+        const style = resolveGreeterWallpaperStyle();
+        if (!style)
+            return;
+        const apply = () => guarded('setting the login wallpaper',
+            () => Main.screenShield?._lockDialogGroup?.set_style(style));
+        apply();
+        if (this._greeterBackdropIdleId)
+            GLib.Source.remove(this._greeterBackdropIdleId);
+        this._greeterBackdropIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._greeterBackdropIdleId = 0;
+            apply();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _sync(name) {
@@ -186,7 +300,15 @@ export default class FluidGlassExtension extends Extension {
             path: this.path,
             uuid: this.uuid,
             metadata: this.metadata,
-            getSettings: (schemaId = `${SCHEMA}.topbar`) => this.getSettings(schemaId),
+            getSettings: (schemaId = `${SCHEMA}.topbar`) => {
+                if (schemaId === `${SCHEMA}.topbar`)
+                    return this._topbarSettings;
+                if (schemaId === SCHEMA)
+                    return this._master;
+                if (schemaId === `${SCHEMA}.glass`)
+                    return this._glassSettings;
+                return this.getSettings(schemaId);
+            },
             getMasterSettings: () => this._master,
             getGlassSettings: () => this._glassSettings,
             getLogger: () => this.logger,

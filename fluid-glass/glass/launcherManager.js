@@ -11,8 +11,8 @@ import { BackdropGlass } from './rendering/backdropGlass.js';
 import { ContentLens } from './rendering/pipelines.js';
 import { ensureGlassAllocated, isActorValid } from './actors.js';
 import { startSyncLoop, stopStageLoop, hexToColorArray, RectTween, RectSpring, Spring, stepMenuSpring, motionAllowed } from './animation.js';
-import { isCancelled } from './workers/workerProcess.js';
 import { AdaptiveTextColor, sanitizeColorPreference } from './contrastSampler.js';
+import { verticalBoxParams } from './shellVersion.js';
 const PINNED_EXTRA_WIDTH = 80;
 const SIDE_MARGIN = 16;
 const TOP = 0.2;
@@ -38,6 +38,10 @@ const PANEL_PADDING = 10;
 const ENTRY_HEIGHT = 56;
 const PAGE_SPACING = 6;
 const MIN_RESULTS_HEIGHT = 240;
+
+function isCancelled(e) {
+    return e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
+}
 
 export class Launcher {
     _path;
@@ -139,7 +143,7 @@ export class Launcher {
         const width = this._panelWidth(false, monitor.width);
         const panel = new St.BoxLayout({
             style_class: 'fluid-glass-launcher', reactive: true, can_focus: true, width,
-            x: Math.round((monitor.width - width) / 2), y: this._panelTop(monitor.height), orientation: Clutter.Orientation.VERTICAL
+            x: Math.round((monitor.width - width) / 2), y: this._panelTop(monitor.height), ...verticalBoxParams()
         });
         panel.connect('key-press-event', (_actor, event) => this._onPinnedKey(event));
         root.connect('button-press-event', (_actor, event) => {
@@ -161,13 +165,13 @@ export class Launcher {
             primary_icon: new St.Icon({ icon_name: 'edit-find-symbolic', style_class: 'lg-launcher-entry-icon' })
         });
         entry.hint_actor.opacity = HINT_OPACITY;
-        const list = new St.BoxLayout({ style_class: 'lg-launcher-list', x_expand: true, orientation: Clutter.Orientation.VERTICAL });
+        const list = new St.BoxLayout({ style_class: 'lg-launcher-list', x_expand: true, ...verticalBoxParams() });
         const resultsBox = new St.ScrollView({
             style_class: 'lg-launcher-results', x_expand: true, visible: false,
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true
         });
         resultsBox.set_child(list);
-        const searchBox = new St.BoxLayout({ style_class: 'lg-launcher-page', x_expand: true, orientation: Clutter.Orientation.VERTICAL });
+        const searchBox = new St.BoxLayout({ style_class: 'lg-launcher-page', x_expand: true, ...verticalBoxParams() });
         searchBox.add_child(entry);
         searchBox.add_child(resultsBox);
         const pinnedBox = new St.ScrollView({
@@ -211,6 +215,7 @@ export class Launcher {
         this._shapeStarted = false;
         startSyncLoop(this._frameSignalSlot, this._frameSlot, {
             alive: () => !!this._root,
+            honourFreeze: true,
             errorTag: 'Launcher',
             step: () => this._sync(),
         });
@@ -260,6 +265,11 @@ export class Launcher {
         glass?.cleanup();
         if (isActorValid(root))
             root.destroy();
+    }
+
+    setText(text) {
+        if (this._entry)
+            this._entry.text = text;
     }
 
     showView(view) {
@@ -508,7 +518,7 @@ export class Launcher {
             return Clutter.EVENT_STOP;
         }
         const n = this._items.length, tiles = this._tileCount, cols = this._columns, i = this._selected;
-        let next;
+        let next = i;
         if (key === Clutter.KEY_Right)
             next = Math.min(i + 1, n - 1);
         else if (key === Clutter.KEY_Left)
@@ -771,7 +781,7 @@ export class Launcher {
             box.add_child(new St.Widget({ style_class: 'lg-launcher-pin', width: PIN_ICON_SIZE }));
             row.connect('clicked', activate);
         }
-        const text = new St.BoxLayout({ y_align: Clutter.ActorAlign.CENTER, x_expand: true, orientation: Clutter.Orientation.VERTICAL });
+        const text = new St.BoxLayout({ y_align: Clutter.ActorAlign.CENTER, x_expand: true, ...verticalBoxParams() });
         const name = new St.Label({ text: title, style_class: 'lg-launcher-name' });
         name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         text.add_child(name);
@@ -812,7 +822,7 @@ export class Launcher {
     _showPinned() {
         const view = this._pinnedBox;
         view.get_child()?.destroy();
-        const page = new St.BoxLayout({ style_class: 'lg-launcher-page', x_expand: true, orientation: Clutter.Orientation.VERTICAL });
+        const page = new St.BoxLayout({ style_class: 'lg-launcher-page', x_expand: true, ...verticalBoxParams() });
         const header = new St.BoxLayout({ style_class: 'lg-launcher-header' });
         const back = new St.Button({
             style_class: 'lg-launcher-back', can_focus: false, accessible_name: 'Back to the search',
@@ -851,7 +861,7 @@ export class Launcher {
                 const button = new St.Button({ style_class: 'lg-launcher-tile', can_focus: false, width: tile });
                 const content = new St.BoxLayout({
                     style_class: 'lg-launcher-tile-box', x_align: Clutter.ActorAlign.CENTER,
-                    y_align: Clutter.ActorAlign.CENTER, x_expand: true, y_expand: true, orientation: Clutter.Orientation.VERTICAL
+                    y_align: Clutter.ActorAlign.CENTER, x_expand: true, y_expand: true, ...verticalBoxParams()
                 });
                 const icon = this._pinIcon(pin, iconSize);
                 icon.x_align = Clutter.ActorAlign.CENTER;
@@ -878,7 +888,7 @@ export class Launcher {
         this._tileCount = this._items.length;
         if (rest.length) {
             page.add_child(new St.Label({ text: 'Files', style_class: 'lg-launcher-section' }));
-            const list = new St.BoxLayout({ style_class: 'lg-launcher-list', orientation: Clutter.Orientation.VERTICAL });
+            const list = new St.BoxLayout({ style_class: 'lg-launcher-list', ...verticalBoxParams() });
             for (const pin of rest) {
                 const provider = this._providers().find(p => p.id === pin.provider);
                 const row = this._row(this._pinIcon(pin, ICON_SIZE), pin.name, pin.description || provider?.appInfo?.get_name() || '', pin, () => this._activatePin(pin), refresh);

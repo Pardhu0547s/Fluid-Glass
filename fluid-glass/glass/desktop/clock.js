@@ -9,11 +9,8 @@ import { hexToColorArray } from '../animation.js';
 import { AdaptiveTextColor, sanitizeColorPreference } from '../contrastSampler.js';
 import { connectClicks, PREFERRED_MIN_CONTRAST } from './widgets.js';
 import { FIELD_RANGE, DigitsMaker } from './glassText.js';
-import { coglContext } from '../gnomeApi.js';
+import { coglContext } from '../shellVersion.js';
 import { WorkerProcess } from '../workers/workerProcess.js';
-import {reportError} from '../../core/report.js';
-import {clamp} from '../../core/math.js';
-
 const SHADOW_REACH = 40;
 const FONT_DELAY_MS = 120;
 const DATE_GAP = 6;
@@ -23,6 +20,10 @@ const SIZE_KEYS = ['glass-clock-size', 'glass-clock-stretch', 'glass-clock-heigh
 function keyRange(settings, key) {
     const [, range] = settings.settings_schema.get_key(key).get_range().recursiveUnpack();
     return range;
+}
+
+function clamp(value, [min, max]) {
+    return Math.min(Math.max(value, min), max);
 }
 
 export class GlassClock {
@@ -169,14 +170,14 @@ export class GlassClock {
         const s = this._env.settings;
         if (sx === 1 && this._digitHeight) {
             const added = (sy - 1) * this._bounds[3] / this._digitHeight;
-            const height = clamp(s.get_double('glass-clock-height') + added, ...keyRange(s, 'glass-clock-height'));
+            const height = clamp(s.get_double('glass-clock-height') + added, keyRange(s, 'glass-clock-height'));
             s.set_double('glass-clock-height', Math.round(height * 100) / 100);
             this._loadFont();
             return;
         }
         const size = s.get_int('glass-clock-size');
-        const newSize = Math.round(clamp(size * sy, ...keyRange(s, 'glass-clock-size')));
-        const stretch = clamp(s.get_double('glass-clock-stretch') * sx * size / newSize, ...keyRange(s, 'glass-clock-stretch'));
+        const newSize = Math.round(clamp(size * sy, keyRange(s, 'glass-clock-size')));
+        const stretch = clamp(s.get_double('glass-clock-stretch') * sx * size / newSize, keyRange(s, 'glass-clock-stretch'));
         s.set_int('glass-clock-size', newSize);
         s.set_double('glass-clock-stretch', Math.round(stretch * 100) / 100);
         this._loadFont();
@@ -367,8 +368,7 @@ export class DigitsSource {
                 try {
                     file.delete_finish(res);
                 }
-                catch (e) {
-                    reportError('glass/desktop/clock.js DigitsSource.make', e);
+                catch {
                 }
             });
         }

@@ -1,7 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
-import {reportError} from '../../core/report.js';
 
 export const SAMPLE_INTERVAL_MS = 2000;
 export const HISTORY_LENGTH = 60;
@@ -86,7 +85,6 @@ export function findCpuTemperatureInput() {
                 if (!drivers.has(driver))
                     drivers.set(driver, path);
             } catch (_e) {
-                reportError('topbar/services/systemStats.js findCpuTemperatureInput', _e);
             }
         }
         enumerator.close(null);

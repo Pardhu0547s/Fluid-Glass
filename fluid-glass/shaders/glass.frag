@@ -261,10 +261,6 @@ float getHeight(vec2 p, vec2 b, vec2 corner, float band, float zScale) {
     return h * fade;
 }
 
-// The curved edge band is at most 24 px, and at most 45% of the shape's half
-// size: big panels keep the full rim, while small tiles (Control Center) get
-// a proportionally thin rim instead of being curved all the way across,
-// which bent and fringed everything behind them.
 float lensBandFor(float halfMin) {
     return max(min(EDGE_LENS_BAND, halfMin * 0.45), 1.0);
 }
@@ -730,9 +726,6 @@ void main() {
     }
 
     vec3 adjustedRefracted = applySCB(refractedRgb, brightness, contrast, saturation);
-    // Legibility: brightness above the knee is compressed, so bright, busy
-    // backdrops do not wash out the text on the glass. Darker areas are
-    // left exactly as they are.
     float backdropLuma = dot(adjustedRefracted, vec3(0.2126, 0.7152, 0.0722));
     if (legibility > 0.0 && backdropLuma > 0.4) {
         float compressed = 0.4 + (backdropLuma - 0.4) * (1.0 - 0.85 * legibility);

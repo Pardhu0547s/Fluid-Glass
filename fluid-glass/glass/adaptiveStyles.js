@@ -1,10 +1,3 @@
-// Shared bookkeeping for adaptive text colour on glass surfaces whose text
-// actors are restyled in place (OSD and notification banners).
-//
-// Mixed into a manager class with applyAdaptiveStyleMethods(); the host must
-// provide `_styledActors` (Map actor -> original inline style),
-// `_adaptiveUnsubscribe`, `_adaptiveTimerId` and
-// `_animateActorColor(actor, color, durationMs, skipAnimations, batchStart)`.
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 

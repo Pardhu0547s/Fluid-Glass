@@ -9,7 +9,7 @@ import {ensureActorVisibleInScrollView} from
     'resource:///org/gnome/shell/misc/animationUtils.js';
 
 import {_, pgettext} from '../i18n.js';
-import {PanelAdapter} from '../gnome/panelAdapter.js';
+import {PanelAdapter} from '../compat/panelAdapter.js';
 import {
     BatteryWidget,
     CalendarWidget,
@@ -21,14 +21,17 @@ import {
     WeatherWidget,
 } from './ncWidgets.js';
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
-import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed} from '../../glass/animation.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
-import {reportError} from '../../core/report.js';
+import {motionAllowed} from '../../glass/animation.js';
+
+const CLEAR_THEME_STYLE = 'background: transparent !important; background-color: transparent !important; background-gradient-direction: none !important; border: none !important; box-shadow: none !important;';
 
 const COLUMN_WIDTH = 345;
 const SCREEN_INSET = 15;
 const TOP_INSET = 50;
 const BOTTOM_INSET = 15;
+const OPEN_DURATION_MS = 180;
+const CLOSE_DURATION_MS = 140;
 const MIN_NOTIFICATION_HEIGHT = 84;
 
 const WIDGETS = Object.freeze([
@@ -121,7 +124,6 @@ export class FluidGlassNotificationCenter {
                 this._settingsIds.push(this._settings.connect(
                     `changed::${key}`, () => this._rebuildWidgets()));
             } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter.enable', _e);
             }
         }
 
@@ -284,7 +286,7 @@ export class FluidGlassNotificationCenter {
             getGlasses: () => (this._glassHandle?.glass ? [this._glassHandle.glass] : []),
             getEnabled: () => this._isAdaptiveTextEnabled(),
             getPreference: () => this._getAdaptiveTextPreference(),
-            shouldDefer: () => !this._open || Math.abs(1 - (this._column?.scale_x ?? 1)) > 0.01,
+            shouldDefer: () => !this._open || Math.abs(this._column?.translation_x ?? 0) > 1,
             getInitialRect: () => {
                 if (!this._columnScroll || !this._columnScroll.visible)
                     return null;
@@ -365,9 +367,7 @@ export class FluidGlassNotificationCenter {
         if (this._glassHandle) {
             try {
                 this._glassHandle.destroy();
-            } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._rebuildGlass', _e);
-            }
+            } catch (_e) {}
             this._glassHandle = null;
         }
 
@@ -569,9 +569,7 @@ export class FluidGlassNotificationCenter {
             } catch (_e) {
                 try {
                     this._nativeClickGesture.set_enabled(false);
-                } catch (_e2) {
-                    reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._installClockHook', _e2);
-                }
+                } catch (_e2) {}
             }
         }
 
@@ -595,9 +593,7 @@ export class FluidGlassNotificationCenter {
                 } catch (_e) {
                     try {
                         this._nativeClickGesture.set_enabled(false);
-                    } catch (_e2) {
-                        reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._installClockHook', _e2);
-                    }
+                    } catch (_e2) {}
                 }
             }
             this._installNativeMenuRedirect();
@@ -622,15 +618,11 @@ export class FluidGlassNotificationCenter {
         try {
             menu.actor?.hide();
             menu.close({animate: false});
-        } catch (_e) {
-            reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._installNativeMenuRedirect', _e);
-        }
+        } catch (_e) {}
 
         try {
             Main.panel?.menuManager?.removeMenu(menu);
-        } catch (_e) {
-            reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._installNativeMenuRedirect', _e);
-        }
+        } catch (_e) {}
 
         menu.open = params => {
             if (this._enabled) {
@@ -662,9 +654,7 @@ export class FluidGlassNotificationCenter {
             }
             try {
                 Main.panel?.menuManager?.addMenu(this._hookedNativeMenu);
-            } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._removeNativeMenuRedirect', _e);
-            }
+            } catch (_e) {}
         }
         this._hookedNativeMenu = null;
     }
@@ -677,41 +667,31 @@ export class FluidGlassNotificationCenter {
         if (this._clockKeyId && this._hookedDateMenu) {
             try {
                 this._hookedDateMenu.disconnect(this._clockKeyId);
-            } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._removeClockHook', _e);
-            }
+            } catch (_e) {}
         }
         this._clockKeyId = 0;
 
         if (this._clockMenuSetId && this._hookedDateMenu) {
             try {
                 this._hookedDateMenu.disconnect(this._clockMenuSetId);
-            } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._removeClockHook', _e);
-            }
+            } catch (_e) {}
         }
         this._clockMenuSetId = 0;
 
         if (this._clockClickGesture && this._hookedDateMenu) {
             try {
                 this._hookedDateMenu.remove_action(this._clockClickGesture);
-            } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._removeClockHook', _e);
-            }
+            } catch (_e) {}
         }
         this._clockClickGesture = null;
 
         if (this._nativeClickGesture && this._hookedDateMenu) {
             try {
                 this._hookedDateMenu.add_action(this._nativeClickGesture);
-            } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._removeClockHook', _e);
-            }
+            } catch (_e) {}
             try {
                 this._nativeClickGesture.set_enabled(true);
-            } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._removeClockHook', _e);
-            }
+            } catch (_e) {}
         }
         this._nativeClickGesture = null;
         this._hookedDateMenu = null;
@@ -753,9 +733,7 @@ export class FluidGlassNotificationCenter {
         try {
             if (gs.settings_schema.has_key('notification-enable-adaptive-text-color'))
                 return gs.get_boolean('notification-enable-adaptive-text-color');
-        } catch (_e) {
-            reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._isAdaptiveTextEnabled', _e);
-        }
+        } catch (_e) {}
         return true;
     }
 
@@ -766,9 +744,7 @@ export class FluidGlassNotificationCenter {
         try {
             if (gs.settings_schema.has_key('notification-adaptive-text-preference'))
                 return gs.get_string('notification-adaptive-text-preference');
-        } catch (_e) {
-            reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._getAdaptiveTextPreference', _e);
-        }
+        } catch (_e) {}
         return 'auto';
     }
 
@@ -802,7 +778,6 @@ export class FluidGlassNotificationCenter {
         try {
             order = this._settings?.get_strv('notification-center-widgets') ?? order;
         } catch (_e) {
-            reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter._widgetOrder', _e);
         }
         const seen = new Set();
         return order.filter(id => {
@@ -1147,7 +1122,6 @@ export class FluidGlassNotificationCenter {
             }
             Main.messageTray.bannerBlocked = true;
         } catch (_e) {
-            reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter.open', _e);
         }
 
         this._root.remove_all_transitions();
@@ -1156,6 +1130,8 @@ export class FluidGlassNotificationCenter {
         this._root.show();
         this._glassHandle?.show();
         this._column.opacity = 0;
+        const motion = motionAllowed();
+        this._column.translation_x = motion ? 34 : 0;
         this._hookedDateMenu?.add_style_pseudo_class('active');
         try {
             this._grab = Main.pushModal(this._root, {
@@ -1170,12 +1146,18 @@ export class FluidGlassNotificationCenter {
             this.close(false);
             return;
         }
-        this._animate(1, () => {
-            if (this._open) {
-                this._adaptive?.update();
-                this._column.navigate_focus(
-                    null, St.DirectionType.TAB_FORWARD, false);
-            }
+        this._column.ease({
+            opacity: 255,
+            translation_x: 0,
+            duration: motion ? OPEN_DURATION_MS : 0,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => {
+                if (this._open) {
+                    this._adaptive?.update();
+                    this._column.navigate_focus(
+                        null, St.DirectionType.TAB_FORWARD, false);
+                }
+            },
         });
         this._adaptive?.start(true);
     }
@@ -1193,7 +1175,6 @@ export class FluidGlassNotificationCenter {
             try {
                 Main.popModal(this._grab);
             } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter.close', _e);
             }
             this._grab = null;
         }
@@ -1202,7 +1183,6 @@ export class FluidGlassNotificationCenter {
             try {
                 Main.messageTray.bannerBlocked = this._bannerBlocked;
             } catch (_e) {
-                reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter.close', _e);
             }
         }
         this._bannerBlockedCaptured = false;
@@ -1215,64 +1195,23 @@ export class FluidGlassNotificationCenter {
             this._root.hide();
             this._root.reactive = true;
             this._column.opacity = 255;
-            this._column.set_scale(1.0, 1.0);
+            this._column.translation_x = 0;
         };
 
-        if (!animate || !this._root?.visible) {
-            this._stopSpring();
+        this._column?.remove_all_transitions();
+        if (!animate || !this._root?.visible || !motionAllowed()) {
             finish();
             return;
         }
 
         this._root.reactive = false;
-        this._animate(0, finish);
-    }
-
-    // Same spring as the Control Center: grows out of the clock it opens from
-    // and settles, then shrinks back into it when closing.
-    _animate(target, onDone) {
-        this._stopSpring();
-        const column = this._column;
-        if (!column)
-            return;
-        column.set_pivot_point(1.0, 0.0);
-        if (!motionAllowed()) {
-            column.set_scale(1.0, 1.0);
-            column.opacity = target === 1 ? 255 : 0;
-            onDone?.();
-            return;
-        }
-        if (!this._spring)
-            this._spring = new Spring(120, 22, 1.0);
-        this._spring.target = target;
-        let last = GLib.get_monotonic_time();
-        this._springTickId = addFrameTicker(() => {
-            if (!this._enabled || this._column !== column) {
-                this._springTickId = 0;
-                return GLib.SOURCE_REMOVE;
-            }
-            const now = GLib.get_monotonic_time();
-            const frame = stepMenuSpring(this._spring, (now - last) / 1000);
-            last = now;
-            column.set_scale(frame.scale, frame.scale);
-            column.opacity = frame.opacity;
-            if (!frame.stopped)
-                return GLib.SOURCE_CONTINUE;
-            this._springTickId = 0;
-            if (!frame.closing) {
-                column.set_scale(1.0, 1.0);
-                column.opacity = 255;
-            }
-            onDone?.();
-            return GLib.SOURCE_REMOVE;
-        }, 16);
-    }
-
-    _stopSpring() {
-        if (this._springTickId) {
-            removeFrameTicker(this._springTickId);
-            this._springTickId = 0;
-        }
+        this._column.ease({
+            opacity: 0,
+            translation_x: 28,
+            duration: CLOSE_DURATION_MS,
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onComplete: finish,
+        });
     }
 
     destroy() {
@@ -1280,7 +1219,6 @@ export class FluidGlassNotificationCenter {
             return;
         this._enabled = false;
         this.close(false);
-        this._stopSpring();
         if (this._adaptive) {
             this._adaptive.destroy();
             this._adaptive = null;
@@ -1318,7 +1256,6 @@ export class FluidGlassNotificationCenter {
                 try {
                     group.disconnect(id);
                 } catch (_e) {
-                    reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter.destroy', _e);
                 }
             }
         }
@@ -1328,7 +1265,6 @@ export class FluidGlassNotificationCenter {
                 try {
                     message.disconnect(id);
                 } catch (_e) {
-                    reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter.destroy', _e);
                 }
             }
         }
@@ -1342,7 +1278,6 @@ export class FluidGlassNotificationCenter {
                 try {
                     Main.layoutManager.removeChrome(this._root);
                 } catch (_e) {
-                    reportError('topbar/widgets/notificationCenter.js FluidGlassNotificationCenter.destroy', _e);
                 }
             }
             this._chromeAdded = false;

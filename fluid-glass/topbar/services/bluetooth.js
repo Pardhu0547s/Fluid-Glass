@@ -4,7 +4,6 @@ import GnomeBluetooth from 'gi://GnomeBluetooth';
 import GObject from 'gi://GObject';
 
 import {_} from '../i18n.js';
-import {reportError} from '../../core/report.js';
 
 const RFKILL_NAME = 'org.gnome.SettingsDaemon.Rfkill';
 const RFKILL_PATH = '/org/gnome/SettingsDaemon/Rfkill';
@@ -18,16 +17,14 @@ const RfkillProxy = Gio.DBusProxy.makeProxyWrapper(RFKILL_XML);
 
 try {
     Gio._promisify(GnomeBluetooth.Client.prototype, 'connect_service');
-} catch (_e) {
-    reportError('topbar/services/bluetooth.js <module>', _e);
-}
+} catch (_e) {}
 
 export const BluetoothService = GObject.registerClass({
     GTypeName: 'FluidGlass_BluetoothService',
     Signals: {'changed': {}},
 }, class BluetoothService extends GObject.Object {
     _init() {
-        console.debug('[FluidGlass] Initializing BluetoothService...');
+        console.log('[FluidGlass] Initializing BluetoothService...');
         super._init();
 
         this._client = null;
@@ -93,9 +90,7 @@ export const BluetoothService = GObject.registerClass({
             for (const id of ids) {
                 try {
                     device.disconnect(id);
-                } catch (_e) {
-                    reportError('topbar/services/bluetooth.js BluetoothService._untrackDevice', _e);
-                }
+                } catch (_e) {}
             }
             this._deviceSignals.delete(device);
         }
@@ -106,9 +101,7 @@ export const BluetoothService = GObject.registerClass({
             for (const id of ids) {
                 try {
                     device.disconnect(id);
-                } catch (_e) {
-                    reportError('topbar/services/bluetooth.js BluetoothService._retrackDevices', _e);
-                }
+                } catch (_e) {}
             }
         }
         this._deviceSignals.clear();
@@ -217,9 +210,7 @@ export const BluetoothService = GObject.registerClass({
             for (const id of this._clientSignals) {
                 try {
                     this._client.disconnect(id);
-                } catch (_e) {
-                    reportError('topbar/services/bluetooth.js BluetoothService.destroy', _e);
-                }
+                } catch (_e) {}
             }
             this._clientSignals = [];
         }
@@ -227,9 +218,7 @@ export const BluetoothService = GObject.registerClass({
         if (this._rfkill && this._rfkillId) {
             try {
                 this._rfkill.disconnect(this._rfkillId);
-            } catch (_e) {
-                reportError('topbar/services/bluetooth.js BluetoothService.destroy', _e);
-            }
+            } catch (_e) {}
             this._rfkillId = 0;
         }
         this._rfkill = null;

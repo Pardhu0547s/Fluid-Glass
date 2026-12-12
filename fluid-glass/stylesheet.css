@@ -90,6 +90,7 @@
 
 .fluid-glass-system-menu-content {
     width: 200px;
+    padding: 7px 5px 1px 5px;
     border-radius: 16px;
     font-family: "SF Pro Text";
     font-size: 10.5pt;
@@ -121,6 +122,7 @@
     color: inherit;
     background-color: transparent;
     border: 0 solid transparent;
+    border-radius: 10px;
     box-shadow: none;
     transition-duration: 80ms;
 }
@@ -199,6 +201,7 @@
 
 .fluid-glass-system-menu-content .popup-separator-menu-item {
     min-height: 0;
+    height: 12px;
     padding: 0 11px;
     background-color: transparent !important;
     border-radius: 0;
@@ -217,53 +220,10 @@
     background-color: rgba(255, 255, 255, 0.18);
 }
 
-.fluid-glass-system-menu-content.fluid-glass-light .popup-separator-menu-item .popup-separator-menu-item-separator {
+.fluid-glass-system-menu-content.fluid-glass-light .popup-separator-menu-item
+    .popup-separator-menu-item-separator {
     height: 1px;
-}
-
-/* Simple, even rows for every top-bar menu (system, Wi-Fi, Bluetooth,
-   battery, Fluid Glass): tight padding and one soft rounded highlight. */
-.fluid-glass-system-menu-content {
-    padding: 5px !important;
-}
-
-.fluid-glass-system-menu-content .popup-menu-item {
-    border-radius: 7px !important;
-}
-
-.fluid-glass-system-menu-content .popup-separator-menu-item {
-    height: 9px;
-}
-
-.fluid-glass-system-menu-content .popup-separator-menu-item .popup-separator-menu-item-separator {
-    background-color: rgba(255, 255, 255, 0.12);
-}
-
-.fluid-glass-system-menu-content.fluid-glass-light .popup-separator-menu-item .popup-separator-menu-item-separator {
-    background-color: rgba(0, 0, 0, 0.10);
-}
-
-/* Separate glass tiles (like the Control Center): each group of rows sits on
-   its own tile, so a divider becomes a clear gap between two tiles. */
-.fluid-glass-tiles .popup-separator-menu-item {
-    height: 18px !important;
-    padding: 0 !important;
-}
-
-.fluid-glass-tiles .popup-separator-menu-item .popup-separator-menu-item-separator {
-    background-color: transparent !important;
-}
-
-/* The system menu is text only, like the macOS menu: no icon column. */
-.fluid-glass-system-menu-item {
-    min-height: 22px;
-    padding: 3px 10px !important;
-}
-
-.fluid-glass-system-menu-item .popup-menu-ornament {
-    width: 0;
-    min-width: 0;
-    margin: 0;
+    background-color: rgba(0, 0, 0, 0.12);
 }
 
 .fluid-glass-system-menu-content .popup-sub-menu,
@@ -533,6 +493,7 @@
     background-color: transparent !important;
     box-shadow: none !important;
     border: none !important;
+    margin: 6px 10px 0 0 !important;
 }
 
 .fluid-glass-cc-popup,
@@ -548,17 +509,9 @@
     padding: 0 !important;
 }
 
-/* Keep the Control Center off the screen edge like macOS; the menu's own
-   edge spacing (-arrow-rise) is 0 so no pointer arrow is drawn. */
-.fluid-glass-cc-popup {
-    margin-right: 10px;
-}
-
 .fluid-glass-cc-popup.fluid-glass-cc-back-glass {
     border-radius: 26px !important;
     padding: 6px !important;
-    /* plus room for the glass drawn panel-menu-glass-expand px larger */
-    margin-right: 14px;
 }
 
 .fluid-glass-cc-content {
@@ -1124,6 +1077,10 @@
 
 .fluid-glass-cc-gallery-item-box {
     spacing: 10px;
+}
+
+.fluid-glass-cc-gallery-icon {
+    icon-size: 16px;
 }
 
 .fluid-glass-cc-gallery-add {
@@ -2659,6 +2616,7 @@
 }
 
 .fluid-glass-transparent,
+.fluid-glass-transparent-keep-border,
 .fluid-glass-transparent.popup-menu,
 .fluid-glass-transparent .popup-menu-boxpointer,
 .fluid-glass-transparent.popup-menu-boxpointer {
@@ -2680,6 +2638,11 @@
     border: none !important;
 }
 
+.fluid-glass-transparent-keep-border {
+    border-color: transparent !important;
+}
+
+#dashtodockDashContainer.fluid-glass-transparent,
 .fluid-glass-transparent #dashtodockContainer,
 #dashtodockContainer.fluid-glass-transparent,
 .fluid-glass-transparent .dash-background,
@@ -2822,6 +2785,10 @@
     padding: 0 8px;
 }
 
+.datemenu-popover .message-list-sections {
+    spacing: 6px;
+}
+
 .datemenu-popover .message {
     padding: 8px 10px;
     border-radius: 18px !important;
@@ -2837,9 +2804,7 @@
     max-width: 320px;
     border-radius: 22px;
     padding: 8px 12px;
-    /* Room for the glass, which is drawn 12px larger than the banner, plus a
-       macOS-like gap from the right screen edge. */
-    margin: 6px 22px 6px 6px;
+    margin: 6px;
     font-family: "SF Pro Text";
     font-size: 9.5pt;
 }
@@ -2887,6 +2852,10 @@
 .notification-banner .message-title {
     font-size: 9.5pt;
     font-weight: 600;
+}
+
+.notification-banner .message-secondary-bin {
+    font-size: 9pt;
 }
 
 .notification-banner .notification-button {
@@ -3126,12 +3095,29 @@
      border: 2px solid magenta !important;
 }
 
+#dashtodockcontainer.hi,
+#d2daDock.hi {
+  border: 2px solid red; 
+}
+
 #DockStruts.hi {
   border: 2px solid yellow; 
 }
 
 #DockDwell.hi {
   border: 2px solid yellow; 
+}
+
+#dashtodockcontainer *,
+#d2daDock * {
+ margin: 0px !important;
+ padding: 0px !important;
+}
+
+#d2daDock.hi #dash .dash-item-container {
+}
+
+#dash .dash-item-container {
 }
 
 #lockDialogGroup {
@@ -3182,8 +3168,24 @@
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
+    width: 28em !important;
     height: auto !important;
-    padding: 16px 24px !important;
+    padding: 12px 16px !important;
+}
+
+.login-dialog .login-dialog-input-well,
+.unlock-dialog .login-dialog-input-well {
+    width: 26em !important;
+}
+
+.login-dialog .login-dialog-button-box,
+.unlock-dialog .login-dialog-button-box {
+    spacing: 10px !important;
+}
+
+.login-dialog .login-dialog-prompt-entry-area,
+.unlock-dialog .login-dialog-prompt-entry-area {
+    margin: 0 6px !important;
 }
 
 .login-dialog .login-dialog-prompt-entry,
@@ -3196,8 +3198,10 @@
     box-shadow: none !important;
     color: #ffffff !important;
     caret-color: #ffffff !important;
-    font-size: 1.15em !important;
-    padding: 9px 20px !important;
+    font-size: 1.05em !important;
+    min-width: 230px !important;
+    min-height: 38px !important;
+    padding: 6px 18px !important;
     transition-duration: 150ms;
 }
 
@@ -3251,12 +3255,20 @@
     color: #ffffff !important;
 }
 
+.modal-dialog.fluid-glass-modal-dialog .modal-dialog-headline,
+.modal-dialog.fluid-glass-modal-dialog .modal-dialog-description,
 .modal-dialog.fluid-glass-modal-dialog .message-dialog-title,
+.modal-dialog.fluid-glass-modal-dialog .message-dialog-subtitle,
+.modal-dialog.fluid-glass-modal-dialog .message-dialog-body,
+.modal-dialog.fluid-glass-modal-dialog .end-session-dialog-subtitle,
+.modal-dialog.fluid-glass-modal-dialog .prompt-dialog-headline,
+.modal-dialog.fluid-glass-modal-dialog .prompt-dialog-description,
 .modal-dialog.fluid-glass-modal-dialog .prompt-dialog-info-label,
 .modal-dialog.fluid-glass-modal-dialog .run-dialog-description,
 .modal-dialog.fluid-glass-modal-dialog .dialog-list-item-title,
 .modal-dialog.fluid-glass-modal-dialog .dialog-list-item-description,
-.modal-dialog.fluid-glass-modal-dialog .caps-lock-warning-label {
+.modal-dialog.fluid-glass-modal-dialog .caps-lock-warning-label,
+.modal-dialog.fluid-glass-modal-dialog .polkit-dialog-user-combo {
     color: #ffffff !important;
     text-shadow: none;
 }
@@ -3406,12 +3418,21 @@
 }
 
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light StLabel,
+.modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .modal-dialog-headline,
+.modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .modal-dialog-description,
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .message-dialog-title,
+.modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .message-dialog-subtitle,
+.modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .message-dialog-body,
+.modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .end-session-dialog-subtitle,
+.modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .prompt-dialog-headline,
+.modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .prompt-dialog-description,
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .prompt-dialog-info-label,
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .run-dialog-description,
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .dialog-list-item-title,
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .dialog-list-item-description,
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .caps-lock-warning-label,
+.modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .polkit-dialog-user-combo,
+.modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .prompt-dialog-user-layout StLabel,
 .modal-dialog.fluid-glass-modal-dialog.fluid-glass-modal-light .user-widget-label {
     color: #1a1a1a !important;
     text-shadow: none;
@@ -3758,25 +3779,62 @@
 
 .login-dialog .login-dialog-prompt-entry.fluid-glass-login-glass,
 .unlock-dialog .login-dialog-prompt-entry.fluid-glass-login-glass,
-.login-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text,
-.unlock-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text {
-    color: rgba(255, 255, 255, 0.92) !important;
+.login-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass,
+.unlock-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass,
+.login-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass:hover,
+.unlock-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass:hover,
+.login-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass:focus,
+.unlock-dialog StEntry.login-dialog-prompt-entry.fluid-glass-login-glass:focus {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: rgba(255, 255, 255, 0.95) !important;
     text-shadow: none;
     caret-color: #ffffff !important;
 }
 
+.login-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text,
+.unlock-dialog .login-dialog-prompt-entry.fluid-glass-login-glass StLabel.hint-text,
+.login-dialog .login-dialog-prompt-entry StLabel.hint-text,
+.unlock-dialog .login-dialog-prompt-entry StLabel.hint-text {
+    color: rgba(255, 255, 255, 0.78) !important;
+    text-shadow: none;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.login-dialog .login-dialog-prompt-entry StIcon,
+.unlock-dialog .login-dialog-prompt-entry StIcon {
+    padding: 0 4px !important;
+    margin: 0 !important;
+    icon-size: 16px !important;
+    color: rgba(255, 255, 255, 0.88) !important;
+}
+
 .login-dialog .login-dialog-prompt-entry:ltr,
 .unlock-dialog .login-dialog-prompt-entry:ltr,
-.login-dialog .login-dialog-prompt-entry :ltr,
-.unlock-dialog .login-dialog-prompt-entry :ltr {
-    padding-right: 2.6em !important;
+.login-dialog StEntry.login-dialog-prompt-entry:ltr,
+.unlock-dialog StEntry.login-dialog-prompt-entry:ltr {
+    padding-left: 18px !important;
+    padding-right: 2.5em !important;
 }
 
 .login-dialog .login-dialog-prompt-entry:rtl,
 .unlock-dialog .login-dialog-prompt-entry:rtl,
-.login-dialog .login-dialog-prompt-entry :rtl,
-.unlock-dialog .login-dialog-prompt-entry :rtl {
-    padding-left: 2.6em !important;
+.login-dialog StEntry.login-dialog-prompt-entry:rtl,
+.unlock-dialog StEntry.login-dialog-prompt-entry:rtl {
+    padding-right: 18px !important;
+    padding-left: 2.5em !important;
+}
+
+.login-dialog .login-dialog-button.cancel-button,
+.unlock-dialog .login-dialog-button.cancel-button {
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    margin: 0 !important;
 }
 
 .login-dialog .login-dialog-default-button-well,
@@ -4166,6 +4224,7 @@
 }
 
 #app-display .overview-tile,
+.fluid-glass-vgrid-root .overview-tile,
 .app-folder-dialog .overview-tile {
     background-color: transparent !important;
     border: none !important;
@@ -4180,12 +4239,19 @@
 #app-display .app-folder:focus,
 #app-display .app-folder:selected,
 #app-display .app-folder:active,
-#app-display .app-folder .overview-icon {
+#app-display .app-folder .overview-icon,
+.fluid-glass-vgrid-root .app-folder,
+.fluid-glass-vgrid-root .app-folder:hover,
+.fluid-glass-vgrid-root .app-folder:focus,
+.fluid-glass-vgrid-root .app-folder:selected,
+.fluid-glass-vgrid-root .app-folder .overview-icon {
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
 }
 
+.fluid-glass-vgrid-root .overview-icon,
+.fluid-glass-vgrid-root .app-well-app .overview-icon,
 .app-folder-dialog .overview-icon {
     border-radius: 18px;
     transition-duration: 140ms;
@@ -4194,6 +4260,9 @@
 #app-display .overview-tile:not(.app-folder):hover,
 #app-display .overview-tile:not(.app-folder):focus,
 #app-display .overview-tile:not(.app-folder):selected,
+.fluid-glass-vgrid-root .app-well-app:hover .overview-icon,
+.fluid-glass-vgrid-root .app-well-app:focus .overview-icon,
+.fluid-glass-vgrid-root .app-well-app:selected .overview-icon,
 .app-folder-dialog .overview-tile:hover,
 .app-folder-dialog .overview-tile:focus,
 .app-folder-dialog .overview-tile:selected {
@@ -4201,16 +4270,40 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
+.fluid-glass-vgrid-root .overview-icon .overview-icon-with-label > StLabel,
+.fluid-glass-vgrid-root .overview-tile StLabel,
+.fluid-glass-vgrid-root .app-well-app-running-dot,
 .app-folder-dialog .overview-tile StLabel {
     color: #f5f5f7;
     text-shadow: none;
+}
+
+.fluid-glass-vgrid-folder-box {
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(255, 255, 255, 0.22);
+    background-gradient-end: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 16px rgba(0, 0, 0, 0.22);
+    padding: 0 !important;
+    transition-duration: 140ms;
+}
+
+#app-display .app-folder:hover .fluid-glass-vgrid-folder-box,
+#app-display .app-folder:focus .fluid-glass-vgrid-folder-box,
+#app-display .app-folder:selected .fluid-glass-vgrid-folder-box {
+    background-gradient-start: rgba(255, 255, 255, 0.30);
+    background-gradient-end: rgba(255, 255, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.24);
+    border-color: rgba(255, 255, 255, 0.42);
 }
 
 .app-folder-dialog-container {
     padding-top: 0 !important;
 }
 
-.app-folder-dialog {
+.app-folder-dialog,
+.app-folder-dialog-translucent {
     background-color: rgba(28, 30, 36, 0.78) !important;
     border: 1px solid rgba(255, 255, 255, 0.20) !important;
     border-radius: 28px !important;
@@ -4218,14 +4311,103 @@
     padding: 20px 24px 24px 24px !important;
 }
 
+.app-folder-dialog.fluid-glass-app-folder-dialog,
+.app-folder-dialog-translucent.fluid-glass-app-folder-dialog {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 28px !important;
+    padding: 20px 24px 24px 24px !important;
+}
+
 .app-folder-dialog .folder-name-container {
-    padding: 2px 6px 10px 6px !important;
+    padding: 2px 4px 10px 4px !important;
+    spacing: 8px !important;
 }
 
 .app-folder-dialog .folder-name-container .folder-name-label {
     font-size: 1.45em !important;
     font-weight: 700 !important;
     color: #f5f5f7 !important;
+    text-shadow: none;
+    padding: 4px 6px !important;
+}
+
+.app-folder-dialog .folder-name-container .folder-name-entry {
+    width: 170px !important;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    padding: 2px 12px !important;
+    border-radius: 999px !important;
+    background-color: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+    caret-color: #ffffff !important;
+    font-size: 1.2em !important;
+    font-weight: 700 !important;
+}
+
+.app-folder-dialog .folder-name-container .edit-folder-button,
+.app-folder-dialog .folder-name-container .icon-button {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    border: none !important;
+    box-shadow: none !important;
+    background-color: rgba(255, 255, 255, 0.12) !important;
+    color: #f5f5f7 !important;
+}
+
+.app-folder-dialog .folder-name-container .edit-folder-button:hover,
+.app-folder-dialog .folder-name-container .edit-folder-button:focus,
+.app-folder-dialog .folder-name-container .icon-button:hover,
+.app-folder-dialog .folder-name-container .icon-button:focus {
+    background-color: rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
+}
+
+.app-folder-dialog .folder-name-container .edit-folder-button:checked,
+.app-folder-dialog .folder-name-container .edit-folder-button:active,
+.app-folder-dialog .folder-name-container .icon-button:checked,
+.app-folder-dialog .folder-name-container .icon-button:active {
+    background-color: rgba(255, 255, 255, 0.30) !important;
+    color: #ffffff !important;
+}
+
+.app-folder-dialog .folder-name-container .edit-folder-button StIcon,
+.app-folder-dialog .folder-name-container .icon-button StIcon {
+    icon-size: 16px !important;
+}
+
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .folder-name-label,
+.app-folder-dialog.fluid-glass-folder-light .overview-tile StLabel {
+    color: #1d1d1f !important;
+    text-shadow: none;
+}
+
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .edit-folder-button,
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .icon-button {
+    background-color: rgba(0, 0, 0, 0.08) !important;
+    color: #1d1d1f !important;
+}
+
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .edit-folder-button:hover,
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .icon-button:hover {
+    background-color: rgba(0, 0, 0, 0.15) !important;
+}
+
+.app-folder-dialog.fluid-glass-folder-light .folder-name-container .folder-name-entry {
+    background-color: rgba(0, 0, 0, 0.08) !important;
+    border-color: rgba(0, 0, 0, 0.18) !important;
+    color: #1d1d1f !important;
+    caret-color: #1d1d1f !important;
 }
 
 .app-folder-dialog .page-indicators {
@@ -4259,6 +4441,15 @@
 .fluid-glass-vgrid-bg-active .workspace-thumbnail-indicator {
     border: 2px solid #3584e4 !important;
     border-radius: 6px !important;
+}
+
+#app-display .source-badge,
+#app-display .source-badge-selected-only,
+.app-folder-dialog .source-badge,
+.app-folder-dialog .source-badge-selected-only {
+    opacity: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
 }
 
 .lw-window {
@@ -4366,8 +4557,7 @@
 }
 
 .lw-scroll-view StScrollBar {
-    /* Keep the bar inside the launcher's rounded corners (radius 28px). */
-    padding: 28px 6px;
+    padding: 6px 4px;
 }
 
 .lw-scroll-view StScrollBar StBin#trough {
@@ -4375,17 +4565,13 @@
     border: none;
 }
 
-/* GNOME 51 names the handle with a class (.vhandle), not an id. */
-.lw-scroll-view StScrollBar > .vhandle {
-    background-color: rgba(255, 255, 255, 0.30);
-    border: none;
+.lw-scroll-view StScrollBar StButton#vhandle {
+    background-color: rgba(255, 255, 255, 0.34);
     border-radius: 999px;
     min-width: 5px;
-    width: 5px;
 }
 
-.lw-scroll-view StScrollBar > .vhandle:hover,
-.lw-scroll-view StScrollBar > .vhandle:active {
+.lw-scroll-view StScrollBar StButton#vhandle:hover {
     background-color: rgba(255, 255, 255, 0.55);
 }
 
@@ -5163,3 +5349,18 @@
     color: #1d1d1f !important;
 }
 
+.workspace-animation {
+    background-color: #0b0e14 !important;
+}
+
+
+
+
+.fluid-glass-tiles .popup-separator-menu-item {
+    height: 18px !important;
+    padding: 0 !important;
+}
+
+.fluid-glass-tiles .popup-separator-menu-item .popup-separator-menu-item-separator {
+    background-color: transparent !important;
+}

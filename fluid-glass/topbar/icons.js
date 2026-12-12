@@ -1,8 +1,3 @@
-// Bundled Control Center icons (topbar/icons/*.svg).
-//
-// Returns a Gio.FileIcon for a bundled SVG, or the fallback themed icon name
-// when the file is missing, so callers can pass the result straight to
-// St.Icon's `gicon` / `icon_name` via setIconValue().
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 

@@ -5,8 +5,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {PanelAdapter} from '../gnome/panelAdapter.js';
-import {reportError} from '../../core/report.js';
+import {PanelAdapter} from '../compat/panelAdapter.js';
 
 const OUR_KEYS = [
     'clock-show-weekday',
@@ -182,7 +181,7 @@ export class FluidGlassClock {
         const seconds = bool('clock-show-seconds', false);
         const ampm = bool('clock-show-ampm', true);
 
-        let is24;
+        let is24 = true;
         try {
             is24 = this._desktop.get_string('clock-format') !== '12h';
         } catch (_e) {
@@ -259,7 +258,6 @@ export class FluidGlassClock {
             try {
                 this._nativeLabel.show();
             } catch (_e) {
-                reportError('topbar/widgets/clock.js FluidGlassClock.destroy', _e);
             }
             this._nativeLabel = null;
         }

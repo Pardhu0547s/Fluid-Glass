@@ -17,7 +17,7 @@ const SCHEMAS = [
 ];
 // Keys whose change would legitimately tear the session down or that only
 // carry messages; everything else gets fuzzed.
-const SKIP_KEYS = new Set(['msg-to-ext']);
+const SKIP_KEYS = new Set();
 
 const log = (kind, msg) => console.log(`[FG-TEST] ${kind} ${msg}`);
 const sleep = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -741,7 +741,7 @@ async function runSuite() {
                 await sleep(300);
                 check(masterSettings.get_string('glass-preset') === id, `preset ${id} applied from top-bar menu`);
             }
-            const ps = await import(`file://${Main.extensionManager.lookup(UUID).path}/core/presets.js`);
+            const ps = await import(`file://${Main.extensionManager.lookup(UUID).path}/presets.js`);
             const neon = ps.PRESETS.find(p => p.id === 'electric-neon');
             check(Math.abs(glassSettings.get_double('menu-saturation') - neon.material.saturation) < 1e-6,
                 'top-bar menu and Settings use the same preset values');

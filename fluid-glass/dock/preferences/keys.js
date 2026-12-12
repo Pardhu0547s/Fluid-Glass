@@ -4,9 +4,13 @@ import { PrefKeys } from './prefKeys.js';
 
 export const schemaId = 'org.gnome.shell.extensions.fluid-glass.dock';
 
-export const SettingsKeys = () => {
-  let settingsKeys = new PrefKeys();
+export const SettingsKeys = (patch) => {
+  let settingsKeys = new PrefKeys(patch);
   settingsKeys.setKeys({
+    'experimental-features': {
+      default_value: false,
+      widget_type: 'switch',
+    },
     'debug-visual': {
       default_value: false,
       widget_type: 'switch',
@@ -22,86 +26,121 @@ export const SettingsKeys = () => {
     'animate-icons-unmute': {
       default_value: true,
       widget_type: 'switch',
+      key_maps: {},
+      test: { pointer: 'slide-through' },
     },
     'animate-icons': {
       default_value: true,
       widget_type: 'switch',
+      key_maps: {},
+      test: { pointer: 'slide-through' },
     },
     'open-app-animation': {
       default_value: false,
       widget_type: 'switch',
+      key_maps: {},
     },
     'lamp-app-animation': {
       default_value: false,
       widget_type: 'switch',
+      key_maps: {},
     },
     'autohide-dash': {
       default_value: true,
       widget_type: 'switch',
+      key_maps: {},
+      test: { pointer: 'slide-through' },
     },
     'autohide-dodge': {
       default_value: true,
       widget_type: 'switch',
+      key_maps: {},
+      test: { pointer: 'slide-through' },
     },
     'pressure-sense': {
       default_value: true,
       widget_type: 'switch',
+      key_maps: {},
+      test: { pointer: 'slide-down' },
     },
     'autohide-speed': {
       default_value: 0.5,
       widget_type: 'scale',
+      test: { pointer: 'slide-through', values: [0, 0.5, 1] },
     },
     'background-color': {
       default_value: [0, 0, 0, 0.5],
       widget_type: 'color',
+      themed: true,
     },
     'customize-topbar': {
       default_value: false,
       widget_type: 'switch',
+      key_maps: {},
+      themed: true,
     },
     'topbar-border-thickness': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2, 3] },
+      themed: true,
     },
     'topbar-border-color': {
       default_value: [1, 1, 1, 1],
       widget_type: 'color',
+      themed: true,
     },
     'topbar-background-color': {
       default_value: [0, 0, 0, 0.5],
       widget_type: 'color',
+      themed: true,
     },
     'topbar-foreground-color': {
       default_value: [0, 0, 0, 0],
       widget_type: 'color',
+      themed: true,
+    },
+    'topbar-blur-background': {
+      default_value: false,
+      widget_type: 'switch',
     },
     'customize-label': {
       default_value: false,
       widget_type: 'switch',
+      key_maps: {},
+      themed: true,
     },
     'hide-labels': {
       default_value: false,
       widget_type: 'switch',
+      key_maps: {},
+      themed: true,
     },
     'label-border-radius': {
       default_value: 0,
       widget_type: 'scale',
+      themed: true,
     },
     'label-border-thickness': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2, 3] },
+      themed: true,
     },
     'label-border-color': {
       default_value: [1, 1, 1, 1],
       widget_type: 'color',
+      themed: true,
     },
     'label-background-color': {
       default_value: [0, 0, 0, 0.5],
       widget_type: 'color',
+      themed: true,
     },
     'label-foreground-color': {
       default_value: [0, 0, 0, 0],
       widget_type: 'color',
+      themed: true,
     },
     'favorites-only': {
       default_value: false,
@@ -135,9 +174,14 @@ export const SettingsKeys = () => {
       default_value: false,
       widget_type: 'switch',
     },
+    'documents-path': {
+      default_value: '',
+      widget_type: 'string',
+    },
     'max-recent-items': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [5, 8, 10, 12, 15, 20, 25] },
     },
     'mounted-icon': {
       default_value: false,
@@ -166,34 +210,43 @@ export const SettingsKeys = () => {
     'animation-fps': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { pointer: 'slide-through', values: [0, 1, 2] },
     },
     'animation-bounce-height': {
       default_value: 0,
       widget_type: 'scale',
+      test: { pointer: 'slide-through', values: [0, 0.5, 1] },
     },
     'animation-bounce-frequency': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2, 3] },
     },
     'items-pullout-angle': {
       default_value: 0,
       widget_type: 'scale',
+      test: { pointer: 'slide-through', values: [0, 0.5, 1] },
     },
     'animation-magnify': {
       default_value: 0,
       widget_type: 'scale',
+      test: { pointer: 'slide-through', values: [0, 0.5, 1] },
     },
     'animation-spread': {
       default_value: 0,
       widget_type: 'scale',
+      test: { pointer: 'slide-through', values: [0, 0.5, 1] },
     },
     'animation-rise': {
       default_value: 0,
       widget_type: 'scale',
+      test: { pointer: 'slide-through', values: [0, 0.5, 1] },
     },
     'animation-rise-curve': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1] },
+      themed: true,
     },
     'icon-shadow': {
       default_value: true,
@@ -202,42 +255,55 @@ export const SettingsKeys = () => {
     'edge-distance': {
       default_value: 0.72,
       widget_type: 'scale',
+      test: { values: [-1, 0, 1] },
     },
     'border-radius': {
       default_value: 0,
       widget_type: 'scale',
+      themed: true,
     },
     'border-thickness': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2, 3] },
+      themed: true,
     },
     'border-color': {
       default_value: [1, 1, 1, 1],
       widget_type: 'color',
+      themed: true,
     },
     'separator-thickness': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2, 3] },
+      themed: true,
     },
     'separator-color': {
       default_value: [1, 1, 1, 1],
       widget_type: 'color',
+      themed: true,
     },
     'icon-border-radius': {
       default_value: 0,
       widget_type: 'scale',
+      themed: true,
     },
     'icon-border-thickness': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2, 3] },
+      themed: true,
     },
     'icon-border-color': {
       default_value: [1, 1, 1, 1],
       widget_type: 'color',
+      themed: true,
     },
     'icon-background-color': {
       default_value: [1, 1, 1, 0],
       widget_type: 'color',
+      themed: true,
     },
     'dock-padding': {
       default_value: 0.5,
@@ -274,6 +340,7 @@ export const SettingsKeys = () => {
         'diamond',
         'binary',
       ],
+      test: { values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
     },
     'running-indicator-color': {
       default_value: [1, 1, 1, 1],
@@ -287,6 +354,7 @@ export const SettingsKeys = () => {
       default_value: 0,
       widget_type: 'dropdown',
       options: ['default', 'dot', 'dash', 'square', 'triangle', 'diamond'],
+      test: { values: [0, 1, 2, 3, 4, 5] },
     },
     'notification-badge-color': {
       default_value: [1, 1, 1, 1],
@@ -295,30 +363,47 @@ export const SettingsKeys = () => {
     'preferred-monitor': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2] },
     },
     'multi-monitor-preference': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2] },
     },
     'dock-location': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2, 3] },
     },
     'icon-resolution': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2, 3] },
+    },
+    'blur-resolution': {
+      default_value: 0,
+      widget_type: 'dropdown',
+    },
+    'disable-blur-at-overview': {
+      default_value: true,
+      widget_type: 'switch',
+      themed: true,
     },
     'icon-effect': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { values: [0, 1, 2] },
+      themed: true,
     },
     'icon-effect-color': {
       default_value: [1, 1, 1, 1],
       widget_type: 'color',
+      themed: true,
     },
-    'msg-to-ext': {
-      default_value: '',
-      widget_type: 'string',
+    'animation-type': {
+      default_value: 0,
+      widget_type: 'dropdown',
+      test: { values: [0, 1, 2] },
     },
     'pressure-sense-sensitivity': {
       default_value: 0.4,
@@ -352,17 +437,25 @@ export const SettingsKeys = () => {
       default_value: [0.3, 0.3, 0.3, 1.0],
       widget_type: 'color',
     },
+    'blur-background': {
+      default_value: false,
+      widget_type: 'switch',
+      themed: true,
+    },
     'multi-monitor-filter': {
       default_value: 0,
       widget_type: 'dropdown',
+      test: { pointer: 'slide-through', values: [0, 1, 2] },
     },
     'overview-transparent-background': {
       default_value: false,
       widget_type: 'switch',
+      themed: true,
     },
     'overview-transparent-topbar-background': {
       default_value: false,
       widget_type: 'switch',
+      themed: true,
     },
   });
 

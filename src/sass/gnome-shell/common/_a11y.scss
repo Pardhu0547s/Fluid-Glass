@@ -1,0 +1,31 @@
+.ripple-pointer-location {
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+
+  @if $shell_version == 'old' {
+    background-color: lighten(transparentize($primary_color, 0.7), 30%);
+    box-shadow: 0 0 2px 2px lighten($primary_color, 20%);
+  } @else {
+    background-color: st-lighten(st-transparentize($primary_color, 0.7), 30%);
+    box-shadow: 0 0 2px 2px st-lighten($primary_color, 20%);
+  }
+}
+
+.pie-timer {
+  width: 60px;
+  height: 60px;
+  -pie-border-width: 3px;
+  -pie-border-color: $primary_color;
+
+  @if $shell_version == 'old' {
+    -pie-background-color: lighten(transparentize($primary_color, 0.7), 40%);
+  } @else {
+    -pie-background-color: st-lighten(st-transparentize($primary_color, 0.7), 40%);
+  }
+}
+
+.magnifier-zoom-region {
+  border: 2px solid $primary_color;
+  &.full-screen { border-width: 0; }
+}

@@ -62,6 +62,14 @@ export const Timer = class {
     this.onPause();
   }
 
+  resume() {
+    if (!this.is_running()) {
+      return;
+    }
+    this._paused = false;
+    this.onResume();
+  }
+
   hibernate() {
     if (!this.is_running()) {
       return;
@@ -74,6 +82,17 @@ export const Timer = class {
 
   is_running() {
     return this._timeoutId != null;
+  }
+
+  toggle_pause() {
+    if (!this.is_running()) {
+      return;
+    }
+    if (!this._paused) {
+      this.pause();
+    } else {
+      this.resume();
+    }
   }
 
   onStart() {
@@ -135,6 +154,10 @@ export const Timer = class {
     return true;
   }
 
+  runningTime() {
+    return this._time;
+  }
+
   subscribe(obj) {
     if (!obj._id) {
       obj._id = this._subscriberId++;
@@ -174,6 +197,28 @@ export const Timer = class {
     }
   }
 
+  subscriberNames() {
+    return this._subscribers.map((s) => {
+      if (s._name) {
+        return s._name;
+      }
+      return `${s._id}`;
+    });
+  }
+
+  dumpSubscribers() {
+    if (this._name) {
+      print('--------');
+      print(this._name);
+    }
+    this._subscribers.forEach((s) => {
+      print('--------');
+      Object.keys(s).forEach((k) => {
+        print(`${k}: ${s[k]}`);
+      });
+    });
+  }
+
   isSubscribed(obj) {
     if (!obj || !obj._id) {
       return false;
@@ -199,6 +244,30 @@ export const Timer = class {
         s._time += dt;
         if (s._time >= s._delay) {
           s._func(s);
+          s._time -= s._delay;
+        }
+      },
+    };
+    return this.subscribe(obj);
+  }
+
+  runUntil(func, delay, name) {
+    if (typeof func === 'object') {
+      func._time = 0;
+      return this.subscribe(func);
+    }
+    let obj = {
+      _name: name,
+      _type: 'until',
+      _time: 0,
+      _delay: delay,
+      _func: func,
+      onUpdate: (s, dt) => {
+        s._time += dt;
+        if (s._time >= s._delay) {
+          if (s._func(s)) {
+            this.unsubscribe(s);
+          }
           s._time -= s._delay;
         }
       },
@@ -250,10 +319,41 @@ export const Timer = class {
     return this.subscribe(obj);
   }
 
-  runAnimation(array, settings) {
-    if (!Array.isArray(array)) {
+  runSequence(array, settings) {
+    if (typeof array === 'object' && !array.length) {
       array._time = 0;
+      array._currentIdx = 0;
       return this.subscribe(array);
+    }
+    let obj = {
+      _time: 0,
+      _currentIdx: 0,
+      _sequences: [...array],
+      ...settings,
+      onUpdate: (s, dt) => {
+        let current = s._sequences[s._currentIdx];
+        if (!current) {
+          this.unsubscribe(s);
+          return;
+        }
+        s._time += dt;
+        if (s._time >= current.delay) {
+          current.func(current);
+          s._time = -current.delay;
+          s._currentIdx++;
+          if (s._currentIdx >= s._sequences.length && s._loop) {
+            s._currentIdx = 0;
+          }
+        }
+      },
+    };
+    return this.subscribe(obj);
+  }
+
+  runAnimation(array, settings) {
+    if (typeof func === 'object' && !array.length) {
+      func._time = 0;
+      return this.subscribe(func);
     }
 
     let duration = 0;

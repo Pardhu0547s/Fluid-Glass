@@ -5,20 +5,20 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {sanitizeFontFamily, sanitizeFontWeight} from './cssValues.js';
-import {resolveAccentColor} from '../core/distroColors.js';
+import {resolveAccentColor} from '../distroColors.js';
 import {
     captureBackdropStripSamples,
     decideUseDarkText,
     isHighContrast,
     subscribeContrastEvents,
 } from '../glass/contrastSampler.js';
-import {reportError} from '../core/report.js';
-import {clamp} from '../core/math.js';
 
 const FILE_NAME = 'fluid-glass-dynamic.css';
 const OVERVIEW_CLASS = 'fluid-glass-overview-transparent';
 const SECTION_DARK_CLASS = 'fluid-glass-bar-dark';
 const SECTION_LIGHT_CLASS = 'fluid-glass-bar-light';
+
+const clamp01 = v => Math.max(0, Math.min(1, v));
 
 export class ThemeManager {
     constructor(extension) {
@@ -226,7 +226,6 @@ export class ThemeManager {
                 !this._glassSettings.get_boolean('top-bar-enable-adaptive-text-color'))
                 return false;
         } catch (_e) {
-            reportError('topbar/theme.js ThemeManager._usesAdaptiveContrast', _e);
         }
         return this._panelIsTransparentNow();
     }
@@ -285,14 +284,14 @@ export class ThemeManager {
             for (const [slot, box] of sections) {
                 if (!box || !box.mapped || box.width <= 0)
                     continue;
-                let bx;
+                let bx = 0;
                 try {
                     [bx] = box.get_transformed_position();
                 } catch (_e) {
                     continue;
                 }
-                const rel0 = clamp((bx - rect.x) / rect.width, 0, 1);
-                const rel1 = clamp((bx + box.width - rect.x) / rect.width, 0, 1);
+                const rel0 = clamp01((bx - rect.x) / rect.width);
+                const rel1 = clamp01((bx + box.width - rect.x) / rect.width);
                 const secLuma = rel1 > rel0 ? samples.sliceLuminance(rel0, rel1) : samples.overall;
                 const secDark = decideUseDarkText(secLuma, 'auto', this._sectionDark[slot]);
                 this._sectionDark[slot] = secDark;
@@ -398,13 +397,13 @@ export class ThemeManager {
             base.push(`margin-left: ${spacing}px; margin-right: ${spacing}px;`);
         lines.push(`#panel.fluid-glass .panel-button { ${base.join(' ')} }`);
 
-        const hov = clamp(gd('hover-opacity', 0.12), 0, 1);
-        const act = clamp(gd('active-opacity', 0.20), 0, 1);
+        const hov = clamp01(gd('hover-opacity', 0.12));
+        const act = clamp01(gd('active-opacity', 0.20));
         const showMenuBg = gb('show-menu-background', true);
         lines.push(`#panel.fluid-glass .panel-button:hover { background-color: rgba(${fg}, ${hov}); }`);
         if (showMenuBg) {
             lines.push(`#panel.fluid-glass .panel-button:active, #panel.fluid-glass .panel-button:checked, #panel.fluid-glass .panel-button:focus { background-color: rgba(${fg}, ${act}); }`);
-            lines.push(`#panel.fluid-glass .panel-button:checked:hover, #panel.fluid-glass .panel-button:active:hover { background-color: rgba(${fg}, ${clamp(act + 0.04, 0, 1)}); }`);
+            lines.push(`#panel.fluid-glass .panel-button:checked:hover, #panel.fluid-glass .panel-button:active:hover { background-color: rgba(${fg}, ${clamp01(act + 0.04)}); }`);
         } else {
             lines.push('#panel.fluid-glass .panel-button:active, #panel.fluid-glass .panel-button:checked { background-color: transparent; }');
         }
@@ -418,7 +417,7 @@ export class ThemeManager {
             lines.push(`#panel.fluid-glass .${cls} .panel-button:hover { background-color: rgba(${col}, ${hov}); }`);
             if (showMenuBg) {
                 lines.push(`#panel.fluid-glass .${cls} .panel-button:active, #panel.fluid-glass .${cls} .panel-button:checked, #panel.fluid-glass .${cls} .panel-button:focus { background-color: rgba(${col}, ${act}); }`);
-                lines.push(`#panel.fluid-glass .${cls} .panel-button:checked:hover, #panel.fluid-glass .${cls} .panel-button:active:hover { background-color: rgba(${col}, ${clamp(act + 0.04, 0, 1)}); }`);
+                lines.push(`#panel.fluid-glass .${cls} .panel-button:checked:hover, #panel.fluid-glass .${cls} .panel-button:active:hover { background-color: rgba(${col}, ${clamp01(act + 0.04)}); }`);
             }
         }
 
@@ -548,7 +547,7 @@ export class ThemeManager {
         const panel = Main.panel;
         if (!panel)
             return;
-        let mode;
+        let mode = 'transparent';
         try {
             mode = this._settings ? this._settings.get_string('overview-mode') : 'transparent';
         } catch (_e) {
@@ -628,7 +627,6 @@ export class ThemeManager {
             try {
                 theme.unload_stylesheet(this._file);
             } catch (_e) {
-                reportError('topbar/theme.js ThemeManager.destroy', _e);
             } finally {
                 this._applying = false;
             }
@@ -639,7 +637,6 @@ export class ThemeManager {
         try {
             this._file?.delete(null);
         } catch (_e) {
-            reportError('topbar/theme.js ThemeManager.destroy', _e);
         }
 
         this._themeContext = null;

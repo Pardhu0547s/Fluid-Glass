@@ -1,0 +1,22 @@
+.workspace-thumbnails {
+  color: $light_alt_fg_color;
+  background-color: $light_divider_color;
+  border: none;
+  visible-width: 32px;
+  spacing: 12px;
+  padding: 16px;
+  border-radius: $bt_radius;
+  margin: 6px;
+
+  .placeholder {
+    background-image: url("assets/dash-placeholder.svg");
+    background-size: contain;
+    height: 24px;
+  }
+}
+
+.workspace-thumbnail-indicator {
+  border: 2px solid $primary_color;
+  padding: 6px;
+  border-radius: 3px;
+}

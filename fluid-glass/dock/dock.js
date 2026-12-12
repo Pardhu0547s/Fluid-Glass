@@ -23,8 +23,7 @@ import { DockGlass } from './dockGlass.js';
 import { DockTooltip } from './dockTooltip.js';
 import { LaunchWindow } from '../glass/launchWindowManager.js';
 import { isInRect, tempPath } from './utils.js';
-import {reportError} from '../core/report.js';
-import {motionAllowed} from '../glass/animation.js';
+import { motionAllowed } from '../glass/animation.js';
 
 const Point = Graphene.Point;
 
@@ -78,9 +77,6 @@ export let Dock = GObject.registerClass(
       });
 
       this.extension = params.extension;
-
-      // At logout GNOME destroys the dock's actors before the extension is
-      // disabled; stop its timers then so they never touch a disposed actor.
       this.connect('destroy', () => {
         this._disposed = true;
         this.extension._hiTimer?.cancel(this._animationSeq);
@@ -268,6 +264,23 @@ export let Dock = GObject.registerClass(
       return Clutter.EVENT_PROPAGATE;
     }
 
+    _debouncedBeginAnimation() {
+      this.dash.opacity = 1;
+
+      if (!this._debounceBeginAnimateSeq) {
+        this._debounceBeginAnimateSeq = this.extension._loTimer.runDebounced(
+          () => {
+            this._beginAnimation();
+            this.autohider._debounceCheckHide();
+          },
+          400,
+          'debounceBeginAnimate'
+        );
+      } else {
+        this.extension._loTimer.runDebounced(this._debounceBeginAnimateSeq);
+      }
+    }
+
     _onFocusWindow(evt) {
       this._beginAnimation();
       this.autohider._debounceCheckHide();
@@ -331,7 +344,6 @@ export let Dock = GObject.registerClass(
             target.iconEffect.color = color;
           }
         } catch(err) {
-            reportError('dock/dock.js DashToDock._updateIconEffectColor', err);
         }
       });
     }
@@ -373,6 +385,7 @@ export let Dock = GObject.registerClass(
       let dash = new Dash();
 
       dash._adjustIconSize = () => {};
+      let con = console;
       let orig = dash._createAppItem;
       orig = orig.bind(dash);
       dash._createAppItem = function (app) {
@@ -470,7 +483,7 @@ export let Dock = GObject.registerClass(
 
     _preferredIconSize() {
       let preferredIconSizes = this._preferredIconSizes;
-      let iconSize;
+      let iconSize = 64;
       if (!preferredIconSizes) {
         preferredIconSizes = [32];
         for (let i = 16; i <= 128; i += 4) {
@@ -514,7 +527,6 @@ export let Dock = GObject.registerClass(
           if (baseIcon._iconBin && baseIcon._iconBin.child) return baseIcon._iconBin.child;
         }
       } catch (err) {
-          reportError('dock/dock.js DashToDock._getStIconFromAppwell', err);
       }
       return null;
     }
@@ -543,7 +555,8 @@ export let Dock = GObject.registerClass(
       }
 
       if (c.icon ) {
-        let stIcon = this._getStIconFromAppwell(c);
+        let stIcon = null;
+        stIcon = this._getStIconFromAppwell(c);
         if (!stIcon && c.icon.icon) {
           stIcon = c.icon.icon;
         }
@@ -553,7 +566,6 @@ export let Dock = GObject.registerClass(
           try {
             c.icon.style = 'background-color: transparent !important;';
           } catch (err) {
-              reportError('dock/dock.js DashToDock._inspectIcon', err);
           }
         }
       }
@@ -626,9 +638,6 @@ export let Dock = GObject.registerClass(
       return false;
     }
 
-    // Release what the dock attached to a dash item. The image (clock or
-    // calendar widget) and menu belong to the dock and are destroyed; the
-    // label belongs to the shell's DashItemContainer and is only detached.
     _cleanupIcon(c) {
       if (c._image) {
         for (const owner of [c, this]) {
@@ -789,7 +798,6 @@ export let Dock = GObject.registerClass(
               this._maybeMinimizeOrMaximize(c._appwell.app);
               c._appwell._activate();
             } catch (err) {
-                reportError('dock/dock.js DashToDock._findIcons', err);
             }
           };
         }
@@ -1106,6 +1114,11 @@ export let Dock = GObject.registerClass(
 
       this._background.opacity = transparent ? 0 : 255;
 
+      if (this.animator._bms && this.animator._bms.first_child) {
+        this.animator._bms.first_child.visible =
+          !transparent && this.extension.blur_background;
+      }
+
       if (this.extension.customize_topbar) {
         let transparent_topbar =
           (Main.overview.visible || this.extension._inOverview) &&
@@ -1300,6 +1313,8 @@ export let Dock = GObject.registerClass(
         (isCtrlPressed || isMiddleButton);
       if (openNewWindow) return;
 
+      let workspaceManager = global.workspace_manager;
+      let activeWs = workspaceManager.get_active_workspace();
       let focusedWindow = null;
 
       windows.forEach((w) => {
@@ -1420,6 +1435,7 @@ export let Dock = GObject.registerClass(
 
     _onScrollEvent(obj, evt) {
       this._lastScrollEvent = evt;
+      let pointer = global.get_pointer();
       let target = this._nearestIcon;
       if (target) {
         if (this._scrollCounter < -2 || this._scrollCounter > 2)
@@ -1427,7 +1443,7 @@ export let Dock = GObject.registerClass(
 
         let icon = target;
 
-        let multiplier;
+        let multiplier = 1;
         if (
           evt.get_source_device().get_device_type() == 5 ||
           evt.get_source_device().get_device_name().includes('Touch')

@@ -1,10 +1,8 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {reportError} from '../../core/report.js';
-
 const MAX_STARTS = 3;
 
-export function isCancelled(e) {
+function isCancelled(e) {
     return e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 }
 
@@ -164,8 +162,7 @@ export async function serveRequests(handle, arrived = () => { }) {
             try {
                 [line] = input.read_line_finish_utf8(res);
             }
-            catch (e) {
-                reportError('glass/workers/workerProcess.js read', e);
+            catch {
             }
             if (line === null) {
                 loop.quit();
@@ -176,8 +173,7 @@ export async function serveRequests(handle, arrived = () => { }) {
                 message = JSON.parse(line);
                 arrived(message);
             }
-            catch (e) {
-                reportError('glass/workers/workerProcess.js read', e);
+            catch {
             }
             queue = queue.then(async () => {
                 const { id = 0, ...request } = message ?? {};

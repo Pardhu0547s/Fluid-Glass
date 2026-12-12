@@ -30,14 +30,51 @@ The unified, combined work is distributed under the terms of the **GNU General P
 
 ---
 
-## 4. MacTahoe Icon Theme
+## 4. MacTahoe GTK Theme
+- **Upstream Author**: vinceliuice
+- **Source**: https://github.com/vinceliuice/MacTahoe-gtk-theme
+- **License**: GNU General Public License v3.0 (GPL-3.0)
+- **Components**: SCSS styling under `src/sass/gtk`, `src/sass/gnome-shell`, `src/main` and icon/asset sets under `src/assets`.
+
+---
+
+## 5. MacTahoe Icon Theme
 - **Upstream Author**: vinceliuice
 - **Source**: https://github.com/vinceliuice/MacTahoe-icon-theme
 - **License**: GNU General Public License v3.0 (GPL-3.0)
-- **Bundled components**: the app-grid icon `fluid-glass/icons/mactahoe-apps.svg`.
+- **Bundled components**: macOS Tahoe icon & cursor theme suite (`icons/MacTahoe-icon-theme/`, `fluid-glass/icons/mactahoe-apps.svg`).
+
+---
+
+## 6. WhiteSur GTK Theme
+- **Upstream Authors**: vinceliuice and WhiteSur Developers
+- **Source**: https://github.com/vinceliuice/WhiteSur-gtk-theme
+- **License**: MIT License
+
+```text
+Copyright (c) 2021 WhiteSur Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ---
 
 ## License Compatibility & Combination
 
-Individual files throughout the codebase preserve their original upstream copyright notices and SPDX license identifiers (`GPL-2.0-or-later`, `GPL-3.0-or-later`). Because the GPL-2.0-or-later license explicitly permits distribution under any later version published by the Free Software Foundation, all bundled components are fully compatible with GPLv3. The combined work is distributed under GPL-3.0-or-later.
+Individual files throughout the codebase preserve their original upstream copyright notices and SPDX license identifiers (`GPL-2.0-or-later`, `GPL-3.0-or-later`, `MIT`). Because the GPL-2.0-or-later license explicitly permits distribution under any later version published by the Free Software Foundation, all bundled components are fully compatible with GPLv3. The combined work is distributed under GPL-3.0-or-later.

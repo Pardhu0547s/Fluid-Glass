@@ -1,9 +1,11 @@
-import {addDays} from '../gnome/calendarEvents.js';
-
 export const HORIZON_DAYS = 7;
 
 function _startOfDay(date) {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function _addDays(date, days) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
 function _isOver(event, now) {
@@ -18,8 +20,8 @@ export function buildAgenda(getEvents, now, days = HORIZON_DAYS) {
     const today = _startOfDay(now);
 
     for (let offset = 0; offset < days; offset++) {
-        const dayStart = addDays(today, offset);
-        const dayEnd = addDays(today, offset + 1);
+        const dayStart = _addDays(today, offset);
+        const dayEnd = _addDays(today, offset + 1);
         const events = [];
 
         for (const event of getEvents(dayStart, dayEnd)) {

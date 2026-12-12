@@ -6,7 +6,7 @@ import { BackdropGlass } from './rendering/backdropGlass.js';
 import { isActorValid, ensureGlassAllocated, setClipIfChanged, getTransformedRect } from './actors.js';
 import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
 import { reportFrameLoopError } from './logger.js';
-import { SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, springIn } from './animation.js';
+import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, springIn } from './animation.js';
 import { applyAdaptiveStyleMethods } from './adaptiveStyles.js';
 const SHADER_PADDING = 20;
 
@@ -196,6 +196,8 @@ export class OsdManager {
         const frameTick = () => {
             if (!this._isEffectActive)
                 return;
+            if (isFrameSyncFrozen())
+                return;
             const nowUs = GLib.get_monotonic_time();
             if (nowUs - this._lastTickUs < SAME_FRAME_WINDOW_US)
                 return;
@@ -294,7 +296,6 @@ export class OsdManager {
         };
         this._osdStates.push(state);
         state._visibleId = osdWindow.connect('notify::visible', () => {
-            // Same opening spring as the Control Center, from the pop-up's centre.
             state._stopSpring?.();
             state._stopSpring = osdWindow.visible ? springIn(targetBox, 0.5, 0.5) : null;
             this._updateLoopState();
@@ -311,7 +312,6 @@ export class OsdManager {
         const glass = state.glass;
         if (!glass || !state.targetBox)
             return;
-        // On-screen rectangle, so the glass follows the opening spring's scale.
         let [, h] = state.targetBox.get_size();
         const [absX, absY, w, scaledH] = getTransformedRect(state.targetBox);
         if (Number.isNaN(absX) || Number.isNaN(absY))
@@ -485,6 +485,7 @@ export class OsdManager {
         return foundActors;
     }
 
+
     _startAdaptiveColorSampling() {
         if (!this._adaptiveConfig.enabled)
             return;
@@ -504,6 +505,7 @@ export class OsdManager {
             });
         }
     }
+
 
     _updateAdaptiveTextColors() {
         if (!this._adaptiveConfig.enabled || this._adaptiveInFlight)

@@ -1,7 +1,9 @@
 'use strict';
 
 import St from 'gi://St';
+import Graphene from 'gi://Graphene';
 import Gio from 'gi://Gio';
+const Point = Graphene.Point;
 
 import { Dot } from './apps/dot.js';
 import { DockPosition } from './dock.js';
@@ -14,7 +16,6 @@ import {
   QuadraticEaseOut,
 } from './effects/easing.js';
 import { get_distance_sqr } from './utils.js';
-import {reportError} from '../core/report.js';
 
 const ANIM_POSITION_PER_SEC = 550 / 1000;
 const ANIM_SIZE_PER_SEC = 250 / 1000;
@@ -101,7 +102,7 @@ export let Animator = class {
     let simulation = false;
 
     if (!dock.layout()) {
-      console.debug('unable to layout()');
+      console.log('unable to layout()');
       return;
     }
 
@@ -161,6 +162,7 @@ export let Animator = class {
     let iconSize = dock._iconSizeScaledDown;
     let scaleFactor = dock._scaleFactor;
 
+    let nearestIdx = -1;
     let nearestIcon = null;
     let nearestDistance = -1;
 
@@ -194,6 +196,7 @@ export let Animator = class {
       ) {
         nearestDistance = dst;
         nearestIcon = icon;
+        nearestIdx = idx;
         icon._distance = dst;
       }
 
@@ -240,10 +243,14 @@ export let Animator = class {
       edge_distance = 0;
     }
 
+    let total_scale = 0;
+    let did_scale_count = 0;
 
     let firstIcon = null;
+    let lastIcon = null;
     let iconTable = [];
 
+    let scaleAtMin = 1;
     let scaleAtMax = 1;
     if (magnify != 0) {
       scaleAtMax = 1 + magnify;
@@ -271,6 +278,7 @@ export let Animator = class {
       if (firstIcon == null) {
         firstIcon = icon;
       }
+      lastIcon = null;
 
       let scale = 1;
       let dx = original_pos[0] - px;
@@ -293,6 +301,8 @@ export let Animator = class {
         icon._translateRise = sz * rise;
         didScale = true;
 
+        total_scale += scale;
+        did_scale_count += 1;
       }
 
       icon._scale = scale;
@@ -314,6 +324,8 @@ export let Animator = class {
 
     let largestIconScale = 1;
 
+    let total_spread_left = 0;
+    let total_spread_right = 0;
     let hoveredIcon = dock._lastHoveredIcon;
     for (let i = 0; i < iconTable.length; i++) {
       if (iconTable.length < 2) break;
@@ -332,10 +344,12 @@ export let Animator = class {
         for (let j = i - 1; j >= 0; j--) {
           let left = iconTable[j];
           left._translate -= offset;
+          total_spread_left += offset;
         }
         for (let j = i + 1; j < iconTable.length; j++) {
           let right = iconTable[j];
           right._translate += offset;
+          total_spread_right += offset;
         }
       }
     }
@@ -493,9 +507,7 @@ export let Animator = class {
             const theme = dock.extension?.icon_theme ?? new St.IconTheme();
             if (theme.has_icon?.('view-app-grid'))
               gicon = this._mactahoeAppsGicon;
-          } catch (_e) {
-              reportError('dock/animator.js animate', _e);
-          }
+          } catch (_e) {}
         }
 
         if (dock.extension.icon_map || dock.extension.app_map) {
@@ -890,6 +902,8 @@ export let Animator = class {
       didScale = true;
     }
 
+    dock.extension.integrations.bms_update_size(this);
+
     if (
       didFadeIn ||
       didScale ||
@@ -1025,7 +1039,7 @@ export let Animator = class {
           container._label.opacity = 0;
         }
       } catch (err) {
-        reportError('dock/animator.js:1030', err);
+        console.log(err);
       }
     };
 
@@ -1053,7 +1067,7 @@ export let Animator = class {
               }
             }
           } catch (err) {
-            reportError('dock/animator.js:1058', err);
+            console.log(err);
           }
           translateDecor(container, appwell);
         },
@@ -1080,7 +1094,7 @@ export let Animator = class {
               }
             }
           } catch (err) {
-            reportError('dock/animator.js:1085', err);
+            console.log(err);
           }
           translateDecor(container, appwell);
         },
@@ -1112,7 +1126,7 @@ export let Animator = class {
             appwell.translation_x = 0;
             appwell.translation_y = 0;
           } catch (err) {
-            reportError('dock/animator.js:1117', err);
+            console.log(err);
           }
           translateDecor(container, appwell);
         },
@@ -1120,12 +1134,12 @@ export let Animator = class {
       {
         _duration: 10,
         _func: (f, s) => {
-          let [, appwell] = getTarget(app_id);
+          let [container, appwell] = getTarget(app_id);
           if (!appwell) return;
           try {
             appwell._bounce = false;
           } catch (err) {
-            reportError('dock/animator.js:1130', err);
+            console.log(err);
           }
         },
       },

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Boots an isolated, headless GNOME Shell in login-screen (gdm) mode with
-# Fluid Glass enabled, as `sudo ./login-screen.sh --install` sets it up, and
+# Fluid Glass enabled, as `./install.sh` (sync-gdm.sh) sets it up, and
 # reports the checks from tests/login-driver plus any JS error.
 #
 #   tests/run-login-screen.sh               FG_TEST_SHOTS=<dir> saves a screenshot
@@ -23,9 +23,10 @@ EXT="${XDG_DATA_HOME}/gnome-shell/extensions"
 cp -r "${REPO}/fluid-glass" "${EXT}/${UUID}"
 glib-compile-schemas "${EXT}/${UUID}/schemas"
 cp -r "${REPO}/tests/login-driver" "${EXT}/${DRIVER}"
-# A wallpaper, as login-screen.sh would copy it.
+# The settings snapshot sync-gdm.sh gives the login screen, with a wallpaper.
 wp="$(ls /usr/share/backgrounds/*.{png,jpg} 2>/dev/null | head -1)"
-[[ -n "${wp}" ]] && cp "${wp}" "${EXT}/${UUID}/login-wallpaper"
+mkdir -p "${XDG_CONFIG_HOME}/fluid-glass"
+printf '{"wallpaper-path": "%s"}\n' "${wp}" > "${XDG_CONFIG_HOME}/fluid-glass/greeter-prefs.json"
 
 LOG="${SANDBOX}/shell.log"
 dbus-run-session -- bash -c "

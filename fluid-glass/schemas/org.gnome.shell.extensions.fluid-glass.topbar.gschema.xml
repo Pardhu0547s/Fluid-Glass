@@ -58,7 +58,7 @@
     </key>
     <key name="clock-on-right" type="b">
       <default>true</default>
-      <summary>Move the clock (date menu) to the far right</summary>
+      <summary>Move the clock (date menu) to the far right, macOS-style</summary>
     </key>
     <key name="fullscreen-reveal" type="b">
       <default>true</default>
@@ -67,7 +67,7 @@
 
     <key name="notification-center-enabled" type="b">
       <default>true</default>
-      <summary>Open the Fluid Glass Notification Center from the clock</summary>
+      <summary>Open the Tahoe-style Notification Center from the clock</summary>
     </key>
     <key name="notification-center-widgets" type="as">
       <default>['calendar', 'weather', 'battery']</default>
@@ -97,7 +97,7 @@
 
     <key name="show-system-menu" type="b">
       <default>true</default>
-      <summary>Show the left-hand system menu</summary>
+      <summary>Show the left-hand system (Apple-style) menu</summary>
     </key>
     <key name="system-menu-icon" type="s">
       <default>''</default>
@@ -170,12 +170,12 @@
     <key name="panel-height" type="i">
       <default>24</default>
       <range min="0" max="128"/>
-      <summary>Panel height in px (0 = inherit theme; 24 suits the compact layout)</summary>
+      <summary>Panel height in px (0 = inherit theme; macOS Tahoe is 24)</summary>
     </key>
     <key name="h-padding" type="i">
       <default>10</default>
       <range min="-1" max="64"/>
-      <summary>Horizontal padding of panel buttons in px (-1 = inherit; 10 suits the compact layout)</summary>
+      <summary>Horizontal padding of panel buttons in px (-1 = inherit; macOS Tahoe is 10)</summary>
     </key>
     <key name="item-spacing" type="i">
       <default>0</default>
@@ -185,7 +185,7 @@
     <key name="font-size-pt" type="d">
       <default>10.5</default>
       <range min="0.0" max="48.0"/>
-      <summary>Font size in pt (0 = inherit; 10.5pt = 14px text)</summary>
+      <summary>Font size in pt (0 = inherit; 10.5pt = the 14px macOS menu bar text)</summary>
     </key>
     <key name="font-family" type="s">
       <default>''</default>
@@ -193,7 +193,7 @@
     </key>
     <key name="font-weight" type="s">
       <default>'normal'</default>
-      <summary>Font weight override (e.g. normal, bold, 600); empty = inherit</summary>
+      <summary>Font weight override (e.g. normal, bold, 600); empty = inherit. macOS emphasises only the app title, so the bar itself is normal</summary>
     </key>
     <key name="hover-opacity" type="d">
       <default>0.12</default>

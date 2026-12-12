@@ -10,8 +10,9 @@ Thumbs.db
 .idea/
 
 # Build output (published as release artifacts, never committed)
+/dist/
+/src/sass/glass/_options-temp.scss.bak
 *.zip
-tests/last-run*.log
 
-# Copied in by login-screen.sh on the machine that runs it
-fluid-glass/login-wallpaper
+# Test output
+/tests/last-run*.log

@@ -1,37 +1,69 @@
-# Fluid Glass for Linux
+# Fluid Glass for Linux <img src="screenshots/fluid-glass-icon.png" alt="Fluid Glass" width="32" height="32" align="absmiddle" />
 
-A **liquid glass** desktop for GNOME, as one GNOME Shell extension
-(`fluid-glass@pardhu0547s.github.io`). It keeps your distribution's own GTK,
-shell and icon themes (Yaru on Ubuntu) and adds Apple-style glass on top:
-a top bar with a Control Center and Notification Center, glass menus,
-notifications and pop-ups, an app launcher and an animated dock.
+A unified **Liquid Glass** desktop suite for GNOME:
+1. **Fluid Glass Unified Extension (`fluid-glass@pardhu0547s.github.io`)**: Combines a macOS-style Top Bar, floating multi-tile Control Center, Notification Center widgets, floating Applications LaunchWindow, real-time GLSL Liquid Glass Shaders (physical refraction, chromatic dispersion & multi-pass Kawase blur), GDM Login Screen sync, and an animated magnification Dock.
+2. **Fluid Glass GTK, Legacy & Shell Themes**: Translucent glass styling with specular highlights, rim reflections, and soft ambient shadows across GTK4 / Libadwaita, GTK3, GTK2, Flatpak, and GNOME Shell.
+3. **MacTahoe Icon Theme**: Bundled icon theme (`MacTahoe`, `MacTahoe-dark`, `MacTahoe-light`) automatically installed and synced across modern and legacy applications.
+
+![Desktop, Top Bar and Liquid Glass Dock](screenshots/desktop-dock-and-topbar.jpg)
+
+---
+
+## 📸 Screenshots
+
+### Applications LaunchWindow & Overview App Grid
+
+| Applications LaunchWindow | Overview App Grid |
+| :---: | :---: |
+| ![Applications LaunchWindow](screenshots/applications-launchwindow.jpg) | ![Overview App Grid](screenshots/overview-app-grid.jpg) |
+
+### Calendar & Notifications
+
+![Calendar and Notifications](screenshots/calendar-and-notifications.jpg)
+
+### Control Center & Notification Center Widgets
+
+| Control Center | Edit Controls | Notification Center Widgets | Edit Widgets |
+| :---: | :---: | :---: | :---: |
+| ![Control Center](screenshots/control-center.jpg) | ![Control Center Edit Controls](screenshots/control-center-edit-controls.jpg) | ![Notification Center Widgets](screenshots/notification-center-widgets.jpg) | ![Notification Center Edit Widgets](screenshots/notification-center-edit-widgets.jpg) |
+
+### System Menu & Top-Bar Service Menus
+
+| System Menu | Wi-Fi Menu |
+| :---: | :---: |
+| ![System Menu](screenshots/system-menu.jpg) | ![Wi-Fi Menu](screenshots/wifi-menu.jpg) |
+
+| Bluetooth Menu | Battery & Power Mode Menu |
+| :---: | :---: |
+| ![Bluetooth Menu](screenshots/bluetooth-menu.jpg) | ![Battery Menu](screenshots/battery-menu.jpg) |
 
 ---
 
 ## ✨ Features
 
-- **Live glass**: GPU shaders refract and frost whatever is behind each panel, every frame.
-- **Control Center**: GNOME's Quick Settings as separate floating glass tiles.
-- **Top-bar menus**: Wi-Fi, Bluetooth, battery and system menus as glass tiles.
-- **Notification Center**: notifications, calendar, weather and more as glass cards.
-- **App launcher**: a floating glass Applications window with search and folders.
-- **Dock**: magnification, autohide and window dodging on glass.
-- **Dark Glass**: one switch (Control Center tile, Fluid Glass menu or Settings) between dark, frosted glass that keeps text readable on any wallpaper and fully clear glass.
-- **Readable text**: text switches between light and dark from what is behind it; Menu Frost and Legibility settings.
-- **Login and lock screens**: your wallpaper (sharp, not blurred), the glass top bar and a glass password box on both (set up by `./install.sh`, which asks for your password once; skip with `--no-login-screen`).
-- **Settings window**: presets, accent colour, per-surface tint and frost, Reduce Motion and High Contrast support.
+- **GLSL Liquid Glass Shader Engine**:
+  - Real-time GPU refraction, lens rim curvature, chromatic dispersion, and multi-pass Kawase blur over live desktop content.
+  - Automatic backdrop luminance sampling for adaptive light/dark text contrast, plus optional **Menu Frost** and **Legibility** controls.
+  - **Dark Glass** on/off (Control Center tile, Fluid Glass menu and Settings): dark, frosted glass that keeps text readable on any wallpaper, or fully clear glass. Text has no shadows.
+- **Floating Multi-Tile Control Center**:
+  - Direct floating glass tiles with zero opaque outer container (`Super+S` shortcut supported).
+  - Live **Edit Controls** mode to add, remove, reorder, and resize tiles (`Wi-Fi`, `Bluetooth`, `Now Playing`, `Dark Mode`, `Share`, `Hotspot`, `Display`, `Sound`, `Night Light`, `Airplane Mode`, and more).
+- **Notification Center & Calendar**:
+  - Slide-out Notification Center with customizable glass widgets (**Calendar**, **Weather**, **Screen Time**, **System Monitor**, **Battery**, **Now Playing**, **Up Next**, **Clock**) and live **Edit Widgets** mode.
+- **Top-Bar Menus & Applications LaunchWindow**:
+  - Top-bar menus (**System Menu**, **Wi-Fi**, **Bluetooth**, **Battery & Power Mode**, **Wired Network** and app icon menus) as separate glass tiles; the **Separate Tiles** switch (Fluid Glass menu and Settings) merges each into one sheet.
+  - Floating **Applications LaunchWindow** with category pills, instant search, drag-and-drop folders, and frosted glass folder dialogs.
+- **Notifications, Lock & Login Screen**:
+  - Notification banners at the top centre (or right, in Settings).
+  - Lock screen with the login screen's look: sharp wallpaper and a glass password box.
+- **Fluid Animated Dock**:
+  - Smooth hover magnification, autohide, window dodging, trash/folder/mount integration, and refractive glass backdrop.
+- **Native Extension Preferences & Login Screen Sync**:
+  - GTK4 + Libadwaita preferences window with one-click presets (**Crystal**, **Deep Frosted**, **Midnight Obsidian**, **Electric Neon**), accent colors, Reduce Motion & High Contrast accessibility support, and one-click **Sync Login Screen** for GDM.
 
 ---
 
-## Lock and login screens
-
-The glass effect and top bar stay active on the lock screen (the dock is
-paused while locked). `./install.sh` also sets up the login screen; see
-[INSTALL.md](INSTALL.md#the-login-screen).
-
----
-
-## 🚀 Install
+## 🚀 Quick Install
 
 ```bash
 git clone https://github.com/Pardhu0547s/Fluid-Glass.git
@@ -39,17 +71,24 @@ cd Fluid-Glass
 ./install.sh
 ```
 
-This installs the extension to
-`~/.local/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io`,
-compiles its settings schemas, enables it and sets up the login screen (asking
-for your password once; `--no-login-screen` skips that). Log out and back in to
-load it. `./install.sh --uninstall` removes it again.
+The installer will:
+1. Install the **Fluid Glass** extension to `~/.local/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io` and compile GSettings schemas.
+2. Install and apply the **MacTahoe Icon Theme** (`MacTahoe`, `MacTahoe-dark`, `MacTahoe-light`) to `~/.local/share/icons`.
+3. Install and apply the **Fluid Glass** GTK4 / Libadwaita, GNOME Shell, and Legacy Applications (GTK2, GTK3, and Flatpak) themes and icons.
+4. Put Fluid Glass on the **GDM Login Screen** with your settings and wallpaper (asks for your password once).
+
+To leave the login screen as it is:
+```bash
+./install.sh --no-login-screen
+```
+
+Log out and back in after installing.
 
 ---
 
 ## 🎛 Opening Extension Settings
 
-Open settings from the GNOME **Extensions** or **Extension Manager** app, or run:
+Open settings from the GNOME **Extensions** or **Extension Manager** app, from **System Menu → Fluid Glass Settings…**, or run:
 ```bash
 gnome-extensions prefs fluid-glass@pardhu0547s.github.io
 ```
@@ -58,46 +97,7 @@ gnome-extensions prefs fluid-glass@pardhu0547s.github.io
 
 ## 📦 Requirements
 
-- **Desktop**: GNOME Shell 51 (tested on Ubuntu, Wayland)
-- **Tools**: `glib-compile-schemas` (package `libglib2.0-bin`)
-
----
-
-## 🧱 Project Layout
-
-```
-fluid-glass/                The GNOME Shell extension (installed as fluid-glass@pardhu0547s.github.io)
-  extension.js              Entry point: starts the glass, top bar and dock, each isolated
-  prefs.js                  Settings window (GTK4 / Libadwaita)
-  core/                     Shared helpers: presets, distribution colours/logos, error reporting
-  glass/                    Glass engine and glass on GNOME's menus, pop-ups, notifications, launcher
-    engine.js               Starts the glass managers (one failing never blocks the rest)
-    rendering/              Backdrop capture, blur and the glass shader pipeline
-  topbar/                   Top bar, Control Center, Notification Center, status menus
-    gnome/                  Thin wrappers around GNOME Shell internals
-  dock/                     Animated magnifying dock
-  schemas/                  GSettings schemas
-  shaders/                  GLSL sources
-  icons/                    Extension and distribution-logo icons
-install.sh                  Installs or removes the extension
-login-screen.sh             Puts Fluid Glass on the login screen (run by install.sh)
-tests/                      Automated checks (see below)
-INSTALL.md                  Install and usage guide
-```
-
----
-
-## 🧪 Testing
-
-```bash
-tests/run-all.sh            # every check, including a headless GNOME Shell run (about 3 minutes)
-tests/run-all.sh --quick    # skip the headless shell run
-```
-
-The checks cover JavaScript syntax, imports, settings schemas, the shell
-scripts, unit tests and the extension package. The headless run starts a
-private GNOME Shell with Fluid Glass enabled and exercises every surface,
-without touching your own session.
+- **Desktop**: GNOME Shell 45–51 (Wayland or X11, Fedora / Ubuntu / Arch / openSUSE)
 
 ---
 

@@ -10,7 +10,6 @@ import {
     newSession,
     preferredLanguage,
 } from './weatherProviders.js';
-import {reportError} from '../../core/report.js';
 
 const FORECAST_COUNT = 6;
 const REFRESH_INTERVAL_S = 30 * 60;
@@ -81,7 +80,6 @@ const WeatherStore = GObject.registerClass({
                 this._settingsIds.push(settings.connect(
                     `changed::${key}`, () => this._reconfigure()));
             } catch (_e) {
-                reportError('topbar/services/weather.js WeatherStore._init', _e);
             }
         }
         this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW,

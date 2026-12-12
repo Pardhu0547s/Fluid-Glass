@@ -12,7 +12,6 @@ import {
     placeScreenGlass,
     GLASS_SHADOW_MAX_RADIUS,
 } from './actors.js';
-import {reportError} from '../core/report.js';
 
 export const SHADER_PADDING = 20;
 
@@ -30,7 +29,8 @@ export function initGlassResources(extensionPath, settings, logger) {
 export function getDefaultExtensionPath() {
     if (_defaultExtensionPath)
         return _defaultExtensionPath;
-    const ext = Main.extensionManager?.lookup('fluid-glass@pardhu0547s.github.io');
+    const ext = Main.extensionManager?.lookup('fluid-glass@pardhu0547s.github.io') ||
+                Main.extensionManager?.lookup('fluid-glass@fedora');
     if (ext?.path)
         return ext.path;
     return GLib.build_filenamev([GLib.get_user_data_dir(), 'gnome-shell', 'extensions', 'fluid-glass@pardhu0547s.github.io']);
@@ -125,6 +125,7 @@ export class GlassHandle {
 
         startSyncLoop(this._frameSignalSlot, this._frameSlot, {
             alive: () => !this._destroyed && !!this.glass && (!this.targetActor || this.targetActor.mapped),
+            honourFreeze: true,
             errorTag: 'GlassHandle',
             step: () => {
                 if (!this.glass || this._destroyed)
@@ -171,9 +172,7 @@ export class GlassHandle {
             if (source && id) {
                 try {
                     source.disconnect(id);
-                } catch (_e) {
-                    reportError('glass/glassEffect.js GlassHandle.destroy', _e);
-                }
+                } catch (_e) {}
             }
         }
         this._signals = [];
@@ -187,9 +186,7 @@ export class GlassHandle {
                         parent.remove_child(this.glass);
                     this.glass.destroy();
                 }
-            } catch (_e) {
-                reportError('glass/glassEffect.js GlassHandle.destroy', _e);
-            }
+            } catch (_e) {}
             this.glass = null;
         }
     }
@@ -253,6 +250,8 @@ function parentGlassActor(glass, targetActor) {
         // The screenshot tool paints its frozen screenshot first; the glass
         // goes inside it (it covers the whole stage) so it refracts that.
         container = Main.screenshotUI;
+    } else if (Main.layoutManager.overviewGroup?.contains?.(targetActor)) {
+        container = Main.layoutManager.overviewGroup;
     }
 
     if (targetActor === container) {

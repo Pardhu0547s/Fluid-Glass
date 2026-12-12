@@ -23,9 +23,6 @@ export function styleStatusMenu(menu, contentClass = '') {
     });
 }
 
-// GNOME puts a row's tick (its "ornament") first, which indents ticked rows
-// past headings and plain rows. Moving it to the end of the row gives every
-// row the same left edge, with ticks on the right as in the Wi-Fi menu.
 function alignRows(actor) {
     for (const child of actor.get_children()) {
         const ornament = child._ornamentIcon;

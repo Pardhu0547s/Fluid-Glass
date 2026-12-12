@@ -4,7 +4,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { safeRegisterClass } from './gnomeApi.js';
+import { safeRegisterClass } from './shellVersion.js';
 const _gobjectToString = GObject.Object.prototype.toString;
 
 export function isActorValid(actor) {
@@ -72,6 +72,16 @@ export function windowMayCover(actor, rect) {
     return false;
 }
 
+let _diffWritesEnabled = true;
+
+export function setDiffWritesEnabled(enabled) {
+    _diffWritesEnabled = !!enabled;
+}
+
+export function isDiffWritesEnabled() {
+    return _diffWritesEnabled;
+}
+
 const _lastWritten = new WeakMap();
 
 function writeIfChanged(actor, setter, values, write) {
@@ -81,7 +91,7 @@ function writeIfChanged(actor, setter, values, write) {
         _lastWritten.set(actor, written);
     }
     const previous = written.get(setter);
-    if (previous && values.every((value, index) => value === previous[index]))
+    if (_diffWritesEnabled && previous && values.every((value, index) => value === previous[index]))
         return false;
     written.set(setter, values);
     write();

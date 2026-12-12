@@ -1,6 +1,5 @@
 import GObject from 'gi://GObject';
 import Gvc from 'gi://Gvc';
-import {reportError} from '../../core/report.js';
 
 export const VolumeService = GObject.registerClass({
     GTypeName: 'FluidGlass_VolumeService',
@@ -160,7 +159,6 @@ export const VolumeService = GObject.registerClass({
         try {
             this._control.close();
         } catch (_e) {
-            reportError('topbar/services/volume.js VolumeService.destroy', _e);
         }
         this._control = null;
     }

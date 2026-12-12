@@ -10,8 +10,7 @@ import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {_} from '../i18n.js';
 import {styleStatusMenu} from './statusMenu.js';
-import {PRESETS, applyPreset, setOnAllSurfaces} from '../../core/presets.js';
-import {reportError} from '../../core/report.js';
+import {PRESETS, applyPreset, setOnAllSurfaces} from '../../presets.js';
 
 class SliderItem extends PopupMenu.PopupBaseMenuItem {
     static {
@@ -113,6 +112,12 @@ export const FluidGlassMenu = GObject.registerClass({
             this._dockSettings = null;
         }
 
+        try {
+            this._topbarSettings = extension?.getSettings?.('org.gnome.shell.extensions.fluid-glass.topbar') ?? null;
+        } catch (_e) {
+            this._topbarSettings = null;
+        }
+
         const iconFile = Gio.File.new_for_path(GLib.build_filenamev([
             extension.path, 'icons', 'fluid-glass-symbolic.svg',
         ]));
@@ -129,7 +134,7 @@ export const FluidGlassMenu = GObject.registerClass({
 
     _buildMenu() {
         const isEnabled = this._masterSettings?.get_boolean('enable-glass-shaders') ?? true;
-        this._toggle = new PopupMenu.PopupSwitchMenuItem(_('Glass Effect'), isEnabled);
+        this._toggle = new PopupMenu.PopupSwitchMenuItem(_('Liquid Glass'), isEnabled);
         this._toggle.add_style_class_name('fluid-glass-status-toggle');
         this._toggle.connect('toggled', (_item, state) => {
             if (this._masterSettings)
@@ -152,6 +157,12 @@ export const FluidGlassMenu = GObject.registerClass({
         this._tilesToggle.connect('toggled', (_item, state) =>
             this._glassSettings?.set_boolean('menu-tiles', state));
         this.menu.addMenuItem(this._tilesToggle);
+        const matHeader = new PopupMenu.PopupMenuItem(_('Material Adjustments'), {
+            reactive: false,
+            can_focus: false,
+        });
+        matHeader.add_style_class_name('fluid-glass-status-section-title');
+        this.menu.addMenuItem(matHeader);
 
         const currentBlur = this._glassSettings?.get_int('dock-blur-radius') ?? 0;
         this._blurSlider = new SliderItem(
@@ -192,7 +203,7 @@ export const FluidGlassMenu = GObject.registerClass({
         );
         this.menu.addMenuItem(this._satSlider);
 
-        const currentFrost = this._glassSettings?.get_double('glass-menu-frost') ?? 0.5;
+        const currentFrost = this._glassSettings?.get_double('glass-menu-frost') ?? 0.0;
         this._frostSlider = new SliderItem(
             _('Menu Frost'),
             0, 1,
@@ -220,7 +231,7 @@ export const FluidGlassMenu = GObject.registerClass({
                 ? PopupMenu.Ornament.CHECK
                 : PopupMenu.Ornament.NONE);
             item.connect('activate', () => {
-                this._applyPreset(preset);
+                this._applyPreset(preset.id);
             });
             this._presetItems.set(preset.id, item);
             this.menu.addMenuItem(item);
@@ -268,13 +279,13 @@ export const FluidGlassMenu = GObject.registerClass({
         this.menu.addMenuItem(prefsItem);
     }
 
-    _applyPreset(preset) {
-        applyPreset(preset.id, {
+    _applyPreset(presetId) {
+        applyPreset(presetId, {
             master: this._masterSettings,
             glass: this._glassSettings,
-            topbar: this._extension?.getSettings?.() ?? null,
+            topbar: this._topbarSettings,
         });
-        this._syncPresets(preset.id);
+        this._syncPresets(presetId);
     }
 
     _syncPresets(activeId) {
@@ -340,6 +351,14 @@ export const FluidGlassMenu = GObject.registerClass({
                     this._satSlider.setValue(this._glassSettings.get_double('dock-saturation'));
                 })
             ]);
+            if (this._glassSettings.settings_schema?.has_key('glass-menu-frost')) {
+                this._settingsIds.push([
+                    this._glassSettings,
+                    this._glassSettings.connect('changed::glass-menu-frost', () => {
+                        this._frostSlider.setValue(this._glassSettings.get_double('glass-menu-frost'));
+                    })
+                ]);
+            }
         }
 
         if (this._dockSettings?.settings_schema?.has_key('dock-location')) {
@@ -352,21 +371,25 @@ export const FluidGlassMenu = GObject.registerClass({
         }
     }
 
-    // Runs on the 'destroy' signal, which also fires when the shell disposes
-    // the menu at logout without calling destroy().
     _release() {
+        if (this._disposed)
+            return;
         this._disposed = true;
         for (const [settings, id] of this._settingsIds) {
-            try { settings.disconnect(id); } catch (_e) {
-                reportError('topbar/widgets/fluidGlassMenu.js FluidGlassMenu.destroy', _e);
-            }
+            try { settings.disconnect(id); } catch (_e) {}
         }
         this._settingsIds = [];
-        this._presetItems.clear();
+        this._presetItems?.clear();
         this._dockPositionItems?.clear();
         this._glassSettings = null;
         this._masterSettings = null;
         this._dockSettings = null;
+        this._topbarSettings = null;
         this._extension = null;
+    }
+
+    destroy() {
+        this._release();
+        super.destroy();
     }
 });

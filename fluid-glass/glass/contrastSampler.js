@@ -8,10 +8,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { getTransformedRect, isActorValid } from './actors.js';
 import { utilsLog } from './logger.js';
 import { createTarget } from './rendering/backdropGlass.js';
-import { coglContext, paintStageToContent } from './gnomeApi.js';
+import { coglContext, paintStageToContent } from './shellVersion.js';
 import { adaptiveColorTweener, hexToRgb, resolveCrossFade } from './animation.js';
-import {reportError} from '../core/report.js';
-import {clamp} from '../core/math.js';
 
 const DARK_BG_MAX_LUMA = 0.13;
 // Where light (#f5f5f7) and dark (#1d1d1f) text read equally well: below it
@@ -37,6 +35,10 @@ export const AdaptiveContrastConfig = {
 
 export function sanitizeColorPreference(value) {
     return (value === 'light' || value === 'dark') ? value : 'auto';
+}
+
+function _clamp(v, min, max) {
+    return Math.min(max, Math.max(min, v));
 }
 
 const SRGB_LINEAR_LUT = new Float32Array(256);
@@ -106,7 +108,6 @@ class _ContrastEventHub {
             try {
                 fn(reason);
             } catch (_e) {
-                reportError('glass/contrastSampler.js _ContrastEventHub._emit', _e);
             }
         }
     }
@@ -150,7 +151,6 @@ class _ContrastEventHub {
                 try {
                     this._focusWin.disconnect(id);
                 } catch (_e) {
-                    reportError('glass/contrastSampler.js _ContrastEventHub._unbindFocusWindow', _e);
                 }
             }
         }
@@ -257,7 +257,7 @@ export function subscribeContrastEvents(listener) {
 }
 
 export function decideUseDarkText(luminance, preference = 'auto', prevUseDarkText = null) {
-    const luma = clamp(luminance, 0, 1);
+    const luma = _clamp(luminance, 0, 1);
     const hc = isHighContrast();
     let pivot = hc ? 0.18 : NEUTRAL_BG_LUMA;
     if (preference === 'dark' || preference === true)
@@ -272,6 +272,14 @@ export function decideUseDarkText(luminance, preference = 'auto', prevUseDarkTex
     return luma > pivot;
 }
 
+function _legibleLuma(values, quantile = 0.10) {
+    if (values.length === 0)
+        return null;
+    const sorted = [...values].sort((a, b) => a - b);
+    const idx = _clamp(Math.floor((sorted.length - 1) * quantile), 0, sorted.length - 1);
+    return Math.min(sorted[idx], _trimmedMean(sorted, 0.25));
+}
+
 function _trimmedMean(values, trimRatio = 0.2) {
     if (values.length === 0)
         return null;
@@ -283,8 +291,8 @@ function _trimmedMean(values, trimRatio = 0.2) {
     }
     const sorted = [...values].sort((a, b) => a - b);
     const trim = Math.floor(sorted.length * trimRatio);
-    const start = clamp(trim, 0, sorted.length - 1);
-    const end = clamp(sorted.length - trim, start + 1, sorted.length);
+    const start = _clamp(trim, 0, sorted.length - 1);
+    const end = _clamp(sorted.length - trim, start + 1, sorted.length);
     let sum = 0.0;
     for (let i = start; i < end; i++)
         sum += sorted[i];
@@ -446,16 +454,16 @@ export async function captureBackdropStripSamples(rect, hideActors = null, maxEd
     if (!shot || shot.width <= 0 || shot.height <= 0)
         return null;
     const allValues = luminanceSamplesInRect(shot, undefined, 0, 0, shot.width, shot.height, 1);
-    const overall = allValues.length > 0 ? _trimmedMean(allValues, 0.22) : null;
+    const overall = allValues.length > 0 ? _legibleLuma(allValues) : null;
     if (overall === null)
         return null;
     return {
         overall,
         sliceLuminance(relX0, relX1) {
-            const x0 = clamp(Math.floor(relX0 * shot.width), 0, shot.width - 1);
-            const x1 = clamp(Math.ceil(relX1 * shot.width), x0 + 1, shot.width);
+            const x0 = _clamp(Math.floor(relX0 * shot.width), 0, shot.width - 1);
+            const x1 = _clamp(Math.ceil(relX1 * shot.width), x0 + 1, shot.width);
             const vals = luminanceSamplesInRect(shot, undefined, x0, 0, x1 - x0, shot.height, 1);
-            return vals.length > 0 ? _trimmedMean(vals, 0.2) : overall;
+            return vals.length > 0 ? _legibleLuma(vals) : overall;
         },
     };
 }
@@ -489,7 +497,7 @@ function glassToneOf(values) {
         contrast: get('contrast', 1),
         saturation: get('saturation', 1),
         tint: [get('tint_r', 1), get('tint_g', 1), get('tint_b', 1)],
-        tintStrength: clamp(get('tint_strength', 0), 0, 1),
+        tintStrength: _clamp(get('tint_strength', 0), 0, 1),
         light: (specular + sheen) * get('surface_light_enabled', 1),
     };
 }
@@ -507,9 +515,9 @@ function tonedLuminance(r, g, b, tone) {
     cg = finish(cg, tone.tint[1]);
     cb = finish(cb, tone.tint[2]);
     const peak = Math.max(1, cr, cg, cb);
-    const r8 = Math.round(clamp(cr / peak, 0, 1) * 255);
-    const g8 = Math.round(clamp(cg / peak, 0, 1) * 255);
-    const b8 = Math.round(clamp(cb / peak, 0, 1) * 255);
+    const r8 = Math.round(_clamp(cr / peak, 0, 1) * 255);
+    const g8 = Math.round(_clamp(cg / peak, 0, 1) * 255);
+    const b8 = Math.round(_clamp(cb / peak, 0, 1) * 255);
     return 0.2126 * SRGB_LINEAR_LUT[r8] + 0.7152 * SRGB_LINEAR_LUT[g8] + 0.0722 * SRGB_LINEAR_LUT[b8];
 }
 
@@ -617,7 +625,7 @@ function _pixelLuminance(data, idx, channels, tone) {
     if (a >= 255)
         return measure(data[idx], data[idx + 1], data[idx + 2]);
     const inv = 255.0 / a;
-    const unpremultiply = (c) => clamp(Math.round(c * inv), 0, 255);
+    const unpremultiply = (c) => _clamp(Math.round(c * inv), 0, 255);
     return measure(unpremultiply(data[idx]), unpremultiply(data[idx + 1]), unpremultiply(data[idx + 2]));
 }
 
@@ -697,7 +705,7 @@ export class StageContrastSampler {
             _reportCapturePath('capture produced no usable pixels (everything below the alpha cutoff)');
             return null;
         }
-        return _trimmedMean(values, 0.25);
+        return _legibleLuma(values);
     }
 
     _measure(rect, sources) {
@@ -719,15 +727,17 @@ export class StageContrastSampler {
         const covered = _overlap(best.copy.rect, rect);
         const parts = [{ rect: covered, luma: this.sampleBackdropLuminance(best.copy, covered, tone) },
             ..._outside(rect, best.copy.rect).map(strip => ({ rect: strip, luma: this.sampleLuminance(strip, tone) }))];
-        let sum = 0, weight = 0;
+        const total = rect.width * rect.height;
+        let darkest = null;
         for (const part of parts) {
             const luma = await part.luma;
             if (luma === null)
                 return null;
-            sum += luma * part.rect.width * part.rect.height;
-            weight += part.rect.width * part.rect.height;
+            if (part.rect.width * part.rect.height < total * 0.10)
+                continue;
+            darkest = darkest === null ? luma : Math.min(darkest, luma);
         }
-        return sum / weight;
+        return darkest ?? await parts[0].luma;
     }
 
     decideTextColor(luminance, config = AdaptiveContrastConfig, targetActor = null) {
@@ -871,7 +881,7 @@ export class StageContrastSampler {
                     if (sx1 > sx0 && sy1 > sy0) {
                         const values = luminanceSamplesInRect(shot, tone, sx0, sy0, sx1, sy1, 1);
                         if (values.length > 0)
-                            luma = _trimmedMean(values, 0.25);
+                            luma = _legibleLuma(values);
                     }
                 }
                 if (luma === null)

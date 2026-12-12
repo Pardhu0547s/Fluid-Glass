@@ -5,8 +5,6 @@ import PangoCairo from 'gi://PangoCairo';
 import Cairo from 'cairo';
 import { TrueTypeFont, traceGlyph, bundledFontFile } from './fonts.js';
 import { decodePng } from '../imaging.js';
-import {reportError} from '../../core/report.js';
-
 const SUPERSAMPLE = 2;
 
 export function decodePngAlpha(png) {
@@ -164,6 +162,14 @@ function blurPasses(a, b, w, h, sigma) {
         () => boxBlur(a, b, w, h, r, true),
         () => boxBlur(b, a, w, h, r, false),
     ]);
+}
+
+export function softened(field, sigma) {
+    const { width: w, height: h } = field;
+    const a = Float32Array.from(field.data);
+    for (const pass of blurPasses(a, new Float32Array(w * h), w, h, sigma))
+        pass();
+    return { data: a, width: w, height: h };
 }
 
 export async function softenedInSteps(field, sigma, pause) {
@@ -520,6 +526,10 @@ export function restroke(loops, pen, stretch) {
         .filter(loop => loop.length);
 }
 
+export function keepStrokeWidths(alpha, w, h, pen, stretch) {
+    return fillOutlines(restroke(traceOutlines(alpha, w, h), pen, () => stretch), w, h);
+}
+
 const BEND_HALF = 0.12;
 const FLAT_START = 1.5;
 const FLAT_HALF = 1;
@@ -761,6 +771,14 @@ export function spaceRows(loops, lands) {
     return { loops: loops.map(loop => loop.map((v, i) => i % 2 ? land(v) : v)), stretch };
 }
 
+export function growUpright(alpha, w, h, top, bottom, extra, pen) {
+    top = Math.min(Math.max(Math.round(top), 0), h - 1);
+    bottom = Math.min(Math.max(Math.round(bottom), top + 1), h - 1);
+    const lands = rowLandings(h, top, rowShares(alpha, w, top, bottom), extra);
+    const { loops, stretch } = spaceRows(traceOutlines(alpha, w, h), lands);
+    return fillOutlines(restroke(loops, pen, stretch), w, h + extra);
+}
+
 function downsample(field, factor) {
     const width = Math.floor(field.width / factor);
     const height = Math.floor(field.height / factor);
@@ -936,8 +954,7 @@ async function rasterize(face, text, scale, stretch, tall, margin, cancellable) 
             try {
                 file.delete_finish(res);
             }
-            catch (e) {
-                reportError('glass/desktop/glassText.js rasterize', e);
+            catch {
             }
         });
     }
@@ -1177,9 +1194,7 @@ export class DigitsMaker {
 
     async _face(request) {
         const file = bundledFontFile(request.extensionPath, request.font);
-        // The font files are optional; without them Pango picks the closest
-        // installed font.
-        if (!file || !GLib.file_test(file, GLib.FileTest.EXISTS))
+        if (!file)
             return pangoFace(request.font, request.size);
         const gfile = Gio.File.new_for_path(file);
         const bytes = await new Promise((resolve, reject) => {

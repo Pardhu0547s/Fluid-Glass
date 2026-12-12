@@ -1,7 +1,3 @@
-// Dock icon colour effects (tint and monochrome).
-//
-// Each effect is one GLSL fragment snippet that rewrites `cogl_color_out`
-// (premultiplied RGBA of the icon pixel) by mixing it with an RGB colour.
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
@@ -22,8 +18,6 @@ function defineEffect(kind) {
     const snippet = SNIPPETS[kind];
     const name = kind[0].toUpperCase() + kind.slice(1);
 
-    // GJS can only subclass registered classes, so the shared base is
-    // registered too, under its own type name.
     const ColorEffect = GObject.registerClass({GTypeName: `FluidGlass_Dock_${name}EffectBase`},
     class ColorEffect extends Clutter.ShaderEffect {
         _init(color) {
@@ -43,7 +37,6 @@ function defineEffect(kind) {
                     this.set_uniform_value(uniform, parseFloat(v - 1e-6));
                 }
             });
-            // Strong blends are softened so the icon shape stays readable.
             const blend = a > 0.5 ? Math.max(0.5, a * 0.75) : a;
             if (this._blend !== blend) {
                 this._blend = blend;
@@ -65,8 +58,6 @@ function defineEffect(kind) {
     });
 }
 
-// Registered on first use, so a GPU/API problem only disables icon tinting
-// instead of failing the whole extension at import time.
 const classes = new Map();
 
 function create(kind, color) {

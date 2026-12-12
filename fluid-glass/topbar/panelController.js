@@ -1,7 +1,7 @@
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {PanelAdapter} from './gnome/panelAdapter.js';
+import {PanelAdapter} from './compat/panelAdapter.js';
 import {PanelSnapshot} from './panelState.js';
 import {NotificationAlignment} from './notificationAlignment.js';
 import {ExternalIndicators} from './externalIndicators.js';
@@ -331,7 +331,8 @@ export class PanelController {
 
         const right = PanelAdapter.rightBox;
         let pos = right ? right.get_n_children() : 0;
-        const showFluidGlass = this._settingBool('show-fluid-glass-menu', false);
+        const allowUserMenus = !Main.sessionMode?.isGreeter && !Main.sessionMode?.isLocked;
+        const showFluidGlass = allowUserMenus && this._settingBool('show-fluid-glass-menu', false);
         if (showFluidGlass && !this._fluidGlassMenu) {
             const menu = new FluidGlassMenu(this._extension);
             PanelAdapter.addToStatusArea(FLUID_GLASS_ROLE, menu, pos++, 'right');
@@ -357,7 +358,7 @@ export class PanelController {
         }
         if (!this._batteryMenu) {
             const menu = new FluidGlassBatteryMenu();
-            PanelAdapter.addToStatusArea(BATTERY_ROLE, menu, pos, 'right');
+            PanelAdapter.addToStatusArea(BATTERY_ROLE, menu, pos++, 'right');
             this._batteryMenu = menu;
         }
     }
@@ -403,15 +404,13 @@ export class PanelController {
         this._batteryMenu = null;
     }
 
-    // GNOME's Super+S (and anything else calling Main.panel.toggleQuickSettings)
-    // opens the stock Quick Settings menu, whose button is hidden while the
-    // Control Center replaces it, so the menu would appear in the top-left
-    // corner. Point those calls at the Control Center instead.
     _redirectQuickSettingsShortcut(cc) {
         const panel = Main.panel;
+        if (typeof panel._toggleMenu !== 'function' || typeof panel._closeMenu !== 'function')
+            return;
         const toggle = () => panel._toggleMenu(cc);
         const close = () => panel._closeMenu(cc);
-        const original = {toggle: panel.toggleQuickSettings, close: panel.closeQuickSettings};
+        const original = { toggle: panel.toggleQuickSettings, close: panel.closeQuickSettings };
         panel.toggleQuickSettings = toggle;
         panel.closeQuickSettings = close;
         this._restoreQuickSettingsShortcut = () => {
@@ -444,8 +443,10 @@ export class PanelController {
     }
 
     _addNotificationCenter() {
-        if (!this._settingBool('notification-center-enabled', true))
+        if (!this._settingBool('notification-center-enabled', true) || Main.sessionMode?.isGreeter) {
+            this._removeNotificationCenter();
             return;
+        }
         if (this._notificationCenter) {
             this._notificationCenter.reapply();
             return;

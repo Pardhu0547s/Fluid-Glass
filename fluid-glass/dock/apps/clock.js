@@ -78,7 +78,7 @@ function _drawMarks(ctx, size, settings) {
 }
 
 function _drawHands(ctx, size, date, settings) {
-  const { hour, minute } = settings.hands;
+  const { hour, minute, second } = settings.hands;
   const d0 = date;
   let h0 = d0.getHours();
   const m0 = d0.getMinutes();
@@ -161,7 +161,7 @@ const ClockCanvas = GObject.registerClass(
 
     vfunc_repaint() {
       let ctx = this.get_context();
-      let [width] = this.get_surface_size();
+      let [width, height] = this.get_surface_size();
       ctx.setOperator(Cairo.Operator.CLEAR);
       ctx.paint();
 
@@ -178,9 +178,11 @@ const ClockCanvas = GObject.registerClass(
         accent_color,
         dark_foreground,
         light_foreground,
+        secondary_color,
         clock_style,
       } = this.settings;
 
+      let hideIcon = false;
 
       let style = {
         hands: {
@@ -258,6 +260,7 @@ const ClockCanvas = GObject.registerClass(
             ...style,
             frame: null,
           };
+          hideIcon = true;
           break;
         }
         case 2: {
@@ -271,6 +274,7 @@ const ClockCanvas = GObject.registerClass(
             ...style,
             frame: null,
           };
+          hideIcon = true;
           break;
         }
 
@@ -285,6 +289,7 @@ const ClockCanvas = GObject.registerClass(
             marks: null,
             frame: null,
           };
+          hideIcon = true;
           break;
         }
         case 0:
@@ -298,6 +303,7 @@ const ClockCanvas = GObject.registerClass(
             marks: null,
             frame: null,
           };
+          hideIcon = true;
           break;
         }
 

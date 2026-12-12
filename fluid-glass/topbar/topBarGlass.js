@@ -126,6 +126,7 @@ export class TopBarManager {
         this._stagePointerSignalId = global.stage.connect('captured-event', (_actor, event) => this._onStageEvent(event));
         startSyncLoop(this._frameSignalSlot, this._frameSlot, {
             alive: () => !!this._glass && isActorValid(this._glass),
+            honourFreeze: true,
             errorTag: 'TopBarManager',
             step: () => {
                 ensureGlassAllocated(this._glass);

@@ -7,6 +7,7 @@ import { isActorValid, ensureGlassAllocated, getTransformedRect, resolveMonitorG
 import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, springIn } from './animation.js';
 import { applyAdaptiveStyleMethods } from './adaptiveStyles.js';
 import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
+import { BANNER_TRANSPARENT_CLASS } from './shellVersion.js';
 const SHADER_PADDING = 20;
 
 export class NotificationManager {
@@ -215,7 +216,7 @@ export class NotificationManager {
     }
 
     _setupBannerEffect(targetActor) {
-        targetActor.add_style_class_name('fluid-glass-transparent');
+        targetActor.add_style_class_name(BANNER_TRANSPARENT_CLASS);
         // Same opening spring as the Control Center, growing from the corner
         // by the clock; GNOME's own slide/fade still runs alongside it.
         // Grow from the top edge, at the side the banner is aligned to.
@@ -269,6 +270,7 @@ export class NotificationManager {
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
         startSyncLoop(this._frameSignalSlot, this._frameSlot, {
             alive: () => !!this.glass && !!this.currentBanner,
+            honourFreeze: true,
             errorTag: 'NotificationManager',
             step: () => this._syncFrame(),
         });
@@ -385,9 +387,6 @@ export class NotificationManager {
         this.glass.setGlassGeometry(x, absY - this._glassExpand - SHADER_PADDING - origin[1], bgW, bgH);
     }
 
-    // The glass is drawn `notification-glass-expand` px larger than the banner.
-    // Keep the visible glass at least EDGE_GAP px inside the screen so its
-    // rounded corners are never cut off by the screen edge.
     _fitOnScreen(x, width, screenW) {
         const EDGE_GAP = 8;
         const left = Math.max(x + SHADER_PADDING, EDGE_GAP);
@@ -408,7 +407,7 @@ export class NotificationManager {
             this.tray._bannerBin.translation_y = this._originalBannerOffset;
         }
         if (this.currentBanner) {
-            this.currentBanner.remove_style_class_name('fluid-glass-transparent');
+            this.currentBanner.remove_style_class_name(BANNER_TRANSPARENT_CLASS);
             this.currentBanner = null;
         }
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
@@ -459,6 +458,7 @@ export class NotificationManager {
         return this._findAllTextActors(actor);
     }
 
+
     _startAdaptiveColorSampling() {
         if (!this._adaptiveConfig.enabled)
             return;
@@ -488,6 +488,7 @@ export class NotificationManager {
             return GLib.SOURCE_REMOVE;
         });
     }
+
 
     _findAllTextActors(actor, foundActors = []) {
         if (!actor)

@@ -4,7 +4,7 @@ import GLib from 'gi://GLib';
 import Cogl from 'gi://Cogl';
 import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
-import { setUniformVector, safeRegisterClass } from './gnomeApi.js';
+import { QS_MENU_TOGGLE_CLASS, offscreenFormat, paintNodeWithContext, setUniformVector, uniformDeclarations, safeRegisterClass } from './shellVersion.js';
 import { GlassActor, StageCopier, addBlit, createTarget, isPaintingView, RelaySet, localToStage } from './rendering/backdropGlass.js';
 import { configureSamplerLayer } from './rendering/pipelines.js';
 import { setTranslationIfChanged, setScaleIfChanged, isActorValid } from './actors.js';
@@ -77,7 +77,7 @@ export class ToggleStyles {
     _toggleLeafKind(actor, inSystemItem) {
         if (!(actor instanceof St.Widget))
             return null;
-        if (actor.has_style_class_name('quick-toggle-has-menu'))
+        if (actor.has_style_class_name(QS_MENU_TOGGLE_CLASS))
             return 'toggle';
         if (actor.has_style_class_name('quick-toggle'))
             return 'toggle';
@@ -108,7 +108,7 @@ export class ToggleStyles {
     }
 
     _getPrimaryToggleButton(pod) {
-        if (pod instanceof St.Widget && pod.has_style_class_name('quick-toggle-has-menu')) {
+        if (pod instanceof St.Widget && pod.has_style_class_name(QS_MENU_TOGGLE_CLASS)) {
             let found = null;
             const search = (actor) => {
                 if (found)
@@ -181,7 +181,6 @@ export class ToggleStyles {
         add(own);
         let node = actor ? actor.get_parent() : null;
         let guard = 32;
-        // eslint-disable-next-line no-unmodified-loop-condition -- add() updates outA
         while (node && outA < 0.995 && guard-- > 0) {
             if (node instanceof St.Widget)
                 add(this._readThemeBg(node));
@@ -193,7 +192,7 @@ export class ToggleStyles {
     }
 
     _samplePodColor(pod, primary) {
-        let isHasMenu = pod instanceof St.Widget && pod.has_style_class_name('quick-toggle-has-menu');
+        let isHasMenu = pod instanceof St.Widget && pod.has_style_class_name(QS_MENU_TOGGLE_CLASS);
         let candidates = [primary];
         if (isHasMenu && pod !== primary)
             candidates.push(pod);
@@ -314,7 +313,7 @@ export class ToggleStyles {
     }
 
     _logPodColor(pod, primary, entry, sampled) {
-        let isHasMenu = pod instanceof St.Widget && pod.has_style_class_name('quick-toggle-has-menu');
+        let isHasMenu = pod instanceof St.Widget && pod.has_style_class_name(QS_MENU_TOGGLE_CLASS);
         let podCls = pod instanceof St.Widget ? (pod.get_style_class_name() || '') : '';
         let primaryCls = primary.get_style_class_name() || '';
         let checked = primary.has_style_pseudo_class('checked');
@@ -381,7 +380,7 @@ export class ToggleStyles {
 
 const READER_BASE = 256;
 
-export const BackdropReader = safeRegisterClass(class BackdropReader extends Clutter.Actor {
+export const BackdropReader = safeRegisterClass(paintNodeWithContext(class BackdropReader extends Clutter.Actor {
     _init(logger) {
         super._init({ name: 'fluid-glass-backdrop-reader', reactive: false, width: READER_BASE, height: READER_BASE });
         Shell.util_set_hidden_from_pick(this, true);
@@ -411,7 +410,7 @@ export const BackdropReader = safeRegisterClass(class BackdropReader extends Clu
         if (this._rect)
             this.copier.take(this, root, paintContext, this._rect);
     }
-});
+}));
 
 const COMPOSE_DECL = 'uniform vec4 d_rect;\nuniform vec4 m_rect;\n';
 const COMPOSE_BODY = 'vec2 uv = cogl_tex_coord_in[0].st;\n' +
@@ -419,7 +418,7 @@ const COMPOSE_BODY = 'vec2 uv = cogl_tex_coord_in[0].st;\n' +
     'vec4 m = texture2D(cogl_sampler1, mix(m_rect.xy, m_rect.zw, uv));\n' +
     'cogl_color_out = m + d * (1.0 - m.a);\n';
 
-export const ToggleBackdropGlass = safeRegisterClass(class ToggleBackdropGlass extends GlassActor {
+export const ToggleBackdropGlass = safeRegisterClass(paintNodeWithContext(class ToggleBackdropGlass extends GlassActor {
     _init(params = {}) {
         super._init(params);
         this.reader = new BackdropReader(params.logger);
@@ -547,7 +546,7 @@ export const ToggleBackdropGlass = safeRegisterClass(class ToggleBackdropGlass e
         if (!(w >= 1) || !(h >= 1))
             return;
         if (!this._material || this._material.width !== w || this._material.height !== h) {
-            const target = createTarget(w, h, fb.get_texture().get_format(), this._logger);
+            const target = createTarget(w, h, offscreenFormat(fb), this._logger);
             this._material = target ? { ...target, width: w, height: h } : null;
             if (!this._material)
                 return;
@@ -571,7 +570,7 @@ export const ToggleBackdropGlass = safeRegisterClass(class ToggleBackdropGlass e
             this._composeBase = Cogl.Pipeline.new(ctx);
             configureSamplerLayer(this._composeBase, 0);
             configureSamplerLayer(this._composeBase, 1);
-            const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, COMPOSE_DECL, null);
+            const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(COMPOSE_DECL), null);
             snippet.set_replace(COMPOSE_BODY);
             this._composeBase.add_snippet(snippet);
         }
@@ -619,4 +618,4 @@ export const ToggleBackdropGlass = safeRegisterClass(class ToggleBackdropGlass e
         this._composed = null;
         this._composeBase = null;
     }
-});
+}));

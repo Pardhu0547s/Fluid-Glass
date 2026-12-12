@@ -1,8 +1,14 @@
 {
   "uuid": "fluid-glass@pardhu0547s.github.io",
   "name": "Fluid Glass",
-  "description": "A liquid-glass desktop for GNOME: a redesigned top bar with a floating Control Center and Notification Center, a magnifying dock, and real-time GLSL glass shaders for menus, notifications, OSDs and dialogs.",
+  "description": "Unified macOS Tahoe Fluid Glass Experience: Native Tahoe Control Center, Top Bar, Dock, and GLSL Liquid Glass Shaders.",
   "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
     "51"
   ],
   "session-modes": [
@@ -13,5 +19,5 @@
   "settings-schema": "org.gnome.shell.extensions.fluid-glass",
   "gettext-domain": "fluid-glass@pardhu0547s.github.io",
   "url": "https://github.com/Pardhu0547s/Fluid-Glass",
-  "version": 2
+  "version": 1
 }

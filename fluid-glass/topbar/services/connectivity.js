@@ -2,7 +2,6 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import NM from 'gi://NM';
-import {reportError} from '../../core/report.js';
 
 const NM_NAME = 'org.freedesktop.NetworkManager';
 const NM_PATH = '/org/freedesktop/NetworkManager';
@@ -25,10 +24,6 @@ export const ConnectivityService = GObject.registerClass({
 }, class ConnectivityService extends GObject.Object {
     _init() {
         super._init();
-        // GNOME doesn't disable extensions at logout, and NetworkManager
-        // objects emit signals while they are torn down; let go of them
-        // when the shell starts shutting down.
-        this._shutdownId = global.connect('shutdown', () => this.destroy());
         this._client = null;
         this._clientIds = [];
         this._deviceIds = [];
@@ -132,9 +127,7 @@ export const ConnectivityService = GObject.registerClass({
                 const text = NM.utils_ssid_to_utf8(ssid.get_data());
                 if (text)
                     return text;
-            } catch (_e) {
-                reportError('topbar/services/connectivity.js ConnectivityService.wifiSsid', _e);
-            }
+            } catch (_e) {}
         }
         return '';
     }
@@ -207,9 +200,7 @@ export const ConnectivityService = GObject.registerClass({
                 const cfg = device.get_ip4_config?.();
                 const addrs = cfg?.get_addresses?.() ?? [];
                 ip4 = addrs[0]?.get_address?.() ?? '';
-            } catch (_e) {
-                reportError('topbar/services/connectivity.js ConnectivityService.wiredConnections', _e);
-            }
+            } catch (_e) {}
             list.push({
                 device,
                 iface,
@@ -313,10 +304,6 @@ export const ConnectivityService = GObject.registerClass({
     }
 
     destroy() {
-        if (this._shutdownId) {
-            global.disconnect(this._shutdownId);
-            this._shutdownId = 0;
-        }
         this._destroyed = true;
         this._cancellable.cancel();
         for (const [device, id] of this._deviceIds)

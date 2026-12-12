@@ -7,9 +7,8 @@ import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
 import { GlassRenderer } from './glassRenderer.js';
-import { coglContext, newRootNode, safeRegisterClass } from '../gnomeApi.js';
+import { coglContext, paintNodeWithContext, canCloneSource, undoCloneScale, newRootNode, offscreenFormat, safeRegisterClass } from '../shellVersion.js';
 import { windowMayCover, UnpickableActor, setTranslationIfChanged, setScaleIfChanged } from '../actors.js';
-import {reportError} from '../../core/report.js';
 
 export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Actor {
     _init(params = {}) {
@@ -187,6 +186,20 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         this._liveGeometryHook = fn;
     }
 
+    beginBatch() {
+        this._batchDepth++;
+    }
+
+    endBatch() {
+        if (!this._batchDepth)
+            return;
+        this._batchDepth--;
+        if (this._batchDepth === 0 && this._batchDirty) {
+            this._batchDirty = false;
+            this.queue_redraw();
+        }
+    }
+
     cleanup() {
         this._shaderLoad.cancel();
         this._liveGeometryHook = null;
@@ -258,7 +271,7 @@ const STATIONARY_RELAY_SYNC_US = 120000;
 const STATIONARY_BLUR_IDLE_US = 250000;
 const STATIONARY_CAPTURE_INTERVAL_US = 33000;
 
-export const BackdropGlass = safeRegisterClass(class BackdropGlass extends GlassActor {
+export const BackdropGlass = safeRegisterClass(paintNodeWithContext(class BackdropGlass extends GlassActor {
     _init(params = {}) {
         super._init(params);
         this._relays = new RelaySet(this);
@@ -345,13 +358,13 @@ export const BackdropGlass = safeRegisterClass(class BackdropGlass extends Glass
             (now - this._lastMovedUs > STATIONARY_BLUR_IDLE_US) &&
             (this._lastPaintSceneGen === _sceneGeneration) &&
             (this._renderer.blur.passCount === 0 || this._renderer.blur.result !== null);
-        const { copy, missed, fresh, stale } = this._copier.take(this, root, paintContext, stageRect, covered, canThrottle ? now : 0);
+        const { copy, missed, fresh } = this._copier.take(this, root, paintContext, stageRect, covered, canThrottle ? now : 0);
         this._lastPaintSceneGen = _sceneGeneration;
         if (covered)
             this._copyDoubtful = true;
         else if (fresh)
             this._copyDoubtful = false;
-        if (missed || stale || (this._copyDoubtful && !covered && !fresh))
+        if (missed || (this._copyDoubtful && !covered && !fresh))
             this._relays.redrawArea();
         if (!copy?.rect)
             return;
@@ -367,7 +380,7 @@ export const BackdropGlass = safeRegisterClass(class BackdropGlass extends Glass
         this._relays.clear();
         this._copier.clear();
     }
-});
+}));
 
 export const SAMPLE_MARGIN = 32;
 const SAMPLE_BASE = 256;
@@ -397,6 +410,7 @@ const BackdropRelay = safeRegisterClass(class BackdropRelay extends Clutter.Clon
     vfunc_get_paint_volume(volume) {
         if (!volume.set_from_allocation(this))
             return false;
+        undoCloneScale(this, volume);
         return true;
     }
 });
@@ -443,14 +457,14 @@ export class RelaySet {
                 this._relays.delete(source);
                 continue;
             }
-            const show = (relay.visible ? (reach & 2) !== 0 : (reach & 1) !== 0);
+            const show = (relay.visible ? (reach & 2) !== 0 : (reach & 1) !== 0) && canCloneSource(source);
             if (relay.visible !== show) {
                 relay.visible = show;
                 changed = true;
             }
         }
         for (const [source, reach] of sources) {
-            if (this._relays.has(source) || (reach & 1) === 0)
+            if (this._relays.has(source) || (reach & 1) === 0 || !canCloneSource(source))
                 continue;
             const relay = new BackdropRelay({ source, opacity: 0, width: SAMPLE_BASE, height: SAMPLE_BASE });
             this.area.add_child(relay);
@@ -606,6 +620,10 @@ let paintSignalIds = [];
 let sceneSignalPairs = [];
 let _sceneGeneration = 0;
 
+export function bumpSceneGeneration() {
+    _sceneGeneration++;
+}
+
 export function trackViewPaints() {
     paintSignalIds = [
         global.stage.connect('before-paint', (_stage, view) => {
@@ -645,9 +663,7 @@ export function untrackViewPaints() {
         global.stage.disconnect(id);
     paintSignalIds = [];
     for (const [obj, id] of sceneSignalPairs) {
-        try { obj.disconnect(id); } catch (_e) {
-            reportError('glass/rendering/backdropGlass.js untrackViewPaints', _e);
-        }
+        try { obj.disconnect(id); } catch (_e) {}
     }
     sceneSignalPairs = [];
     paintingView = null;
@@ -726,19 +742,14 @@ export class StageCopier {
             inClip = clip.contains_rectangle(_clipRect) === Mtk.RegionOverlap.IN;
         }
         if (!inClip) {
-            // Only part of the glass is being repainted (e.g. a video or a
-            // blinking cursor behind it), so the framebuffer can't be copied
-            // safely this frame. Show the previous copy now and ask for the
-            // whole glass area to be repainted, which takes a fresh copy on the
-            // next frame: the glass then follows what's behind it in real time.
             if (copy?.rect) {
                 this.reuseCount++;
-                return { copy, missed: false, fresh: false, stale: true };
+                return { copy, missed: false, fresh: false };
             }
             this.missCount++;
             return { copy: null, missed: true, fresh: false };
         }
-        const format = fb instanceof Cogl.Offscreen ? fb.get_texture().get_format() : null;
+        const format = fb instanceof Cogl.Offscreen ? offscreenFormat(fb) : null;
         copy = this._target(view, copy, fx1 - fx0, fy1 - fy0, format);
         if (!copy)
             return { copy: null, missed: false, fresh: false };

@@ -1,3 +1,5 @@
+import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -11,7 +13,7 @@ import {attachGlass, attachMultiRegionGlass} from './glassEffect.js';
 import {AdaptiveClassContrast} from './contrastSampler.js';
 import {isActorValid} from './actors.js';
 import {springIn} from './animation.js';
-import {reportError} from '../core/report.js';
+import {reportError} from '../report.js';
 
 function findByStyleClass(root, className, out = []) {
     if (!root || !isActorValid(root))
@@ -33,6 +35,7 @@ export class DialogManager {
         this._uiPopups = new Map();
         this._uiSurfaces = new Map();
         this._shieldDialogs = new Map();
+        this._folderDialogs = new Map();
         this._watchedContainers = new Map();
         this._taggedActors = new Set();
         this._scheduledModals = new WeakSet();
@@ -56,7 +59,7 @@ export class DialogManager {
 
         const shieldGroup = Main.layoutManager.screenShieldGroup;
         if (shieldGroup) {
-            console.debug(`[FluidGlass] DialogManager.setup: watching screenShieldGroup (${shieldGroup.get_n_children?.() ?? 0} children)`);
+            console.log(`[FluidGlass] DialogManager.setup: watching screenShieldGroup (${shieldGroup.get_n_children?.() ?? 0} children)`);
             this._groupSignals.push([
                 shieldGroup,
                 shieldGroup.connect('child-added', (_g, child) => this._watchShieldTree(child)),
@@ -96,6 +99,16 @@ export class DialogManager {
             while (root.get_parent() && root.get_parent() !== shot)
                 root = root.get_parent();
             this._attachUiSurface(shot._panel, root);
+        }
+
+        const overviewGroup = Main.layoutManager.overviewGroup;
+        if (overviewGroup) {
+            this._groupSignals.push([
+                overviewGroup,
+                overviewGroup.connect('child-added', (_g, child) => this._scheduleFolderDialog(child)),
+            ]);
+            for (const child of overviewGroup.get_children())
+                this._scheduleFolderDialog(child);
         }
 
         if (this._settings) {
@@ -168,6 +181,15 @@ export class DialogManager {
         this._updateClampedEntries(this._handles, actor => actor, updatePayload);
         this._updateClampedEntries(this._uiPopups, menu => menu?.box, updatePayload);
         this._updateClampedEntries(this._uiSurfaces, actor => actor, updatePayload);
+        this._updateClampedEntries(
+            this._folderDialogs,
+            (_modal, entry) => entry.viewBox,
+            {
+                ...updatePayload,
+                blurRadius: Math.max(updatePayload.blurRadius, 18),
+                cornerRadius: Math.max(updatePayload.cornerRadius, 28.0),
+            }
+        );
         for (const entry of this._shieldDialogs.values())
             entry.handle?.update?.(updatePayload);
     }
@@ -317,7 +339,7 @@ export class DialogManager {
             prevRadialEnabled,
             lightboxAddedClass,
         });
-        console.debug(`[FluidGlass] DialogManager: attached modal dialog (${dialog.style_class ?? ''})`);
+        console.log(`[FluidGlass] DialogManager: attached modal dialog (${dialog.style_class ?? ''})`);
         return true;
     }
 
@@ -559,20 +581,14 @@ export class DialogManager {
             if (!actor)
                 continue;
             if (actor instanceof GObject.Object ? isActorValid(actor) : typeof actor.disconnect === 'function')
-                try { actor.disconnect(id); } catch (_e) {
-                    reportError('glass/dialogManager.js DialogManager._detachStyledEntry', _e);
-                }
+                try { actor.disconnect(id); } catch (_e) {}
         }
         for (const [actor, classes] of entry.styledActors) {
             if (actor && isActorValid(actor)) {
                 for (const cls of classes)
-                    try { actor.remove_style_class_name?.(cls); } catch (_e) {
-                        reportError('glass/dialogManager.js DialogManager._detachStyledEntry', _e);
-                    }
+                    try { actor.remove_style_class_name?.(cls); } catch (_e) {}
                 for (const cls of (entry.adaptiveClasses ?? []))
-                    try { actor.remove_style_class_name?.(cls); } catch (_e) {
-                        reportError('glass/dialogManager.js DialogManager._detachStyledEntry', _e);
-                    }
+                    try { actor.remove_style_class_name?.(cls); } catch (_e) {}
             }
         }
         entry.adaptive?.destroy();
@@ -729,13 +745,12 @@ export class DialogManager {
                         .map(t => t.style_class ?? 'pill')
                         .join(', ');
                     const desc = syncHandle.glass.describe?.();
-                    console.debug(
+                    console.log(
                         `[FluidGlass] DialogManager: ${opts.owner} parent=${parentName} ` +
                         `visible=${syncHandle.glass.visible} opacity=${syncHandle.glass.opacity} ` +
                         `targets=[${targets}] desc=${JSON.stringify(desc)}`
                     );
                 } catch (_e) {
-                    reportError('glass/dialogManager.js DialogManager.logTimerId', _e);
                 }
                 return GLib.SOURCE_REMOVE;
             });
@@ -749,7 +764,7 @@ export class DialogManager {
         );
 
         const glassParent = handle.glass?.get_parent?.();
-        console.debug(
+        console.log(
             `[FluidGlass] DialogManager: attached ${opts.owner} ` +
             `(glassParent=${glassParent?.name ?? glassParent?.constructor?.name ?? 'unknown'}, ` +
             `mapped=${containerActor.mapped})`
@@ -776,9 +791,7 @@ export class DialogManager {
             if (!actor)
                 continue;
             if (actor instanceof GObject.Object ? isActorValid(actor) : typeof actor.disconnect === 'function')
-                try { actor.disconnect(id); } catch (_e) {
-                    reportError('glass/dialogManager.js DialogManager._detachShieldDialog', _e);
-                }
+                try { actor.disconnect(id); } catch (_e) {}
         }
         entry.handle?.destroy();
     }
@@ -792,32 +805,211 @@ export class DialogManager {
         if (entry.destroyIds) {
             for (const [target, id] of entry.destroyIds) {
                 if (target && isActorValid(target)) {
-                    try { target.disconnect(id); } catch (_e) {
-                        reportError('glass/dialogManager.js DialogManager._detachActor', _e);
-                    }
+                    try { target.disconnect(id); } catch (_e) {}
                 }
             }
         }
         if (entry.radial && entry.prevRadialEnabled !== null) {
-            try { entry.radial.enabled = entry.prevRadialEnabled; } catch (_e) {
-                reportError('glass/dialogManager.js DialogManager._detachActor', _e);
-            }
+            try { entry.radial.enabled = entry.prevRadialEnabled; } catch (_e) {}
         }
         if (entry.lightboxAddedClass && entry.lightbox && isActorValid(entry.lightbox)) {
-            try { entry.lightbox.remove_style_class_name?.(entry.lightboxAddedClass); } catch (_e) {
-                reportError('glass/dialogManager.js DialogManager._detachActor', _e);
-            }
+            try { entry.lightbox.remove_style_class_name?.(entry.lightboxAddedClass); } catch (_e) {}
         }
         if (entry.styleClass && isActorValid(actor)) {
-            try { actor.remove_style_class_name?.(entry.styleClass); } catch (_e) {
-                reportError('glass/dialogManager.js DialogManager._detachActor', _e);
-            }
+            try { actor.remove_style_class_name?.(entry.styleClass); } catch (_e) {}
         }
         for (const cls of (entry.adaptiveClasses ?? [])) {
             if (isActorValid(actor))
-                try { actor.remove_style_class_name?.(cls); } catch (_e) {
-                    reportError('glass/dialogManager.js DialogManager._detachActor', _e);
+                try { actor.remove_style_class_name?.(cls); } catch (_e) {}
+        }
+        entry.adaptive?.destroy();
+        entry.handle?.destroy();
+    }
+
+    _scheduleFolderDialog(child) {
+        if (!child || !isActorValid(child) || this._folderDialogs.has(child) || child._fgFolderScheduled)
+            return;
+        if (this._attachFolderDialog(child))
+            return;
+        child._fgFolderScheduled = true;
+        this._scheduleIdle(() => {
+            if (!isActorValid(child))
+                return;
+            child._fgFolderScheduled = false;
+            if (child.get_parent?.() !== Main.layoutManager.overviewGroup)
+                return;
+            this._attachFolderDialog(child);
+        });
+    }
+
+    _attachFolderDialog(folderModal) {
+        if (!folderModal || !isActorValid(folderModal))
+            return false;
+        const viewBox = folderModal._viewBox ??
+            (folderModal.child?.has_style_class_name?.('app-folder-dialog-container')
+                ? findByStyleClass(folderModal, 'app-folder-dialog')[0]
+                : null);
+        if (!viewBox || !isActorValid(viewBox) || !viewBox.has_style_class_name?.('app-folder-dialog'))
+            return false;
+        if (this._folderDialogs.has(folderModal))
+            return true;
+
+        const styledActors = [];
+        this._addTempClasses(styledActors, viewBox, ['fluid-glass-transparent', 'fluid-glass-app-folder-dialog']);
+
+        const overviewGroup = Main.layoutManager.overviewGroup;
+        const shade = new St.Widget({
+            name: 'fluid-glass-folder-shade',
+            reactive: false,
+            style: 'background-color: rgb(0, 0, 0);',
+            opacity: 0,
+            visible: folderModal.visible,
+        });
+        shade.add_constraint(new Clutter.BindConstraint({
+            source: folderModal,
+            coordinate: Clutter.BindCoordinate.ALL,
+        }));
+        if (overviewGroup && folderModal.get_parent?.() === overviewGroup)
+            overviewGroup.insert_child_below(shade, folderModal);
+
+        const ColorCtor = Cogl.Color ?? Clutter.Color;
+        const clearBg = new ColorCtor({red: 0, green: 0, blue: 0, alpha: 0});
+        let syncingBg = false;
+        let lastShadeAlpha = 0;
+        let dragLighter = false;
+
+        const updateShadeOpacity = () => {
+            if (!isActorValid(folderModal) || !isActorValid(shade))
+                return;
+            const childOpacity = folderModal.child?.opacity ?? (folderModal.visible ? 255 : 0);
+            const maxOpacity = dragLighter ? 65 : 145;
+            shade.opacity = folderModal.visible
+                ? Math.min(255, Math.round((childOpacity / 255) * maxOpacity))
+                : 0;
+            shade.visible = folderModal.visible && shade.opacity > 0;
+        };
+
+        const syncShadeFromModal = () => {
+            if (syncingBg || !isActorValid(folderModal) || !isActorValid(shade))
+                return;
+            const bg = folderModal.background_color;
+            if (bg && bg.alpha > 0) {
+                lastShadeAlpha = bg.alpha;
+                dragLighter = bg.alpha <= 100 && (folderModal.child?.opacity ?? 255) >= 240;
+                syncingBg = true;
+                try {
+                    folderModal.background_color = clearBg;
+                } catch (_e) {}
+                syncingBg = false;
+            }
+            updateShadeOpacity();
+        };
+        syncShadeFromModal();
+
+        const cornerBase = Math.max(this._cachedCornerRadius, 28.0);
+        const opts = this._glassOptions(cornerBase);
+        opts.owner = 'appFolderGlass';
+        opts.blurRadius = Math.max(opts.blurRadius, 18);
+        let lastRadius = -1;
+        opts.onSync = syncHandle => {
+            if (!syncHandle?.glass || !isActorValid(viewBox) || !isActorValid(folderModal))
+                return;
+            const prefR = Math.max(this._cachedCornerRadius, 28.0);
+            const [w, h] = viewBox.get_transformed_size();
+            if (w >= 1 && h >= 1) {
+                const r = Math.min(prefR, w * 0.5, h * 0.5);
+                if (r !== lastRadius) {
+                    syncHandle.glass.setCornerRadius?.(r);
+                    lastRadius = r;
                 }
+            }
+            const parent = syncHandle.glass.get_parent?.();
+            if (parent && folderModal.get_parent?.() === parent) {
+                if (syncHandle.glass.get_next_sibling?.() !== folderModal)
+                    parent.set_child_below_sibling(syncHandle.glass, folderModal);
+                if (isActorValid(shade) && shade.get_parent?.() === parent &&
+                    shade.get_next_sibling?.() !== syncHandle.glass)
+                    parent.set_child_below_sibling(shade, syncHandle.glass);
+            }
+        };
+
+        const handle = attachGlass(viewBox, opts);
+        if (overviewGroup && isActorValid(shade) && handle.glass?.get_parent?.() === overviewGroup)
+            overviewGroup.set_child_below_sibling(shade, handle.glass);
+
+        const adaptiveClasses = ['fluid-glass-folder-light', 'fluid-glass-folder-dark'];
+        const adaptive = this._createAdaptiveContrast(
+            'appFolderDialog',
+            viewBox,
+            handle,
+            adaptiveClasses[0],
+            adaptiveClasses[1]
+        );
+
+        const destroyIds = [
+            [folderModal, folderModal.connect('notify::background-color', syncShadeFromModal)],
+            [folderModal, folderModal.connect('notify::visible', () => {
+                if (!folderModal.visible)
+                    dragLighter = false;
+                updateShadeOpacity();
+            })],
+            [viewBox, viewBox.connect('notify::mapped', () => {
+                if (viewBox.mapped)
+                    adaptive.start(true);
+                else
+                    adaptive.stop(false);
+            })],
+            [folderModal, folderModal.connect('destroy', () => this._detachFolderDialog(folderModal))],
+            [viewBox, viewBox.connect('destroy', () => this._detachFolderDialog(folderModal))],
+        ];
+        if (folderModal.child && isActorValid(folderModal.child)) {
+            destroyIds.push([
+                folderModal.child,
+                folderModal.child.connect('notify::opacity', updateShadeOpacity),
+            ]);
+        }
+        if (viewBox.mapped)
+            adaptive.start(true);
+
+        this._folderDialogs.set(folderModal, {
+            viewBox,
+            handle,
+            adaptive,
+            adaptiveClasses,
+            styledActors,
+            shade,
+            getLastShadeAlpha: () => lastShadeAlpha,
+            destroyIds,
+        });
+        return true;
+    }
+
+    _detachFolderDialog(folderModal) {
+        const entry = this._folderDialogs.get(folderModal);
+        if (!entry)
+            return;
+        this._folderDialogs.delete(folderModal);
+        for (const [actor, id] of entry.destroyIds) {
+            if (actor && isActorValid(actor))
+                try { actor.disconnect(id); } catch (_e) {}
+        }
+        for (const [actor, classes] of entry.styledActors) {
+            if (actor && isActorValid(actor)) {
+                for (const cls of classes)
+                    try { actor.remove_style_class_name?.(cls); } catch (_e) {}
+                for (const cls of (entry.adaptiveClasses ?? []))
+                    try { actor.remove_style_class_name?.(cls); } catch (_e) {}
+            }
+        }
+        if (isActorValid(folderModal) && folderModal.visible) {
+            try {
+                const ColorCtor = Cogl.Color ?? Clutter.Color;
+                const alpha = entry.getLastShadeAlpha?.() || 204;
+                folderModal.background_color = new ColorCtor({red: 0, green: 0, blue: 0, alpha});
+            } catch (_e) {}
+        }
+        if (entry.shade && isActorValid(entry.shade)) {
+            try { entry.shade.destroy(); } catch (_e) {}
         }
         entry.adaptive?.destroy();
         entry.handle?.destroy();
@@ -836,25 +1028,19 @@ export class DialogManager {
             unlock._updateBackgroundEffects?.();
         }
         for (const sourceId of this._pendingIdles)
-            try { GLib.Source.remove(sourceId); } catch (_e) {
-                reportError('glass/dialogManager.js DialogManager.cleanup', _e);
-            }
+            try { GLib.Source.remove(sourceId); } catch (_e) {}
         this._pendingIdles.clear();
 
         if (this._settings) {
             for (const id of this._settingsSignals) {
-                try { this._settings.disconnect(id); } catch (_e) {
-                    reportError('glass/dialogManager.js DialogManager.cleanup', _e);
-                }
+                try { this._settings.disconnect(id); } catch (_e) {}
             }
         }
         this._settingsSignals = [];
 
         for (const [source, id] of this._groupSignals) {
             if (source && id) {
-                try { source.disconnect(id); } catch (_e) {
-                    reportError('glass/dialogManager.js DialogManager.cleanup', _e);
-                }
+                try { source.disconnect(id); } catch (_e) {}
             }
         }
         this._groupSignals = [];
@@ -862,9 +1048,7 @@ export class DialogManager {
         for (const [actor, ids] of this._watchedContainers) {
             if (isActorValid(actor)) {
                 for (const id of ids) {
-                    try { actor.disconnect(id); } catch (_e) {
-                        reportError('glass/dialogManager.js DialogManager.cleanup', _e);
-                    }
+                    try { actor.disconnect(id); } catch (_e) {}
                 }
             }
         }
@@ -872,9 +1056,7 @@ export class DialogManager {
 
         for (const actor of this._taggedActors) {
             if (isActorValid(actor))
-                try { actor.remove_style_class_name?.('fluid-glass-login-glass'); } catch (_e) {
-                    reportError('glass/dialogManager.js DialogManager.cleanup', _e);
-                }
+                try { actor.remove_style_class_name?.('fluid-glass-login-glass'); } catch (_e) {}
         }
         this._taggedActors.clear();
 
@@ -886,6 +1068,9 @@ export class DialogManager {
 
         for (const dialog of [...this._shieldDialogs.keys()])
             this._detachShieldDialog(dialog);
+
+        for (const folderModal of [...this._folderDialogs.keys()])
+            this._detachFolderDialog(folderModal);
 
         for (const actor of [...this._handles.keys()])
             this._detachActor(actor);

@@ -1,7 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
-import {reportError} from '../../core/report.js';
 
 const INACTIVE = 0;
 const ACTIVE = 1;
@@ -141,7 +140,6 @@ export const ScreenTimeService = GObject.registerClass({
             if (this._limits && !this._limits.get_boolean('history-enabled'))
                 return 'disabled';
         } catch (_e) {
-            reportError('topbar/services/screenTime.js ScreenTimeService.status', _e);
         }
         return this._status;
     }
