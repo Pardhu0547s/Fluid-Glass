@@ -263,8 +263,10 @@ $panel_height: $menuitem_size;
       margin: 0 $base_padding;
     }
 
+    // No extra margin: the button's own padding centres the icon in its
+    // highlight, like every other top-bar icon.
     .appindicator-box {
-      margin-left: $base_padding * 3;
+      margin: 0;
     }
 
     .app-menu-icon {
@@ -346,7 +348,7 @@ $panel_height: $menuitem_size;
     -minimum-hpadding: $base_padding * 2 !important;
 
     .appindicator-box {
-      margin: 0 $base_padding;
+      margin: 0;
     }
   }
 

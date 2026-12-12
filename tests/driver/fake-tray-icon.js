@@ -7,6 +7,10 @@ import GLib from 'gi://GLib';
 const iconName = ARGV[0] || 'view-refresh-symbolic';
 // Some apps (Electron ones such as Claude) also send a label, often blank.
 const label = ARGV[1] ?? '';
+// Electron apps give an image in a folder of their own instead of a theme icon.
+const themePath = ARGV[2] ?? '';
+// 'Passive': registered but hidden, like Ubuntu's update notifier when idle.
+const status = ARGV[3] || 'Active';
 const XML = `<node><interface name="org.kde.StatusNotifierItem">
   <property name="Category" type="s" access="read"/>
   <property name="Id" type="s" access="read"/>
@@ -23,9 +27,9 @@ const props = {
     Category: new GLib.Variant('s', 'ApplicationStatus'),
     Id: new GLib.Variant('s', `fake-${iconName}`),
     Title: new GLib.Variant('s', 'Fake tray icon'),
-    Status: new GLib.Variant('s', 'Active'),
+    Status: new GLib.Variant('s', status),
     IconName: new GLib.Variant('s', iconName),
-    IconThemePath: new GLib.Variant('s', ''),
+    IconThemePath: new GLib.Variant('s', themePath),
     Menu: new GLib.Variant('o', '/NO_DBUSMENU'),
     ItemIsMenu: new GLib.Variant('b', false),
     XAyatanaLabel: new GLib.Variant('s', label),

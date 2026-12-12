@@ -5374,3 +5374,10 @@
 .fluid-glass-light .fluid-glass-preset-value {
     color: rgba(0, 0, 0, 0.55);
 }
+
+/* Other apps' tray icons: centred in their highlight like every other icon,
+   whatever margin the shell theme gives their box. */
+#panel.fluid-glass .panel-button .appindicator-box,
+#panel.fluid-glass .panel-button .appindicator-trayicons-box {
+    margin: 0 !important;
+}

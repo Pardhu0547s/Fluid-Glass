@@ -261,16 +261,24 @@ async function checkTrayIcons() {
     const here = Main.extensionManager.lookup('fg-test-driver@local')?.path;
     if (!Main.extensionManager.lookup('ubuntu-appindicators@ubuntu.com') || !here)
         return;
-    for (const [icon, label] of [['view-refresh-symbolic', ''], ['starred-symbolic', ' ']])
-        GLib.spawn_async(null, ['gjs', '-m', `${here}/fake-tray-icon.js`, icon, label], null, GLib.SpawnFlags.SEARCH_PATH, null);
+    // A theme icon; one with a blank label; one shipped as an image file
+    // (as Claude and other Electron apps do).
+    for (const args of [['software-update-available', '', '', 'Passive'], ['view-refresh-symbolic', ''], ['starred-symbolic', ' '], ['fake_status_icon', '', `${here}/tray-theme`]])
+        GLib.spawn_async(null, ['gjs', '-m', `${here}/fake-tray-icon.js`, ...args], null, GLib.SpawnFlags.SEARCH_PATH, null);
     let trays = [];
-    for (let i = 0; i < 40 && trays.length < 2; i++) {
+    for (let i = 0; i < 40 && trays.length < 3; i++) {
         await sleep(250);
         trays = Object.entries(Main.panel.statusArea)
             .filter(([name, b]) => name.includes('StatusNotifierItem') && b?.visible && b.mapped)
             .map(([, b]) => b);
     }
-    check(trays.length >= 2, `tray icons from other apps shown (${trays.length})`);
+    check(trays.length >= 3, `tray icons from other apps shown (${trays.length})`);
+    const hidden = Object.entries(Main.panel.statusArea).filter(([n, b]) => n.includes('StatusNotifierItem') && !(b?.visible && b.mapped));
+    for (const [n, b] of hidden) {
+        const c = b.get_parent();
+        log('INFO', `TRAY hidden ${n} button.visible=${b.visible} w=${b.width} container.visible=${c?.visible} cw=${c?.width}`);
+        check(!c?.visible || c.width === 0 || !b.visible, 'a switched-off tray icon takes no space');
+    }
     const own = Object.values(Main.panel.statusArea).find(b => b?.has_style_class_name?.('fluid-glass-status-button') && b.visible);
     const ownW = own ? own.width - (own.get_first_child()?.width ?? 0) : null;
     for (const b of trays) {
@@ -946,6 +954,15 @@ async function runSuite() {
         await sleep(300);
         const glasses = textGlass();
         const on = glasses.map(g => (g._renderer._darkGlass ? 1 : 0));
+        // The dock must really draw dark, frosted glass, not just know it should.
+        const dockGlass = walkTree(global.stage).filter(a => /BackdropGlass/.test(a.constructor.name) && !a._renderer?._carriesText && a._renderer?._followsDark && a.visible);
+        for (const g of dockGlass) {
+            const r = g._renderer;
+            const tint = r.uniforms?.values?.get?.('tint_strength') ?? r.uniforms?.get?.('tint_strength');
+            const blur = r.blur?.radius ?? r.blur?._radius;
+            log('INFO', `DOCK dark: tint=${tint} blur=${blur} base tint=${r._baseTint} base blur=${r._baseBlur} opacity=${g.opacity} mapped=${g.mapped}`);
+            check(Number(tint) >= 0.2 && Number(blur) >= 16, `the dock turns dark with Dark Glass (tint ${tint}, blur ${blur})`);
+        }
         glassSettings.set_boolean('glass-dark', false);
         await sleep(300);
         const off = glasses.map(g => (g._renderer._darkGlass ? 1 : 0));

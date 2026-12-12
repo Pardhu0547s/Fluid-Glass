@@ -254,7 +254,9 @@ export class GlassRenderer {
     }
 
     _applyDarkGlass() {
-        this.uniforms.set('readability', this._carriesText && this._darkGlass ? READABLE_EXPAND : 0.0);
+        // Every surface that follows Dark Glass (the dock too) gets the same
+        // deeper, readable finish, so they all look alike.
+        this.uniforms.set('readability', this._darkGlass ? READABLE_EXPAND : 0.0);
         this._applyBlur();
         this._applyTint();
     }
