@@ -1,0 +1,73 @@
+// Shared by the glass behind top-bar menus (uiManager.js) and behind Quick
+// Settings (quickSettingsManager.js): settings keys, where the glass sits on
+// screen and its scale while opening.
+import St from 'gi://St';
+
+import { resolveMonitorGeometry, placeScreenGlass, applyGlassScale, GLASS_SHADOW_MAX_RADIUS } from './actors.js';
+
+// Room around the glass for its shadow and rim (px).
+export const SHADER_PADDING = 20;
+// How many frames to wait for a menu to appear before showing it at rest.
+export const INTRO_WAIT_FRAMES = 30;
+// GNOME's own menu animation properties, which the glass animation replaces.
+export const BOXPOINTER_EASED = ['opacity', 'translation-x', 'translation-y', 'scale-x', 'scale-y'];
+
+export class MenuGlass {
+    _key(suffix) {
+        return `${this._keyPrefix}-${suffix}`;
+    }
+
+    _animationKey() {
+        return `enable-${this._keyPrefix}-animation`;
+    }
+
+    _getMenuMonitorGeometry() {
+        return resolveMonitorGeometry([this.menu?.sourceActor, this.targetActor]);
+    }
+
+    _applyGlassScale(scaleX, scaleY) {
+        applyGlassScale(this.glass, this._cornerRadius, scaleX, scaleY);
+    }
+
+    _updateResolution() {
+        if (!this.glass)
+            return;
+        let [width, height] = this.glass.get_size();
+        if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+            this.glass.setResolution(width, height);
+        }
+    }
+
+    _hasStyleClass(actor, className) {
+        return actor instanceof St.Widget &&
+            actor.has_style_class_name(className);
+    }
+
+    _menuBodyRect() {
+        const rest = this._menuRest();
+        if (!rest)
+            return null;
+        const e = this._glassExpand;
+        return [rest.x - e, rest.y - e, rest.w + e * 2, rest.h + e * 2];
+    }
+
+    _applyGlassBounds(glass, bgX, bgY, bgW, bgH, monitorX, monitorY, screenW, screenH) {
+        if (this._lastBgW === bgW && this._lastBgH === bgH &&
+            this._lastBgX === bgX && this._lastBgY === bgY &&
+            this._lastScreenW === screenW && this._lastScreenH === screenH)
+            return;
+        let localBgX = bgX - monitorX;
+        let localBgY = bgY - monitorY;
+        placeScreenGlass(glass, monitorX, monitorY, screenW, screenH, { x: localBgX, y: localBgY, w: bgW, h: bgH });
+        glass.setShadowMaxRadius(GLASS_SHADOW_MAX_RADIUS);
+        glass.setResolution(screenW, screenH);
+        glass.setGlassGeometry(localBgX, localBgY, bgW, bgH);
+        this._lastBgW = bgW;
+        this._lastBgH = bgH;
+        this._lastBgX = bgX;
+        this._lastBgY = bgY;
+        this._lastScreenW = screenW;
+        this._lastScreenH = screenH;
+    }
+
+}

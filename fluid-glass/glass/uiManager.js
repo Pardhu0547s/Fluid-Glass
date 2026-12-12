@@ -1,4 +1,5 @@
-import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, SwiftSpring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, MenuMorphMotion, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, motionAllowed } from './animation.js';
+import { MenuGlass, SHADER_PADDING } from './menuGlass.js';
+import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, SwiftSpring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, motionAllowed } from './animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
@@ -6,30 +7,22 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
 import { BackdropGlass } from './rendering/backdropGlass.js';
-import { ContentLens } from './rendering/pipelines.js';
 import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
-import { UnpickableWidget, ensureGlassAllocated, resolveMonitorGeometry, getAllocatedSize, isActorValid, placeScreenGlass, resolveGlassOrigin, applyGlassScale, GLASS_SHADOW_MAX_RADIUS } from './actors.js';
+import { UnpickableWidget, ensureGlassAllocated, getAllocatedSize, isActorValid, resolveGlassOrigin } from './actors.js';
 import { MENU_NO_ANIMATION, accentColors } from './shellVersion.js';
 const TILE_OUTSET = 4;
 const TILE_RADIUS = 13;
 const TILED_MENU_CLASSES = ['fluid-glass-system-menu-content', 'fluid-glass-extra-status-menu-content'];
-const SHADER_PADDING = 20;
 const SAMPLE_PER_ELEMENT = false;
 const MIN_MENU_SCALE = 0.5;
-const MORPH_WAIT_FRAMES = 30;
 const POINT_DROP_SIZE = 20;
-const BOXPOINTER_EASED = ['opacity', 'translation-x', 'translation-y', 'scale-x', 'scale-y'];
-const BOXPOINTER_HOLD_MS = 10000;
-const CONTENT_LENS = 'fluid-glass-content-lens';
-const SOFT_REFRACTION = 0.3;
-const SOFT_BLUR_RADIUS = 0;
 const MENU_MEASURE_FRAMES = 30;
 const CARD_CLASSES = ['events-button', 'world-clocks-button', 'message'];
 const MENU_MEASURE_STABLE_FRAMES = 3;
 let _quickSettingsHeight = 0;
 let _quickSettingsWaiting = null;
 
-export class UIManager {
+export class UIManager extends MenuGlass {
     _enableKey;
     _keyPrefix;
     _label;
@@ -107,10 +100,7 @@ export class UIManager {
     _swiftSpringScale;
     _enableAnimation;
     _growFromButton = true;
-    _morph = null;
     _openedFrom = null;
-    _morphTickId = 0;
-    _morphSpeed = 1.0;
     _interfaceSettings = null;
     _accentColorSignalId = 0;
     _accentColorTimeoutId = 0;
@@ -125,6 +115,7 @@ export class UIManager {
     _keyPrefix = 'menu',
     _label = 'menu', _ownsSettingsNamespace = true,
     _motionKey = null) {
+        super();
         this._enableKey = _enableKey;
         this._keyPrefix = _keyPrefix;
         this._label = _label;
@@ -181,7 +172,6 @@ export class UIManager {
             return;
         this._bindSettings();
         this._readMotion();
-        this._morphSpeed = this._settings.get_double(this._key('morph-speed'));
         this._menuScale = this._settings.get_double(this._key('scale'));
         this._matchQuickSettingsHeight = this._settings.get_boolean(this._key('match-quick-settings-height'));
         const remembered = this._ownsSettingsNamespace
@@ -436,10 +426,6 @@ export class UIManager {
         this.targetActor.set_scale(scale, scale);
     }
 
-    _getMenuMonitorGeometry() {
-        return resolveMonitorGeometry([this.menu?.sourceActor, this.targetActor]);
-    }
-
     _restackGlass() {
         const uiGroup = Main.layoutManager.uiGroup;
         const root = this._menuRoot;
@@ -452,10 +438,6 @@ export class UIManager {
         if (this.glass.get_next_sibling() === root)
             return;
         uiGroup.set_child_below_sibling(this.glass, root);
-    }
-
-    _key(suffix) {
-        return `${this._keyPrefix}-${suffix}`;
     }
 
     _material() {
@@ -480,10 +462,6 @@ export class UIManager {
         this.glass.setTintColor(...hexToColorArray(color));
         this.glass.setTintStrength(strength);
         this.glass.setBlurRadius(blur);
-    }
-
-    _animationKey() {
-        return `enable-${this._keyPrefix}-animation`;
     }
 
     _readMotion() {
@@ -513,9 +491,6 @@ export class UIManager {
         const motionKeys = this._motionKey ? [this._motionKey] : [this._animationKey(), this._key('grow-from-button')];
         for (const key of motionKeys)
             connectSetting(key, () => this._readMotion());
-        connectSetting(this._key('morph-speed'), () => {
-            this._morphSpeed = this._settings.get_double(this._key('morph-speed'));
-        });
         connectSetting(this._key('spring-stiffness'), () => {
             this._springStiffness = this._settings.get_double(this._key('spring-stiffness'));
             if (this._springScale)
@@ -705,8 +680,6 @@ export class UIManager {
             id: this.menu.actor.connect('notify::mapped', () => {
                 if (!this.menu.actor.mapped) {
                     stopFrameSync();
-                    if (this._morph)
-                        return;
                     if (this.glass) {
                         this.glass.hide();
                         this.glass.opacity = 0;
@@ -724,8 +697,6 @@ export class UIManager {
     }
 
     _syncGeometry() {
-        if (this._morph)
-            return;
         if (!this._syncBgVisibility())
             return;
         const { w, h, scaleX, scaleY } = this._measureMenu();
@@ -863,43 +834,6 @@ export class UIManager {
             return [monitor.x + (monitor.width / 2) - (w / 2) + this._menuXoffset,
                 monitor.y + (Main.panel.height || 27) + this._menuYoffset];
         });
-    }
-
-    _applyGlassBounds(glass, bgX, bgY, bgW, bgH, monitorX, monitorY, screenW, screenH) {
-        if (this._lastBgW === bgW && this._lastBgH === bgH &&
-            this._lastBgX === bgX && this._lastBgY === bgY &&
-            this._lastScreenW === screenW && this._lastScreenH === screenH)
-            return;
-        let localBgX = bgX - monitorX;
-        let localBgY = bgY - monitorY;
-        placeScreenGlass(glass, monitorX, monitorY, screenW, screenH, { x: localBgX, y: localBgY, w: bgW, h: bgH });
-        glass.setShadowMaxRadius(GLASS_SHADOW_MAX_RADIUS);
-        glass.setResolution(screenW, screenH);
-        glass.setGlassGeometry(localBgX, localBgY, bgW, bgH);
-        this._lastBgW = bgW;
-        this._lastBgH = bgH;
-        this._lastBgX = bgX;
-        this._lastBgY = bgY;
-        this._lastScreenW = screenW;
-        this._lastScreenH = screenH;
-    }
-
-    _applyGlassScale(scaleX, scaleY) {
-        applyGlassScale(this.glass, this._cornerRadius, scaleX, scaleY);
-    }
-
-    _updateResolution() {
-        if (!this.glass)
-            return;
-        let [width, height] = this.glass.get_size();
-        if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
-            this.glass.setResolution(width, height);
-        }
-    }
-
-    _hasStyleClass(actor, className) {
-        return actor instanceof St.Widget &&
-            actor.has_style_class_name(className);
     }
 
     _collectAdaptiveTextTargets(actor = this.menu?.actor, targets = []) {
@@ -1130,7 +1064,7 @@ export class UIManager {
                 this._adaptiveTimerId = 0;
                 return GLib.SOURCE_REMOVE;
             }
-            const opening = this._tickId !== 0 || this._morphTickId !== 0;
+            const opening = this._tickId !== 0;
             if (opening)
                 return GLib.SOURCE_CONTINUE;
             this._adaptiveTimerId = 0;
@@ -1277,7 +1211,6 @@ export class UIManager {
             removeFrameTicker(this._tickId);
             this._tickId = 0;
         }
-        this._endMorph();
         if (!this._enableAnimation || !motionAllowed()) {
             showMenuAtRest(this.glass, this.animActor);
             return;
@@ -1342,207 +1275,6 @@ export class UIManager {
         return [x + left, y + top, w - left - right, h - top - bottom];
     }
 
-    _menuRest() {
-        if (!this.targetActor.mapped)
-            return null;
-        const a = this.animActor;
-        const [w, h] = getAllocatedSize(a);
-        const [tx, ty] = a.get_transformed_position();
-        const k = this.targetActor.get_scale()[0] || 1;
-        const x = tx - a.translation_x * k;
-        const y = ty - a.translation_y * k;
-        if (!Number.isFinite(x) || !Number.isFinite(y) || !(w > 1) || !(h > 1))
-            return null;
-        return { x, y, w: w * k, h: h * k, k };
-    }
-
-    _menuBodyRect() {
-        const rest = this._menuRest();
-        if (!rest)
-            return null;
-        const e = this._glassExpand;
-        return [rest.x - e, rest.y - e, rest.w + e * 2, rest.h + e * 2];
-    }
-
-    _startMorph(open) {
-        const button = this._buttonRect();
-        if (!this.glass || !button)
-            return false;
-        const prev = this._morph;
-        if (!open && !prev?.motion && !this._menuBodyRect())
-            return false;
-        this._stopMorphTicker();
-        let lens = prev?.lens;
-        if (!lens) {
-            lens = new ContentLens();
-            this.animActor.add_effect_with_name(CONTENT_LENS, lens);
-        }
-        const blurRadius = this._settings.get_int(this._key('blur-radius'));
-        if (open && prev && prev.shownBlurRadius !== blurRadius)
-            this.glass.setBlurRadius(blurRadius);
-        if (open)
-            this.glass.setAnimationScale(1);
-        let fromFrame = prev?.motion?.frame ?? null;
-        if (!fromFrame && prev) {
-            fromFrame = {
-                body: prev.button,
-                bodyRadius: prev.button[3] / 2,
-                contentScale: 2,
-                contentOpacity: 0,
-                lens: 1,
-                glassOpacity: 1,
-                soften: 0,
-                done: false,
-            };
-        }
-        this._morph = {
-            opening: open, motion: null, button, lens, lastUs: 0, waitFrames: 0,
-            from: fromFrame, velocities: prev?.motion?.velocities ?? null,
-            refraction: this._settings.get_double('glass-displacement-scale'), blurRadius,
-            shownBlurRadius: open ? blurRadius : prev?.shownBlurRadius ?? blurRadius,
-            speed: this._morphSpeed,
-        };
-        this.animActor.remove_all_transitions();
-        this.glass.remove_all_transitions();
-        this.animActor.set_pivot_point(0, 0);
-        this._morphTickId = addFrameTicker(() => this._stepMorph(), normalizeAnimationIntervalMs(this._animationInterval));
-        return true;
-    }
-
-    _stepMorph() {
-        const m = this._morph;
-        if (!m || !this.glass) {
-            this._morphTickId = 0;
-            return false;
-        }
-        m.button = this._buttonRect() ?? m.button;
-        for (const name of BOXPOINTER_EASED) {
-            const ease = this.targetActor.get_transition(name);
-            if (!ease)
-                continue;
-            if (m.opening)
-                ease.set_from(ease.get_interval().peek_final_value());
-            else
-                ease.set_to(ease.get_interval().peek_initial_value());
-            if (!m.opening && name === 'opacity')
-                ease.set_duration(BOXPOINTER_HOLD_MS);
-        }
-        const menu = this._menuBodyRect();
-        if (!m.motion) {
-            if (!menu) {
-                this._placeMorph({
-                    body: m.button, bodyRadius: m.button[3] / 2, contentScale: 1,
-                    contentOpacity: 0, lens: 0, glassOpacity: 1, soften: 0, done: false
-                });
-                if (++m.waitFrames < MORPH_WAIT_FRAMES)
-                    return true;
-                this._morphTickId = 0;
-                this._endMorph();
-                return false;
-            }
-            m.motion = new MenuMorphMotion(m.opening, m.button, menu, this._cornerRadius * this._menuScale, m.from, m.velocities);
-        }
-        else {
-            m.motion.retarget(m.button, menu, this._cornerRadius * this._menuScale);
-        }
-        const now = GLib.get_monotonic_time();
-        const frame = m.motion.step(m.lastUs ? (now - m.lastUs) / 1e6 : 1 / 60, m.speed);
-        m.lastUs = now;
-        this._placeMorph(frame);
-        if (!frame.done)
-            return true;
-        this._morphTickId = 0;
-        const closed = !m.opening;
-        this._endMorph();
-        if (closed) {
-            this.glass.hide();
-            this.glass.opacity = 0;
-            this.animActor.opacity = 0;
-            if (!this.menu.isOpen)
-                this.menu.actor.hide();
-        }
-        return false;
-    }
-
-    _placeMorph(f) {
-        const glass = this.glass;
-        const monitor = this._getMenuMonitorGeometry();
-        const mx = monitor?.x ?? 0;
-        const my = monitor?.y ?? 0;
-        const p = SHADER_PADDING;
-        const body = f.body;
-        if (!glass.visible)
-            glass.show();
-        glass.opacity = Math.round(255 * f.glassOpacity);
-        this._applyGlassBounds(glass, body[0] - p, body[1] - p, body[2] + p * 2, body[3] + p * 2, mx, my, Math.max(1, monitor?.width ?? 1), Math.max(1, monitor?.height ?? 1));
-        glass.setCornerRadius(f.bodyRadius);
-        this._softenGlass(glass, f.soften);
-        this._placeContent(f);
-        glass.syncSources();
-    }
-
-    _softenGlass(glass, soften) {
-        const m = this._morph;
-        const toward = (from, to) => from + (Math.min(from, to) - from) * soften;
-        glass.setAnimationScale(m.refraction > 0 ? toward(m.refraction, SOFT_REFRACTION) / m.refraction : 1);
-        const blur = Math.round(toward(m.blurRadius, SOFT_BLUR_RADIUS));
-        if (blur !== m.shownBlurRadius) {
-            m.shownBlurRadius = blur;
-            glass.setBlurRadius(blur);
-        }
-    }
-
-    _placeContent(f) {
-        const a = this.animActor;
-        const rest = this._menuRest();
-        if (!rest || !this._morph) {
-            a.opacity = 0;
-            return;
-        }
-        a.opacity = Math.round(255 * f.contentOpacity * f.glassOpacity);
-        const e = this._glassExpand;
-        const [bx, by, bw, bh] = f.body;
-        const s = Math.max(f.contentScale, 0.01);
-        const x = bx + (bw - (rest.w + e * 2) * s) / 2 + e * s;
-        const y = by + (bh - (rest.h + e * 2) * s) / 2 + e * s;
-        const k = rest.k;
-        a.set_scale(s, s);
-        a.set_translation((x - rest.x) / k, (y - rest.y) / k, 0);
-        const clip = [(bx - x) / (s * k), (by - y) / (s * k), bw / (s * k), bh / (s * k)];
-        a.set_clip(clip[0], clip[1], clip[2], clip[3]);
-        this._morph.lens.shape(clip, s * k, f.bodyRadius, f.lens);
-    }
-
-    _stopMorphTicker() {
-        if (!this._morphTickId)
-            return;
-        removeFrameTicker(this._morphTickId);
-        this._morphTickId = 0;
-    }
-
-    _endMorph() {
-        this._stopMorphTicker();
-        const m = this._morph;
-        if (!m)
-            return;
-        this._morph = null;
-        if (this.glass) {
-            this.glass.setAnimationScale(1);
-            if (m.shownBlurRadius !== m.blurRadius)
-                this.glass.setBlurRadius(m.blurRadius);
-        }
-        if (!this._actorDestroyed && this.animActor) {
-            this.animActor.remove_effect_by_name(CONTENT_LENS);
-            this.animActor.remove_clip();
-            this.animActor.set_translation(0, 0, 0);
-            this.animActor.set_scale(1.0, 1.0);
-            this.animActor.set_pivot_point(0.5, 0.0);
-            this.animActor.opacity = 255;
-        }
-        if (this.glass && this.targetActor.mapped)
-            this._syncGeometry();
-    }
-
     _removeEffect() {
         if (!this._isEffectActive)
             return;
@@ -1563,7 +1295,6 @@ export class UIManager {
             removeFrameTicker(this._tickId);
             this._tickId = 0;
         }
-        this._endMorph();
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
         this._disconnectAccentColor();
     }
