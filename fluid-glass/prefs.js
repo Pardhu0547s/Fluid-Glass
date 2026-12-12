@@ -819,7 +819,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         this._switchRow(groupBar, this.sTopbar, 'show-active-app',
             _('Active App Name'), _('Focused app title next to the logo'));
         this._switchRow(groupBar, this.sTopbar, 'notification-center-enabled',
-            _('Notification Center'), _('Open widgets and notifications from the clock'));
+            _('Notification Center'), _('Open widgets and notifications from the clock when it is on the right'));
         this._switchRow(groupBar, this.sTopbar, 'fullscreen-reveal',
             _('Reveal in Fullscreen'), _('Show the bar when the pointer hits the top edge'));
 
@@ -828,7 +828,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         const groupClock = new Adw.PreferencesGroup({title: _('Clock')});
         page.add(groupClock);
         this._switchRow(groupClock, this.sTopbar, 'clock-on-right',
-            _('Clock on Right'), null);
+            _('Clock on Right'), _('On: macOS style, opens the Notification Center. Off: clock in the centre, opens the calendar and notifications, like Ubuntu'));
         if (this._hasKey(this.sTopbar, 'notification-position')) {
             const positions = [['center', _('Top Centre (like Ubuntu)')], ['right', _('Top Right, under the Clock')]];
             const positionRow = new Adw.ComboRow({

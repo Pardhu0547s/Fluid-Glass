@@ -312,7 +312,8 @@ async function runAudit() {
     // Top-bar menus and Control Center.
     for (const [name, button] of Object.entries(Main.panel.statusArea)) {
         const menu = button?.menu;
-        if (!menu?.open || menu.constructor.name === 'PopupDummyMenu' || !button.visible || !button.mapped || name === 'dateMenu' ||
+        const ncActive = Boolean(Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.topbar?.instance?._notificationCenter);
+        if (!menu?.open || menu.constructor.name === 'PopupDummyMenu' || !button.visible || !button.mapped || (name === 'dateMenu' && ncActive) ||
             (name.includes('StatusNotifierItem') && menu.isEmpty?.()))
             continue;  // (a button without a real menu, like the app title, is skipped)
         await measure(`panel:${name}`, () => menu.open(true), () => menu.actor, () => menu.close());

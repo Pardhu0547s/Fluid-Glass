@@ -59,6 +59,7 @@
     <key name="clock-on-right" type="b">
       <default>true</default>
       <summary>Move the clock (date menu) to the far right, macOS-style</summary>
+      <description>On: the clock opens the Notification Center. Off: the clock sits in the centre and opens the calendar and notifications, like Ubuntu.</description>
     </key>
     <key name="fullscreen-reveal" type="b">
       <default>true</default>

@@ -446,7 +446,11 @@ export class PanelController {
     }
 
     _addNotificationCenter() {
-        if (!this._settingBool('notification-center-enabled', true) || Main.sessionMode?.isGreeter) {
+        // A centred clock opens GNOME's calendar and notifications panel
+        // (in glass), like Ubuntu; the Notification Center column belongs to
+        // the clock on the right, like macOS.
+        if (!this._settingBool('notification-center-enabled', true) ||
+            !this._settingBool('clock-on-right', true) || Main.sessionMode?.isGreeter) {
             this._removeNotificationCenter();
             return;
         }
