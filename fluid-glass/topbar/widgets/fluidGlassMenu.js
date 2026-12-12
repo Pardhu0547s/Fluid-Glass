@@ -11,6 +11,8 @@ import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 import {_} from '../i18n.js';
 import {styleStatusMenu} from './statusMenu.js';
 import {PRESETS, applyPreset, setOnAllSurfaces} from '../../presets.js';
+import {getDesktopLook, setDesktopLook} from '../../desktopLook.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 class SliderItem extends PopupMenu.PopupBaseMenuItem {
     static {
@@ -157,6 +159,20 @@ export const FluidGlassMenu = GObject.registerClass({
         this._tilesToggle.connect('toggled', (_item, state) =>
             this._glassSettings?.set_boolean('menu-tiles', state));
         this.menu.addMenuItem(this._tilesToggle);
+
+        // Desktop look: Mac (Fluid Glass GTK theme, MacTahoe icons) or Ubuntu (Yaru).
+        this._macLookToggle = new PopupMenu.PopupSwitchMenuItem(_('macOS Look (off: Ubuntu)'),
+            getDesktopLook() === 'mac');
+        this._macLookToggle.add_style_class_name('fluid-glass-status-toggle');
+        this._macLookToggle.connect('toggled', (_item, state) => {
+            try {
+                setDesktopLook(state ? 'mac' : 'ubuntu');
+            } catch (e) {
+                this._macLookToggle.setToggleState(getDesktopLook() === 'mac');
+                Main.notify(_('Fluid Glass'), e.message);
+            }
+        });
+        this.menu.addMenuItem(this._macLookToggle);
         const matHeader = new PopupMenu.PopupMenuItem(_('Material Adjustments'), {
             reactive: false,
             can_focus: false,
@@ -305,6 +321,12 @@ export const FluidGlassMenu = GObject.registerClass({
     }
 
     _bindSettings() {
+        this._ifaceSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._settingsIds.push([
+            this._ifaceSettings,
+            this._ifaceSettings.connect('changed::gtk-theme', () =>
+                this._macLookToggle?.setToggleState(getDesktopLook() === 'mac')),
+        ]);
         if (this._masterSettings) {
             this._settingsIds.push([
                 this._masterSettings,

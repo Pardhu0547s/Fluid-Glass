@@ -237,7 +237,10 @@ async function measure(name, open, getActor, close) {
         log('INFO', `LABELS ${name} ${JSON.stringify(info)}`);
     }
     log('INFO', `AUDIT ${name.padEnd(28)} glass=${seen.size ? `yes(${seen.size})` : 'NO '} motion=${motion}${lag === null ? '' : ` lag=${lag.toFixed(1)}px`} blur=${[...seen].map(g => `${g._renderer?.blur?.radius ?? '?'}`).join('/')} tint=${[...seen].map(g => (g._renderer?._baseTint ?? -1).toFixed?.(2)).join('/')}`);
-    check(seen.size > 0 && motion.startsWith('scale'), `${name}: has glass and opens with the spring`);
+    // The Notification Center slides in from the right, like macOS; the rest
+    // open with the spring.
+    const opens = name === 'notification-center' ? motion.includes('slide') : motion.startsWith('scale');
+    check(seen.size > 0 && opens, `${name}: has glass and opens with its animation (${motion})`);
     try {
         await close?.();
     } catch (_e) {}
@@ -757,6 +760,35 @@ async function runSuite() {
             await sleep(500);
             check(wasTiled && merged && tiled(), `menu tiles separate and merge (tiled=${wasTiled}, merged=${merged}, again=${tiled()})`);
             check(Boolean(glassMenu._tilesToggle), 'Fluid Glass menu has a Separate Tiles switch');
+            // macOS <-> Ubuntu desktop look (sandbox HOME, fake Mac theme).
+            try {
+                const home = GLib.get_home_dir();
+                const cfg = GLib.get_user_config_dir();
+                GLib.mkdir_with_parents(`${home}/.themes/Fluid-Glass-Dark/gtk-4.0`, 0o755);
+                GLib.file_set_contents(`${home}/.themes/Fluid-Glass-Dark/gtk-4.0/gtk.css`, '/* mac */');
+                GLib.mkdir_with_parents(`${cfg}/gtk-4.0`, 0o755);
+                GLib.file_set_contents(`${cfg}/gtk-4.0/gtk.css`, '/* mac */');
+                const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+                iface.set_string('color-scheme', 'prefer-dark');
+                iface.set_string('gtk-theme', 'Fluid-Glass-Dark');
+                await sleep(400);
+                const look = await import(`file://${Main.extensionManager.lookup(UUID).path}/desktopLook.js`);
+                look.setDesktopLook('ubuntu');
+                await sleep(400);
+                const toUbuntu = /^(Yaru-dark|Adwaita)$/.test(iface.get_string('gtk-theme')) &&
+                    !GLib.file_test(`${cfg}/gtk-4.0/gtk.css`, GLib.FileTest.EXISTS) &&
+                    GLib.file_test(`${cfg}/fluid-glass-backup/gtk4-mac/gtk.css`, GLib.FileTest.EXISTS) &&
+                    glassMenu._macLookToggle?.state === false;
+                look.setDesktopLook('mac');
+                await sleep(400);
+                const toMac = iface.get_string('gtk-theme') === 'Fluid-Glass-Dark' &&
+                    GLib.file_test(`${cfg}/gtk-4.0/gtk.css`, GLib.FileTest.EXISTS) &&
+                    glassMenu._macLookToggle?.state === true;
+                check(toUbuntu && toMac, `desktop look switches macOS -> Ubuntu -> macOS (ubuntu=${toUbuntu}, mac=${toMac})`);
+                iface.reset('gtk-theme');
+                iface.reset('icon-theme');
+                iface.reset('color-scheme');
+            } catch (e) { failures++; log('FAIL', `desktop look: ${e}\n${e.stack}`); }
             glassMenu.menu.close(false);
             await sleep(300);
             masterSettings.reset('glass-preset');

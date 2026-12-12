@@ -53,6 +53,8 @@ A unified **Liquid Glass** desktop suite for GNOME:
 - **Top-Bar Menus & Applications LaunchWindow**:
   - Top-bar menus (**System Menu**, **Wi-Fi**, **Bluetooth**, **Battery & Power Mode**, **Wired Network** and app icon menus) as separate glass tiles; the **Separate Tiles** switch (Fluid Glass menu and Settings) merges each into one sheet.
   - Floating **Applications LaunchWindow** with category pills, instant search, drag-and-drop folders, and frosted glass folder dialogs.
+- **macOS or Ubuntu Look**:
+  - One switch (Fluid Glass menu → **macOS Look**, or Settings → **Desktop Look**) changes apps and icons between the macOS look (Fluid Glass GTK theme, MacTahoe icons) and Ubuntu's Yaru, and back. Nothing is deleted; the glass top bar, dock and menus stay either way.
 - **Notifications, Lock & Login Screen**:
   - Notification banners at the top centre (or right, in Settings).
   - Lock screen with the login screen's look: sharp wallpaper and a glass password box.

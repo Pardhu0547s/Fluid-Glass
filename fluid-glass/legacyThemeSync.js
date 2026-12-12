@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {isGreeterProcess, isIconThemeInstalled} from './distroColors.js';
 
-function findGtkThemeDir(themeName) {
+export function findGtkThemeDir(themeName) {
     if (!themeName)
         return null;
     const roots = [
@@ -19,7 +19,7 @@ function findGtkThemeDir(themeName) {
     return null;
 }
 
-function updateGtkIni(path, updates) {
+export function updateGtkIni(path, updates) {
     try {
         const kf = new GLib.KeyFile();
         if (GLib.file_test(path, GLib.FileTest.EXISTS)) {
@@ -46,7 +46,7 @@ function updateGtkIni(path, updates) {
     } catch (_e) {}
 }
 
-function updateGtk2Rc(path, gtkTheme, iconTheme) {
+export function updateGtk2Rc(path, gtkTheme, iconTheme) {
     try {
         let lines = [];
         if (GLib.file_test(path, GLib.FileTest.EXISTS)) {
@@ -157,6 +157,15 @@ export class LegacyThemeSync {
                         this._iface.set_string('gtk-theme', targetGtk);
                         gtkTheme = targetGtk;
                         syncGtk4CssVariant(targetGtk);
+                    }
+                }
+                // Ubuntu look (Fluid Glass menu / Settings): Yaru follows dark mode too.
+                const yaru = gtkTheme.match(/^(Yaru(?:-(?!dark$)[a-z]+)?)(?:-dark)?$/);
+                if (yaru) {
+                    const targetGtk = preferDark ? `${yaru[1]}-dark` : yaru[1];
+                    if (findGtkThemeDir(targetGtk) && gtkTheme !== targetGtk) {
+                        this._iface.set_string('gtk-theme', targetGtk);
+                        gtkTheme = targetGtk;
                     }
                 }
                 if (/^MacTahoe(-dark|-light)?$/i.test(iconTheme)) {

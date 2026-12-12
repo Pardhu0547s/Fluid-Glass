@@ -7,6 +7,7 @@ import GLib from 'gi://GLib';
 import {getUserGreeterPrefsPath, resolveAccentColor} from './distroColors.js';
 import {exportGreeterSnapshot} from './greeterSync.js';
 import {PRESETS, applyPreset, setOnAllSurfaces} from './presets.js';
+import {getDesktopLook, setDesktopLook, isMacLookInstalled} from './desktopLook.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
 
@@ -288,6 +289,47 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             this._switchRow(groupSub, this.sMaster, 'enable-control-center',
                 _('Control Center'), _('Tahoe-style floating glass modules'));
         }
+
+        // Desktop look: the whole desktop as macOS (Fluid Glass GTK theme,
+        // MacTahoe icons) or as Ubuntu (Yaru). The glass top bar, dock and
+        // menus stay either way.
+        const groupLook = new Adw.PreferencesGroup({
+            title: _('Desktop Look'),
+            description: _('App windows and icons. The glass top bar, dock and menus stay either way'),
+        });
+        page.add(groupLook);
+        const lookRow = new Adw.ComboRow({
+            title: _('Look'),
+            subtitle: isMacLookInstalled()
+                ? _('Switch apps and icons between macOS and Ubuntu (reopen apps to see it)')
+                : _('Ubuntu only: run ./install.sh to add the macOS look'),
+            model: Gtk.StringList.new([_('macOS'), _('Ubuntu')]),
+        });
+        const looks = ['mac', 'ubuntu'];
+        let settingLook = false;
+        const showLook = () => {
+            settingLook = true;
+            lookRow.selected = looks.indexOf(getDesktopLook());
+            settingLook = false;
+        };
+        showLook();
+        lookRow.connect('notify::selected', () => {
+            if (settingLook)
+                return;
+            try {
+                setDesktopLook(looks[lookRow.selected]);
+            } catch (e) {
+                window.add_toast?.(new Adw.Toast({title: e.message, timeout: 6}));
+                showLook();
+            }
+        });
+        const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const ifaceId = iface.connect('changed::gtk-theme', showLook);
+        window.connect('close-request', () => {
+            iface.disconnect(ifaceId);
+            return false;
+        });
+        groupLook.add(lookRow);
 
         const groupPresets = new Adw.PreferencesGroup({
             title: _('Theme Preset'),
