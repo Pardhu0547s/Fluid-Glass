@@ -13,6 +13,18 @@ export const INTRO_WAIT_FRAMES = 30;
 export const BOXPOINTER_EASED = ['opacity', 'translation-x', 'translation-y', 'scale-x', 'scale-y'];
 
 export class MenuGlass {
+    _frameSyncId = 0;
+    _frameSignalId = 0;
+
+    // Slots the stage frame loop (animation.js startSyncLoop) keeps its ids in.
+    get _frameSlot() {
+        return {get: () => this._frameSyncId, set: id => { this._frameSyncId = id; }};
+    }
+
+    get _frameSignalSlot() {
+        return {get: () => this._frameSignalId, set: id => { this._frameSignalId = id; }};
+    }
+
     _key(suffix) {
         return `${this._keyPrefix}-${suffix}`;
     }

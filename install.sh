@@ -19,7 +19,6 @@ INSTALL_ICONS="true"
 UPDATE_ICONS="false"
 APPLY="true"
 INSTALL_EXT="true"
-WITH_EXT="false"
 WITH_PRESETS="false"
 SYNC_GDM="true"   # the login screen gets Fluid Glass too (asks for your password)
 REMOVE="false"
@@ -54,7 +53,7 @@ Usage: ./install.sh [OPTIONS]
       --no-libadwaita                   Do not touch ~/.config/gtk-4.0 CSS overrides
       --no-apply                        Install files only; do not change GNOME/GTK settings
       --no-extension                    Skip installing the Fluid Glass GNOME Shell extension
-  -e, --with-extension                  Install and enable the Fluid Glass GNOME Shell extension
+  -x, --extension-only                  Extension and login screen only: keep your current GTK theme and icons
   -p, --with-presets                    Load bundled default Fluid Glass dconf presets (backs up first)
       --gdm                             Sync the extension and your settings to the login screen (default)
       --no-login-screen, --no-gdm       Leave the login screen as it is
@@ -84,7 +83,7 @@ while [[ $# -gt 0 ]]; do
       ICON_DEST="${2/#\~/$HOME}"; shift 2 ;;
     --laptop)          HD="false"; shift ;;
     --mac27|--hd)      HD="true"; shift ;;
-    -l|--libadwaita)   LIBADWAITA="true"; shift ;;
+    -l|--libadwaita)   LIBADWAITA="true"; shift ;;  # the default; kept for old instructions
     --rebuild)         REBUILD="true"; shift ;;
     --update-icons)    UPDATE_ICONS="true"; shift ;;
     --no-icons)        INSTALL_ICONS="false"; shift ;;
@@ -92,7 +91,8 @@ while [[ $# -gt 0 ]]; do
     --no-libadwaita)   LIBADWAITA="false"; shift ;;
     --no-apply)        APPLY="false"; shift ;;
     --no-extension)    INSTALL_EXT="false"; shift ;;
-    -e|--with-extension) INSTALL_EXT="true"; WITH_EXT="true"; shift ;;
+    -e|--with-extension) INSTALL_EXT="true"; shift ;;   # the default; kept for old instructions
+    -x|--extension-only) APPLY="false"; INSTALL_ICONS="false"; shift ;;
     -p|--with-presets) WITH_PRESETS="true"; shift ;;
     --gdm)             SYNC_GDM="true"; shift ;;
     --no-login-screen|--no-gdm) SYNC_GDM="false"; shift ;;
@@ -404,6 +404,7 @@ restore_gtk4() {
 
 if [[ "${REMOVE}" == "true" ]]; then
   info "Removing Fluid Glass from ${DEST}"
+  # Liquid-Tahoe / MacOS27: names older versions of this project installed as.
   for n in "${NAME}" Liquid-Tahoe; do
     rm -rf "${DEST:?}/${n}-Dark" "${DEST:?}/${n}-Light"
   done
@@ -577,30 +578,10 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
       --prefs-json "${target_home}/.config/fluid-glass/greeter-prefs.json" \
       --auto-sync
     info "The login screen now follows your Fluid Glass settings automatically"
-  elif [[ "${SYNC_GDM}" == "auto" ]]; then
-    if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
-      info "Synchronizing Fluid Glass to GDM login screen"
-      target_user="${SUDO_USER:-}"
-      target_home="${HOME}"
-      if [[ -n "${target_user}" ]]; then
-        target_home="$(getent passwd "${target_user}" | cut -d: -f6 || printf '%s' "${HOME}")"
-      fi
-      bash "${EXT_DEST}/login/sync-gdm.sh" \
-        --user-home "${target_home}" \
-        --user-name "${target_user}" \
-        --ext-src "${EXT_DEST}" \
-        --prefs-json "${target_home}/.config/fluid-glass/greeter-prefs.json" || true
-    elif [[ -d "${SYS_EXT_DEST}" && -w "${SYS_EXT_DEST}" ]]; then
-      info "Updating system-wide GDM extension (${SYS_EXT_DEST})"
-      copy_extension_clean "${REPO_DIR}/fluid-glass" "${SYS_EXT_DEST}"
-      [[ "${APPLY}" == "true" ]] && export_greeter_snapshot "${EXT_DEST}" || true
-      if [[ ! -f "/etc/dconf/db/gdm.d/99-fluid-glass" ]]; then
-        info "Note: Run './install.sh --gdm' or click 'Sync Now' in Fluid Glass Preferences once to enable Fluid Glass on the GDM login screen."
-      fi
-    fi
   fi
 
-  if [[ "${APPLY}" == "true" || "${WITH_EXT}" == "true" ]] && command -v gnome-extensions >/dev/null; then
+  # The extension is switched on whenever it is installed, also with --no-apply.
+  if command -v gnome-extensions >/dev/null; then
     if gnome-extensions info "${EXT_UUID}" >/dev/null 2>&1; then
       gnome-extensions enable "${EXT_UUID}" 2>/dev/null && info "Enabled extension: ${EXT_UUID}" || true
     else

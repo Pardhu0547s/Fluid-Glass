@@ -33,10 +33,10 @@ extension.js                 enable(): starts three subsystems, each on its own 
 | `fluid-glass/theme/` | Desktop look (macOS ↔ Ubuntu switch), GTK theme sync for older apps |
 | `fluid-glass/login/` | Login screen: settings snapshot (`greeterSync.js`), the root sync script (`sync-gdm.sh`) |
 | `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, contrast sampling |
-| `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings |
+| `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings; `launchWindow/` holds the Applications window's grid, folders, drag and drop, and menus |
 | `fluid-glass/glass/desktop/`, `iconStyle/`, `rendering/`, `workers/` | Desktop widgets, icon styling, GPU pipelines, background workers |
 | `fluid-glass/topbar/` | Top bar: `widgets/` (menus, Control Center, Notification Center), `services/` (Wi-Fi, battery, weather, …), `compat/` (GNOME internals), `adapters/` (other extensions) |
-| `fluid-glass/dock/` | The dock |
+| `fluid-glass/dock/` | The dock; `settings/` is its settings store |
 | `fluid-glass/schemas/` | Settings (`fluid-glass`, `.topbar`, `.glass`, `.dock`) |
 | `fluid-glass/presets/` | Optional default settings (`install.sh --with-presets`) |
 | `tests/` | `run-all.sh` and everything it runs |
@@ -73,6 +73,12 @@ every surface and checks three things:
 
 | File | Lines | Possible split |
 |---|---|---|
-| `glass/surfaces/launchWindowManager.js` | ~3100 | window, category chips, grid, context menu and modal dialogs |
 | `topbar/widgets/ncWidgets.js` | ~1700 | one file per widget |
-| `glass/surfaces/quickSettingsManager.js`, `menuManager.js` | ~1500 each | already share `menuGlass.js`; the intro animations could move there too |
+| `glass/surfaces/quickSettingsManager.js`, `menuManager.js` | ~1450 each | already share `menuGlass.js`; the opening animations could move there too |
+| `topbar/widgets/controlCenter.js` | ~1500 | tiles, edit mode, layout |
+
+## Installing
+
+`./install.sh` installs the themes, icons, extension and login screen.
+`./install.sh --extension-only` keeps your current GTK theme and icons.
+`./install.sh --help` lists every option.

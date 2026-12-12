@@ -39,18 +39,6 @@ export class MenuManager extends MenuGlass {
     _animSignalId = 0;
     _destroySignalId = 0;
     _actorDestroyed = false;
-    _frameSyncId;
-
-    get _frameSlot() {
-        return { get: () => this._frameSyncId, set: (id) => { this._frameSyncId = id; } };
-    }
-
-    _frameSignalId = 0;
-
-    get _frameSignalSlot() {
-        return { get: () => this._frameSignalId, set: (id) => { this._frameSignalId = id; } };
-    }
-
     _glassExpand;
     _menuXoffset;
     _menuYoffset;

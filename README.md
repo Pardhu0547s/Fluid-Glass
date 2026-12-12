@@ -84,6 +84,11 @@ To leave the login screen as it is:
 ./install.sh --no-login-screen
 ```
 
+To install only the extension and login screen, keeping your current GTK theme and icons:
+```bash
+./install.sh --extension-only
+```
+
 Log out and back in after installing.
 
 ---
