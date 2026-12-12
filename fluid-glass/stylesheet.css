@@ -1186,8 +1186,8 @@
     -st-vfade-offset: 24px;
 }
 
-#lintelNotificationCenter .message-list,
-#lintelNotificationCenter .message-view {
+#fluidGlassNotificationCenter .message-list,
+#fluidGlassNotificationCenter .message-view {
     width: 345px;
     padding: 0;
     margin: 0;
@@ -1195,11 +1195,11 @@
     -st-vfade-offset: 24px;
 }
 
-#lintelNotificationCenter .message-notification-group {
+#fluidGlassNotificationCenter .message-notification-group {
     spacing: 8px;
 }
 
-#lintelNotificationCenter .message {
+#fluidGlassNotificationCenter .message {
     margin: 0 0 8px 0 !important;
     padding: 9px 10px 12px 12px;
     border-radius: 24px !important;
@@ -1209,8 +1209,8 @@
     transition-duration: 140ms;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message,
-#lintelNotificationCenter .message.fluid-glass-nc-dark {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message,
+#fluidGlassNotificationCenter .message.fluid-glass-nc-dark {
     color: rgba(255, 255, 255, 0.96) !important;
     background-color: transparent !important;
     border: none !important;
@@ -1218,8 +1218,8 @@
     box-shadow: none !important;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-light .message,
-#lintelNotificationCenter .message.fluid-glass-nc-light {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message,
+#fluidGlassNotificationCenter .message.fluid-glass-nc-light {
     color: #1d1d1f !important;
     background-color: transparent !important;
     border: none !important;
@@ -1227,72 +1227,72 @@
     box-shadow: none !important;
 }
 
-#lintelNotificationCenter .message:hover,
-#lintelNotificationCenter.fluid-glass-nc-dark .message:hover,
-#lintelNotificationCenter.fluid-glass-nc-light .message:hover {
+#fluidGlassNotificationCenter .message:hover,
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message:hover,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message:hover {
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
 }
 
-#lintelNotificationCenter .message:focus {
+#fluidGlassNotificationCenter .message:focus {
     border: none;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message:second-in-stack,
-#lintelNotificationCenter.fluid-glass-nc-dark .message:lower-in-stack,
-#lintelNotificationCenter.fluid-glass-nc-light .message:second-in-stack,
-#lintelNotificationCenter.fluid-glass-nc-light .message:lower-in-stack {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message:second-in-stack,
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message:lower-in-stack,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message:second-in-stack,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message:lower-in-stack {
     opacity: 0;
     background-color: transparent;
     border: none;
     box-shadow: none;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message.fluid-glass-nc-collapsed-stack-front,
-#lintelNotificationCenter.fluid-glass-nc-dark .message.fluid-glass-nc-collapsed-stack-front:hover,
-#lintelNotificationCenter.fluid-glass-nc-light .message.fluid-glass-nc-collapsed-stack-front,
-#lintelNotificationCenter.fluid-glass-nc-light .message.fluid-glass-nc-collapsed-stack-front:hover {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message.fluid-glass-nc-collapsed-stack-front,
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message.fluid-glass-nc-collapsed-stack-front:hover,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message.fluid-glass-nc-collapsed-stack-front,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message.fluid-glass-nc-collapsed-stack-front:hover {
     background-color: transparent;
     border: none;
     box-shadow: none;
 }
 
-#lintelNotificationCenter .message .message-header {
+#fluidGlassNotificationCenter .message .message-header {
     padding: 0 0 0 2px;
     spacing: 6px;
 }
 
-#lintelNotificationCenter .message .message-header .message-source-icon {
+#fluidGlassNotificationCenter .message .message-header .message-source-icon {
     icon-size: 14px;
 }
 
-#lintelNotificationCenter .message .message-header .message-header-content {
+#fluidGlassNotificationCenter .message .message-header .message-header-content {
     min-height: 20px;
     padding-bottom: 0;
     spacing: 6px;
     font-size: 8.25pt;
 }
 
-#lintelNotificationCenter .message .message-header .message-source-title {
+#fluidGlassNotificationCenter .message .message-header .message-source-title {
     font-weight: 600;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message .message-header,
-#lintelNotificationCenter.fluid-glass-nc-dark .message .message-header .event-time {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message .message-header,
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message .message-header .event-time {
     color: rgba(245, 245, 247, 0.72);
     font-feature-settings: "tnum";
 }
 
-#lintelNotificationCenter.fluid-glass-nc-light .message .message-header,
-#lintelNotificationCenter.fluid-glass-nc-light .message .message-header .event-time {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-header,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-header .event-time {
     color: rgba(29, 29, 31, 0.65);
     font-feature-settings: "tnum";
 }
 
-#lintelNotificationCenter .message .message-header .message-expand-button,
-#lintelNotificationCenter .message .message-header .message-close-button,
-#lintelNotificationCenter .message-notification-group .message-collapse-button {
+#fluidGlassNotificationCenter .message .message-header .message-expand-button,
+#fluidGlassNotificationCenter .message .message-header .message-close-button,
+#fluidGlassNotificationCenter .message-notification-group .message-collapse-button {
     width: 20px;
     height: 20px;
     min-width: 20px;
@@ -1305,59 +1305,59 @@
     transition-duration: 120ms;
 }
 
-#lintelNotificationCenter .message .message-header .message-expand-button StIcon,
-#lintelNotificationCenter .message .message-header .message-close-button StIcon,
-#lintelNotificationCenter .message-notification-group .message-collapse-button StIcon {
+#fluidGlassNotificationCenter .message .message-header .message-expand-button StIcon,
+#fluidGlassNotificationCenter .message .message-header .message-close-button StIcon,
+#fluidGlassNotificationCenter .message-notification-group .message-collapse-button StIcon {
     icon-size: 13px;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message .message-header .message-expand-button,
-#lintelNotificationCenter.fluid-glass-nc-dark .message .message-header .message-close-button,
-#lintelNotificationCenter.fluid-glass-nc-dark .message-notification-group .message-collapse-button {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message .message-header .message-expand-button,
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message .message-header .message-close-button,
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message-notification-group .message-collapse-button {
     color: rgba(255, 255, 255, 0.90);
     background-color: rgba(255, 255, 255, 0.14) !important;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-light .message .message-header .message-expand-button,
-#lintelNotificationCenter.fluid-glass-nc-light .message .message-header .message-close-button,
-#lintelNotificationCenter.fluid-glass-nc-light .message-notification-group .message-collapse-button {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-header .message-expand-button,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-header .message-close-button,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message-notification-group .message-collapse-button {
     color: rgba(0, 0, 0, 0.80);
     background-color: rgba(0, 0, 0, 0.08) !important;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message .message-header .message-expand-button:hover,
-#lintelNotificationCenter.fluid-glass-nc-dark .message .message-header .message-close-button:hover,
-#lintelNotificationCenter .message .message-header .message-close-button:hover {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message .message-header .message-expand-button:hover,
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message .message-header .message-close-button:hover,
+#fluidGlassNotificationCenter .message .message-header .message-close-button:hover {
     color: #ffffff;
     background-color: rgba(255, 255, 255, 0.28) !important;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-light .message .message-header .message-expand-button:hover,
-#lintelNotificationCenter.fluid-glass-nc-light .message .message-header .message-close-button:hover {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-header .message-expand-button:hover,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-header .message-close-button:hover {
     color: #000000;
     background-color: rgba(0, 0, 0, 0.16) !important;
 }
 
-#lintelNotificationCenter .message .message-header .message-close-button:active {
+#fluidGlassNotificationCenter .message .message-header .message-close-button:active {
     background-color: rgba(255, 255, 255, 0.38) !important;
 }
 
-#lintelNotificationCenter .message .message-box {
+#fluidGlassNotificationCenter .message .message-box {
     padding: 4px 0 0 0;
     margin: 0;
     spacing: 10px;
 }
 
-#lintelNotificationCenter .message .message-box:first-child {
+#fluidGlassNotificationCenter .message .message-box:first-child {
     margin-top: 0;
 }
 
-#lintelNotificationCenter .message .message-box .message-icon {
+#fluidGlassNotificationCenter .message .message-box .message-icon {
     icon-size: 32px;
     margin: 0;
 }
 
-#lintelNotificationCenter .message .message-box .message-icon.message-themed-icon {
+#fluidGlassNotificationCenter .message .message-box .message-icon.message-themed-icon {
     icon-size: 16px;
     min-width: 32px;
     min-height: 32px;
@@ -1365,38 +1365,38 @@
     background-color: transparent;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message .message-box .message-icon.message-themed-icon,
-#lintelNotificationCenter.fluid-glass-nc-light .message .message-box .message-icon.message-themed-icon {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message .message-box .message-icon.message-themed-icon,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-box .message-icon.message-themed-icon {
     background-color: transparent;
 }
 
-#lintelNotificationCenter .message .message-box .message-content {
+#fluidGlassNotificationCenter .message .message-box .message-content {
     spacing: 1px;
 }
 
-#lintelNotificationCenter .message .message-box .message-content .message-title {
+#fluidGlassNotificationCenter .message .message-box .message-content .message-title {
     font-size: 9.75pt;
     font-weight: 600;
 }
 
-#lintelNotificationCenter .message .message-body {
+#fluidGlassNotificationCenter .message .message-body {
     font-size: 9.75pt;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message .message-body {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message .message-body {
     color: rgba(255, 255, 255, 0.88);
 }
 
-#lintelNotificationCenter.fluid-glass-nc-light .message .message-body {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-body {
     color: rgba(0, 0, 0, 0.85);
 }
 
-#lintelNotificationCenter .message .message-action-bin {
+#fluidGlassNotificationCenter .message .message-action-bin {
     padding: 8px 0 0 0;
     spacing: 6px;
 }
 
-#lintelNotificationCenter .notification-button {
+#fluidGlassNotificationCenter .notification-button {
     min-height: 24px;
     padding: 3px 10px;
     border-radius: 999px;
@@ -1406,40 +1406,40 @@
     border: none;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .notification-button {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .notification-button {
     color: #ffffff;
     background-color: transparent;
     border: none;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-light .notification-button {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .notification-button {
     color: #000000;
     background-color: transparent;
     border: none;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .notification-button:hover,
-#lintelNotificationCenter.fluid-glass-nc-dark .notification-button:focus,
-#lintelNotificationCenter .notification-button:hover,
-#lintelNotificationCenter .notification-button:focus {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .notification-button:hover,
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .notification-button:focus,
+#fluidGlassNotificationCenter .notification-button:hover,
+#fluidGlassNotificationCenter .notification-button:focus {
     color: #ffffff;
     background-color: transparent;
     border: none;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-light .notification-button:hover,
-#lintelNotificationCenter.fluid-glass-nc-light .notification-button:focus {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .notification-button:hover,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .notification-button:focus {
     color: #000000;
     background-color: transparent;
     border: none;
 }
 
-#lintelNotificationCenter .message-notification-group .message-group-header {
+#fluidGlassNotificationCenter .message-notification-group .message-group-header {
     padding: 0 2px 2px 2px;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-dark .message-notification-group .message-group-header .message-group-title,
-#lintelNotificationCenter .message-notification-group .message-group-header .message-group-title {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message-notification-group .message-group-header .message-group-title,
+#fluidGlassNotificationCenter .message-notification-group .message-group-header .message-group-title {
     margin: 0;
     color: #ffffff;
     font-size: 11.25pt;
@@ -1447,7 +1447,7 @@
     text-shadow: none;
 }
 
-#lintelNotificationCenter.fluid-glass-nc-light .message-notification-group .message-group-header .message-group-title {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message-notification-group .message-group-header .message-group-title {
     margin: 0;
     color: #000000;
     font-size: 11.25pt;
@@ -1455,7 +1455,7 @@
     text-shadow: none;
 }
 
-#lintelNotificationCenter .message-notification-group .message-collapse-button {
+#fluidGlassNotificationCenter .message-notification-group .message-collapse-button {
     color: rgba(255, 255, 255, 0.90);
     background-color: transparent;
 }
@@ -2577,14 +2577,14 @@
 .fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-gauge-detail,
 .fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-system-rates,
 .fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-artist,
-#lintelNotificationCenter .message.fluid-glass-nc-light .message-header,
-#lintelNotificationCenter .message.fluid-glass-nc-light .message-header .event-time {
+#fluidGlassNotificationCenter .message.fluid-glass-nc-light .message-header,
+#fluidGlassNotificationCenter .message.fluid-glass-nc-light .message-header .event-time {
     color: rgba(29, 29, 31, 0.68);
     text-shadow: none;
 }
 
-#lintelNotificationCenter .message.fluid-glass-nc-light .message-body,
-#lintelNotificationCenter .message.fluid-glass-nc-light .notification-button,
+#fluidGlassNotificationCenter .message.fluid-glass-nc-light .message-body,
+#fluidGlassNotificationCenter .message.fluid-glass-nc-light .notification-button,
 .fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-control,
 .fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-play-icon {
     color: rgba(29, 29, 31, 0.88);

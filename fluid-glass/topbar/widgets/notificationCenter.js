@@ -151,7 +151,7 @@ export class FluidGlassNotificationCenter {
 
     _buildOverlay() {
         this._root = new St.Widget({
-            name: 'lintelNotificationCenterRoot',
+            name: 'fluidGlassNotificationCenterRoot',
             style_class: 'fluid-glass-notification-center-root',
             layout_manager: new Clutter.FixedLayout(),
             reactive: true,
@@ -166,7 +166,7 @@ export class FluidGlassNotificationCenter {
             this._adaptive?.stop(false);
         });
         this._column = new St.BoxLayout({
-            name: 'lintelNotificationCenter',
+            name: 'fluidGlassNotificationCenter',
             style_class: 'fluid-glass-notification-center',
             orientation: Clutter.Orientation.VERTICAL,
             reactive: true,
@@ -463,9 +463,9 @@ export class FluidGlassNotificationCenter {
         for (const slot of this._widgetRows.values()) {
             if (!slot.visible)
                 continue;
-            const card = slot._lintelWidget?.visible
-                ? slot._lintelWidget
-                : slot._lintelPlaceholder;
+            const card = slot._fgWidget?.visible
+                ? slot._fgWidget
+                : slot._fgPlaceholder;
             if (card && card.visible && this._isWithinScrollViewport(card))
                 targets.push(card);
         }
@@ -927,22 +927,22 @@ export class FluidGlassNotificationCenter {
         controls.add_child(pill);
         slot.add_child(controls);
 
-        slot._lintelWidget = widget;
-        slot._lintelControls = controls;
-        slot._lintelPlaceholder = placeholder;
+        slot._fgWidget = widget;
+        slot._fgControls = controls;
+        slot._fgPlaceholder = placeholder;
         widget.connectObject('notify::visible', () => this._syncSlot(slot), slot);
         return slot;
     }
 
     _syncSlot(slot) {
-        const widget = slot._lintelWidget;
-        slot._lintelControls.visible = this._editing;
-        slot._lintelPlaceholder.visible = this._editing && !widget.visible;
+        const widget = slot._fgWidget;
+        slot._fgControls.visible = this._editing;
+        slot._fgPlaceholder.visible = this._editing && !widget.visible;
         widget.reactive = !this._editing;
         slot.visible = this._editing || widget.visible;
 
         const pair = slot.get_parent();
-        if (pair?._lintelPair)
+        if (pair?._fgPair)
             pair.visible = pair.get_children().some(child => child.visible);
     }
 
@@ -973,7 +973,7 @@ export class FluidGlassNotificationCenter {
                     style_class: 'fluid-glass-nc-widget-pair',
                     x_expand: true,
                 });
-                pair._lintelPair = true;
+                pair._fgPair = true;
                 pair.add_child(slot);
                 this._widgetsBox.add_child(pair);
             }
@@ -1059,7 +1059,7 @@ export class FluidGlassNotificationCenter {
 
     _refreshWidgets() {
         for (const row of this._widgetRows.values())
-            row._lintelWidget.refresh?.();
+            row._fgWidget.refresh?.();
     }
 
     _onCapturedEvent(event) {

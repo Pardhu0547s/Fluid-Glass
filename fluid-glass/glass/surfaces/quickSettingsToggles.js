@@ -4,10 +4,10 @@ import GLib from 'gi://GLib';
 import Cogl from 'gi://Cogl';
 import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
-import { QS_MENU_TOGGLE_CLASS, offscreenFormat, paintNodeWithContext, setUniformVector, uniformDeclarations, safeRegisterClass } from './shellVersion.js';
-import { GlassActor, StageCopier, addBlit, createTarget, isPaintingView, RelaySet, localToStage } from './rendering/backdropGlass.js';
-import { configureSamplerLayer } from './rendering/pipelines.js';
-import { setTranslationIfChanged, setScaleIfChanged, isActorValid } from './actors.js';
+import { QS_MENU_TOGGLE_CLASS, offscreenFormat, paintNodeWithContext, setUniformVector, uniformDeclarations, safeRegisterClass } from '../shellVersion.js';
+import { GlassActor, StageCopier, addBlit, createTarget, isPaintingView, RelaySet, localToStage } from '../rendering/backdropGlass.js';
+import { configureSamplerLayer } from '../rendering/pipelines.js';
+import { setTranslationIfChanged, setScaleIfChanged, isActorValid } from '../actors.js';
 const TRANSPARENT_OVERRIDE = 'background-color: transparent !important;';
 
 function _withOverride(origStyle) {
@@ -304,7 +304,7 @@ export class ToggleStyles {
         const pill = this._readThemeBg(pod);
         if (pill && pill.a > 0.02)
             return false;
-        this._logger.log(`[Liquid Glass][toggle-color] releasing .quick-slider pod — theme no longer paints a pill ` +
+        this._logger.log(`[Fluid Glass][toggle-color] releasing .quick-slider pod — theme no longer paints a pill ` +
             `(bg=${JSON.stringify(pill)})`);
         if (entry.destroyId)
             pod.disconnect(entry.destroyId);
@@ -320,7 +320,7 @@ export class ToggleStyles {
         let wrapperBg = isHasMenu ? this._readThemeBg(pod) : null;
         let iconBgs = this._getToggleIconActors(pod !== primary ? primary : pod)
             .map(a => JSON.stringify(this._readThemeBg(a))).join(' ');
-        this._logger.log(`[Liquid Glass][toggle-color] pod class="${podCls}" isHasMenu=${isHasMenu} ` +
+        this._logger.log(`[Fluid Glass][toggle-color] pod class="${podCls}" isHasMenu=${isHasMenu} ` +
             `primary class="${primaryCls}" checked=${checked} ` +
             `primaryBg=${JSON.stringify(this._readThemeBg(primary))} ` +
             `wrapperBg=${wrapperBg ? JSON.stringify(wrapperBg) : 'n/a'} ` +

@@ -342,7 +342,7 @@ function _reportCapturePath(msg) {
     if (_capturePathLogged)
         return;
     _capturePathLogged = true;
-    utilsLog(`[Liquid Glass][contrast] ${msg}`);
+    utilsLog(`[Fluid Glass][contrast] ${msg}`);
 }
 
 let _readCtx = null;
@@ -1022,7 +1022,7 @@ export class AdaptiveTextColor {
             for (const [actor, color] of colors)
                 this._apply(actor, color, skip, batch);
         })
-            .catch(e => this._logger.error(`[Liquid Glass] ${this._label} text color update failed: ${e}`))
+            .catch(e => this._logger.error(`[Fluid Glass] ${this._label} text color update failed: ${e}`))
             .finally(() => { this._inFlight = false; });
     }
 
@@ -1038,7 +1038,7 @@ export class AdaptiveTextColor {
             for (const root of this._roots())
                 this._apply(root, color, true, batch);
         })
-            .catch(e => this._logger.error(`[Liquid Glass] ${this._label} text color update failed: ${e}`))
+            .catch(e => this._logger.error(`[Fluid Glass] ${this._label} text color update failed: ${e}`))
             .finally(() => { this._pending--; });
     }
 
@@ -1323,7 +1323,7 @@ export class AdaptiveClassContrast {
                 if (this._isPerElement())
                     this._scheduleUpdate(120);
             } catch (e) {
-                this._opts.logger?.error?.(`[Liquid Glass] ${this._opts.label ?? 'surface'} adaptive contrast init failed: ${e}`);
+                this._opts.logger?.error?.(`[Fluid Glass] ${this._opts.label ?? 'surface'} adaptive contrast init failed: ${e}`);
             } finally {
                 this._inFlight = false;
             }
@@ -1374,7 +1374,7 @@ export class AdaptiveClassContrast {
                     this._lastIsLight = anyLight;
             })
             .catch(e => {
-                this._opts.logger?.error?.(`[Liquid Glass] ${this._opts.label ?? 'surface'} adaptive contrast update failed: ${e}`);
+                this._opts.logger?.error?.(`[Fluid Glass] ${this._opts.label ?? 'surface'} adaptive contrast update failed: ${e}`);
             })
             .finally(() => {
                 this._inFlight = false;

@@ -50,10 +50,6 @@ export const CubicEaseOut = function (p) {
   return f * f * f + 1;
 };
 
-export const BounceEaseIn = function (p) {
-  return 1 - BounceEaseOut(1 - p);
-};
-
 export const BounceEaseOut = function (p) {
   if (p < 4 / 11) {
     return (121 * p * p) / 16;

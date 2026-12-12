@@ -5,7 +5,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {sanitizeFontFamily, sanitizeFontWeight} from './cssValues.js';
-import {resolveAccentColor} from '../distroColors.js';
+import {resolveAccentColor} from '../core/distroColors.js';
 import {
     captureBackdropStripSamples,
     decideUseDarkText,
@@ -140,7 +140,7 @@ export class ThemeManager {
             this.requestContrastUpdate(300);
         });
 
-        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'lintel']);
+        const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'fluid-glass']);
         GLib.mkdir_with_parents(dir, 0o755);
         this._file = Gio.File.new_for_path(GLib.build_filenamev([dir, FILE_NAME]));
 

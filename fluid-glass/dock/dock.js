@@ -21,7 +21,7 @@ import { AutoHide } from './autohide.js';
 import { Animator } from './animator.js';
 import { DockGlass } from './dockGlass.js';
 import { DockTooltip } from './dockTooltip.js';
-import { LaunchWindow } from '../glass/launchWindowManager.js';
+import { LaunchWindow } from '../glass/surfaces/launchWindowManager.js';
 import { isInRect, tempPath } from './utils.js';
 import { motionAllowed } from '../glass/animation.js';
 
@@ -262,23 +262,6 @@ export let Dock = GObject.registerClass(
       this.autohider._debounceCheckHide();
       this._debounceEndAnimation();
       return Clutter.EVENT_PROPAGATE;
-    }
-
-    _debouncedBeginAnimation() {
-      this.dash.opacity = 1;
-
-      if (!this._debounceBeginAnimateSeq) {
-        this._debounceBeginAnimateSeq = this.extension._loTimer.runDebounced(
-          () => {
-            this._beginAnimation();
-            this.autohider._debounceCheckHide();
-          },
-          400,
-          'debounceBeginAnimate'
-        );
-      } else {
-        this.extension._loTimer.runDebounced(this._debounceBeginAnimateSeq);
-      }
     }
 
     _onFocusWindow(evt) {

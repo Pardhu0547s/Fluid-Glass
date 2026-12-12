@@ -1,6 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {isGreeterProcess, isIconThemeInstalled} from './distroColors.js';
+import {isGreeterProcess, isIconThemeInstalled} from '../core/distroColors.js';
 
 export function findGtkThemeDir(themeName) {
     if (!themeName)
@@ -95,7 +95,7 @@ function syncGtk4CssVariant(themeName) {
     } catch (_e) {}
 }
 
-export class LegacyThemeSync {
+export class GtkThemeSync {
     constructor() {
         this._iface = null;
         this._signals = [];

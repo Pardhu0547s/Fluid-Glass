@@ -312,7 +312,7 @@ copy_extension_clean() {
       chmod 0644 "${dst}/greeter-prefs.json" || true
     fi
   fi
-  [[ -f "${dst}/sync-gdm.sh" ]] && chmod 0755 "${dst}/sync-gdm.sh" || true
+  [[ -f "${dst}/login/sync-gdm.sh" ]] && chmod 0755 "${dst}/login/sync-gdm.sh" || true
   if command -v glib-compile-schemas >/dev/null && [[ -d "${dst}/schemas" ]]; then
     glib-compile-schemas "${dst}/schemas/" || true
   fi
@@ -336,13 +336,13 @@ run_privileged_gdm_sync() {
 export_greeter_snapshot() {
   local ext_dir="$1"
   command -v gjs >/dev/null || return 0
-  [[ -f "${ext_dir}/greeterSync.js" && -d "${ext_dir}/schemas" ]] || return 0
+  [[ -f "${ext_dir}/login/greeterSync.js" && -d "${ext_dir}/schemas" ]] || return 0
   local tmp_js
   tmp_js="$(mktemp --suffix=.js)"
   cat > "${tmp_js}" <<EOF
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {exportGreeterSnapshot} from '${ext_dir// /%20}/greeterSync.js';
+import {exportGreeterSnapshot} from '${ext_dir// /%20}/login/greeterSync.js';
 
 const extDir = '${ext_dir}';
 const src = Gio.SettingsSchemaSource.new_from_directory(
@@ -360,7 +360,7 @@ exportGreeterSnapshot({
     topbarSettings: mk('org.gnome.shell.extensions.fluid-glass.topbar'),
 });
 EOF
-  sed -i "s|'${ext_dir// /%20}/greeterSync.js'|'file://${ext_dir// /%20}/greeterSync.js'|" "${tmp_js}"
+  sed -i "s|'${ext_dir// /%20}/login/greeterSync.js'|'file://${ext_dir// /%20}/login/greeterSync.js'|" "${tmp_js}"
   gjs -m "${tmp_js}" >/dev/null 2>&1 || true
   rm -f "${tmp_js}"
 }
@@ -434,10 +434,10 @@ if [[ "${REMOVE}" == "true" ]]; then
     info "Removed Fluid Glass extension from ${EXT_DEST}"
   fi
   rm -rf "${HOME}/.config/fluid-glass" 2>/dev/null || true
-  if [[ -f "${REPO_DIR}/fluid-glass/sync-gdm.sh" ]]; then
+  if [[ -f "${REPO_DIR}/fluid-glass/login/sync-gdm.sh" ]]; then
     if [[ "${EUID:-$(id -u)}" -eq 0 || "${SYNC_GDM}" == "true" ]]; then
       info "Removing Fluid Glass from GDM login screen"
-      run_privileged_gdm_sync "${REPO_DIR}/fluid-glass/sync-gdm.sh" --remove || true
+      run_privileged_gdm_sync "${REPO_DIR}/fluid-glass/login/sync-gdm.sh" --remove || true
     fi
   fi
   info "Done."
@@ -547,8 +547,8 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
     info "Backup saved to ${BACKUP_FILE}"
 
     info "Applying unified Fluid Glass default theme presets..."
-    [[ -f "${REPO_DIR}/fluid-glass/presets/lintel.dconf" ]] && dconf load /org/gnome/shell/extensions/fluid-glass/topbar/ < "${REPO_DIR}/fluid-glass/presets/lintel.dconf" || true
-    [[ -f "${REPO_DIR}/fluid-glass/presets/liquid-glass.dconf" ]] && dconf load /org/gnome/shell/extensions/fluid-glass/glass/ < "${REPO_DIR}/fluid-glass/presets/liquid-glass.dconf" || true
+    [[ -f "${REPO_DIR}/fluid-glass/presets/topbar.dconf" ]] && dconf load /org/gnome/shell/extensions/fluid-glass/topbar/ < "${REPO_DIR}/fluid-glass/presets/topbar.dconf" || true
+    [[ -f "${REPO_DIR}/fluid-glass/presets/glass.dconf" ]] && dconf load /org/gnome/shell/extensions/fluid-glass/glass/ < "${REPO_DIR}/fluid-glass/presets/glass.dconf" || true
     [[ -f "${REPO_DIR}/fluid-glass/presets/dock.dconf" ]] && dconf load /org/gnome/shell/extensions/fluid-glass/dock/ < "${REPO_DIR}/fluid-glass/presets/dock.dconf" || true
   fi
 
@@ -570,7 +570,7 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
     if [[ "${EUID:-$(id -u)}" -eq 0 && -n "${SUDO_USER:-}" ]]; then
       target_home="$(getent passwd "${SUDO_USER}" | cut -d: -f6 || printf '%s' "${HOME}")"
     fi
-    run_privileged_gdm_sync "${EXT_DEST}/sync-gdm.sh" \
+    run_privileged_gdm_sync "${EXT_DEST}/login/sync-gdm.sh" \
       --user-home "${target_home}" \
       --user-name "${target_user}" \
       --ext-src "${EXT_DEST}" \
@@ -585,7 +585,7 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
       if [[ -n "${target_user}" ]]; then
         target_home="$(getent passwd "${target_user}" | cut -d: -f6 || printf '%s' "${HOME}")"
       fi
-      bash "${EXT_DEST}/sync-gdm.sh" \
+      bash "${EXT_DEST}/login/sync-gdm.sh" \
         --user-home "${target_home}" \
         --user-name "${target_user}" \
         --ext-src "${EXT_DEST}" \

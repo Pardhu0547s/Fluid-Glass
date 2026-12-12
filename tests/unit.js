@@ -44,8 +44,8 @@ function freshSettings(id) {
 const ID = 'org.gnome.shell.extensions.fluid-glass';
 
 // ----------------------------------------------------------------- presets
-print('presets.js');
-const {PRESETS, GLASS_SURFACES, applyPreset, setOnAllSurfaces, isAutoAccent} = await load('presets.js');
+print('core/presets.js');
+const {PRESETS, GLASS_SURFACES, applyPreset, setOnAllSurfaces, isAutoAccent} = await load('core/presets.js');
 
 test('every preset id is unique and has material values', () => {
     eq(new Set(PRESETS.map(p => p.id)).size, PRESETS.length, 'unique ids');

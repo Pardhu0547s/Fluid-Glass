@@ -9,10 +9,10 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as DateMenu from 'resource:///org/gnome/shell/ui/dateMenu.js';
 import * as UnlockDialog from 'resource:///org/gnome/shell/ui/unlockDialog.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
-import {attachGlass, attachMultiRegionGlass} from './glassEffect.js';
-import {AdaptiveClassContrast} from './contrastSampler.js';
-import {isActorValid} from './actors.js';
-import {springIn} from './animation.js';
+import {attachGlass, attachMultiRegionGlass} from '../glassEffect.js';
+import {AdaptiveClassContrast} from '../contrastSampler.js';
+import {isActorValid} from '../actors.js';
+import {springIn} from '../animation.js';
 
 function findByStyleClass(root, className, out = []) {
     if (!root || !isActorValid(root))

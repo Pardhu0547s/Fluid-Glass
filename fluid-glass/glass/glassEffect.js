@@ -44,13 +44,7 @@ export function getDefaultSettings() {
             schema_id: 'org.gnome.shell.extensions.fluid-glass.glass',
         });
     } catch (_e) {
-        try {
-            _defaultSettings = new Gio.Settings({
-                schema_id: 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com',
-            });
-        } catch (_err) {
-            _defaultSettings = null;
-        }
+        _defaultSettings = null;
     }
     return _defaultSettings;
 }

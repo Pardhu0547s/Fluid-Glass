@@ -9,8 +9,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {_} from '../i18n.js';
 import {styleStatusMenu} from './statusMenu.js';
-import {PRESETS, applyPreset} from '../../presets.js';
-import {getDesktopLook, setDesktopLook} from '../../desktopLook.js';
+import {PRESETS, applyPreset} from '../../core/presets.js';
+import {getDesktopLook, setDesktopLook} from '../../theme/desktopLook.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 

@@ -354,7 +354,7 @@ export class DashManager {
         if (visibleW <= 1 || visibleH <= 1 || effOpacity <= 0) {
             if (this._lastHidden !== true) {
                 this._lastHidden = true;
-                this._logger.log(`[Liquid Glass][dock] hiding the glass: visible=(${visibleW.toFixed(1)}x${visibleH.toFixed(1)}) ` +
+                this._logger.log(`[Fluid Glass][dock] hiding the glass: visible=(${visibleW.toFixed(1)}x${visibleH.toFixed(1)}) ` +
                     `base=(${baseW.toFixed(1)}x${baseH.toFixed(1)}) abs=(${absX.toFixed(1)},${absY.toFixed(1)}) ` +
                     `monitor=(${monitor?.x},${monitor?.y},${monitor?.width}x${monitor?.height}) ` +
                     `margin=${this._marginValue}`);
@@ -365,7 +365,7 @@ export class DashManager {
         }
         if (this._lastHidden === true) {
             this._lastHidden = false;
-            this._logger.log('[Liquid Glass][dock] glass visible again');
+            this._logger.log('[Fluid Glass][dock] glass visible again');
         }
         if (!this.glass.visible)
             this.glass.show();
@@ -449,28 +449,6 @@ export class DashManager {
         let stableBaseW = tW + this._stableDeltaW;
         let stableBaseH = tH + this._stableDeltaH;
         return isMoving ? bounds : insetDockBounds(bounds, monitor, edges, marginValue, stableBaseW, stableBaseH);
-    }
-
-    _syncDockVisibility(bounds, monitor) {
-        const { absX, absY, baseW, baseH } = bounds;
-        const [visibleW, visibleH] = visibleDockSize(bounds, monitor);
-        if (visibleW <= 1 || visibleH <= 1) {
-            if (this._lastHidden !== true) {
-                this._lastHidden = true;
-                this._logger.log(`[Liquid Glass][dock] hiding the glass: visible=(${visibleW.toFixed(1)}x${visibleH.toFixed(1)}) ` +
-                    `base=(${baseW.toFixed(1)}x${baseH.toFixed(1)}) abs=(${absX.toFixed(1)},${absY.toFixed(1)}) ` +
-                    `monitor=(${monitor?.x},${monitor?.y},${monitor?.width}x${monitor?.height}) ` +
-                    `margin=${this._marginValue}`);
-            }
-            this.glass.opacity = 0;
-        }
-        else {
-            if (this._lastHidden === true) {
-                this._lastHidden = false;
-                this._logger.log('[Liquid Glass][dock] glass visible again');
-            }
-            this.glass.opacity = this._getEffectiveOpacity();
-        }
     }
 
     _syncDockGlass(bounds, monitor) {

@@ -1,22 +1,22 @@
-import './guard.js';
+import '../core/guard.js';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {UIManager} from './glass/uiManager.js';
-import {PanelMenuManager, ExtraDateMenuManager} from './glass/panelMenuManager.js';
-import {NotificationManager} from './glass/notificationManager.js';
-import {QuickSettingsManager} from './glass/quickSettingsManager.js';
-import {OsdManager} from './glass/osdManager.js';
-import {DialogManager} from './glass/dialogManager.js';
-import {DesktopLayer} from './glass/desktop/desktopLayer.js';
-import {Launcher} from './glass/launcherManager.js';
-import {IconStyler} from './glass/iconStyle/iconStyler.js';
-import {AppGridManager} from './glass/appGridManager.js';
-import {LaunchWindow} from './glass/launchWindowManager.js';
-import {Logger, setUtilsLogger} from './glass/logger.js';
-import {adaptiveColorTweener} from './glass/animation.js';
-import {trackViewPaints, untrackViewPaints} from './glass/rendering/backdropGlass.js';
-import {clearShaderSources} from './glass/rendering/pipelines.js';
+import {MenuManager} from './surfaces/menuManager.js';
+import {PanelMenuManager, ExtraDateMenuManager} from './surfaces/panelMenuManager.js';
+import {NotificationManager} from './surfaces/notificationManager.js';
+import {QuickSettingsManager} from './surfaces/quickSettingsManager.js';
+import {OsdManager} from './surfaces/osdManager.js';
+import {DialogManager} from './surfaces/dialogManager.js';
+import {DesktopLayer} from './desktop/desktopLayer.js';
+import {Launcher} from './surfaces/launcherManager.js';
+import {IconStyler} from './iconStyle/iconStyler.js';
+import {AppGridManager} from './surfaces/appGridManager.js';
+import {LaunchWindow} from './surfaces/launchWindowManager.js';
+import {Logger, setUtilsLogger} from './logger.js';
+import {adaptiveColorTweener} from './animation.js';
+import {trackViewPaints, untrackViewPaints} from './rendering/backdropGlass.js';
+import {clearShaderSources} from './rendering/pipelines.js';
 
 const QUICK_SETTINGS_DELAY_MS = 1500;
 
@@ -36,8 +36,8 @@ export class GlassEngine {
     const settings = this._settings;
     const logger = this._logger;
 
-    this._uiManager = new UIManager(path, settings, logger);
-    this._uiManager.setup();
+    this._menuManager = new MenuManager(path, settings, logger);
+    this._menuManager.setup();
 
     this._extraDateMenuManager = new ExtraDateMenuManager(path, settings, logger);
     this._extraDateMenuManager.setup();
@@ -104,8 +104,8 @@ export class GlassEngine {
     this._launcher = null;
 
 
-    this._uiManager?.cleanup();
-    this._uiManager = null;
+    this._menuManager?.cleanup();
+    this._menuManager = null;
 
     this._extraDateMenuManager?.cleanup();
     this._extraDateMenuManager = null;

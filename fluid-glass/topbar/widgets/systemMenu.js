@@ -19,7 +19,7 @@ import {
     isGreeterProcess,
     readGreeterPrefs,
     syncGreeterPrefs,
-} from '../../distroColors.js';
+} from '../../core/distroColors.js';
 
 const FALLBACK_LOGO = 'start-here-symbolic';
 
@@ -398,7 +398,7 @@ export const FluidGlassSystemMenu = GObject.registerClass({
     GTypeName: 'FluidGlass_SystemMenu',
 }, class FluidGlassSystemMenu extends PanelMenu.Button {
     _init(extension) {
-        super._init(0.0, _('Lintel System Menu'), false);
+        super._init(0.0, _('System Menu'), false);
 
         this._extension = extension;
         this._systemActions = SystemActions.getDefault();

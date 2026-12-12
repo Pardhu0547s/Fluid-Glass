@@ -1,15 +1,15 @@
 import { MenuGlass, SHADER_PADDING } from './menuGlass.js';
-import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, SwiftSpring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, motionAllowed } from './animation.js';
+import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, SwiftSpring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, motionAllowed } from '../animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
-import { BackdropGlass } from './rendering/backdropGlass.js';
-import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
-import { UnpickableWidget, ensureGlassAllocated, getAllocatedSize, isActorValid, resolveGlassOrigin } from './actors.js';
-import { MENU_NO_ANIMATION, accentColors } from './shellVersion.js';
+import { BackdropGlass } from '../rendering/backdropGlass.js';
+import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from '../contrastSampler.js';
+import { UnpickableWidget, ensureGlassAllocated, getAllocatedSize, isActorValid, resolveGlassOrigin } from '../actors.js';
+import { MENU_NO_ANIMATION, accentColors } from '../shellVersion.js';
 const TILE_OUTSET = 4;
 const TILE_RADIUS = 13;
 const TILED_MENU_CLASSES = ['fluid-glass-system-menu-content', 'fluid-glass-extra-status-menu-content'];
@@ -22,7 +22,7 @@ const MENU_MEASURE_STABLE_FRAMES = 3;
 let _quickSettingsHeight = 0;
 let _quickSettingsWaiting = null;
 
-export class UIManager extends MenuGlass {
+export class MenuManager extends MenuGlass {
     _enableKey;
     _keyPrefix;
     _label;
@@ -241,10 +241,10 @@ export class UIManager extends MenuGlass {
             }
             this._dynamicCssFile = Gio.File.new_for_path(filePath);
             theme.load_stylesheet(this._dynamicCssFile);
-            this._logger.log(`[Liquid Glass] [UIManager] System accent color applied: ${colorStr}`);
+            this._logger.log(`[Fluid Glass] [MenuManager] System accent color applied: ${colorStr}`);
         }
         catch (e) {
-            this._logger.error(`[Liquid Glass] [UIManager] Failed to apply system accent color: ${e}`);
+            this._logger.error(`[Fluid Glass] [MenuManager] Failed to apply system accent color: ${e}`);
         }
     }
 
@@ -649,7 +649,7 @@ export class UIManager extends MenuGlass {
             startSyncLoop(this._frameSignalSlot, this._frameSlot, {
                 alive: () => !!this.glass && this.targetActor.mapped,
                 honourFreeze: true,
-                errorTag: 'UIManager',
+                errorTag: 'MenuManager',
                 step: () => {
                     ensureGlassAllocated(this.glass);
                     this._syncGeometry();
@@ -1165,7 +1165,7 @@ export class UIManager extends MenuGlass {
             }
         })
             .catch(e => {
-            this._logger.error(`[Liquid Glass] Menu adaptive color update failed: ${e}`);
+            this._logger.error(`[Fluid Glass] Menu adaptive color update failed: ${e}`);
         })
             .finally(() => {
             unwatch();

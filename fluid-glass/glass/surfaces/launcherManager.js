@@ -7,12 +7,12 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
-import { BackdropGlass } from './rendering/backdropGlass.js';
-import { ContentLens } from './rendering/pipelines.js';
-import { ensureGlassAllocated, isActorValid } from './actors.js';
-import { startSyncLoop, stopStageLoop, hexToColorArray, RectTween, RectSpring, Spring, stepMenuSpring, motionAllowed } from './animation.js';
-import { AdaptiveTextColor, sanitizeColorPreference } from './contrastSampler.js';
-import { verticalBoxParams } from './shellVersion.js';
+import { BackdropGlass } from '../rendering/backdropGlass.js';
+import { ContentLens } from '../rendering/pipelines.js';
+import { ensureGlassAllocated, isActorValid } from '../actors.js';
+import { startSyncLoop, stopStageLoop, hexToColorArray, RectTween, RectSpring, Spring, stepMenuSpring, motionAllowed } from '../animation.js';
+import { AdaptiveTextColor, sanitizeColorPreference } from '../contrastSampler.js';
+import { verticalBoxParams } from '../shellVersion.js';
 const PINNED_EXTRA_WIDTH = 80;
 const SIDE_MARGIN = 16;
 const TOP = 0.2;
@@ -594,7 +594,7 @@ export class Launcher {
         if (provider)
             provider.activateResult(pin.id, []);
         else
-            this._logger.log(`[Liquid Glass] No search provider ${pin.provider} for pinned ${pin.id}`);
+            this._logger.log(`[Fluid Glass] No search provider ${pin.provider} for pinned ${pin.id}`);
     }
 
     _cancelSearch() {
@@ -661,7 +661,7 @@ export class Launcher {
         }
         catch (e) {
             if (!isCancelled(e))
-                this._logger.log(`[Liquid Glass] Search provider failed: ${e}`);
+                this._logger.log(`[Fluid Glass] Search provider failed: ${e}`);
         }
         if (cancellable.is_cancelled())
             return;
@@ -814,7 +814,7 @@ export class Launcher {
                 gicon = Gio.icon_new_for_string(pin.icon);
         }
         catch (e) {
-            this._logger.log(`[Liquid Glass] Pinned ${pin.id} has an unreadable icon: ${e}`);
+            this._logger.log(`[Fluid Glass] Pinned ${pin.id} has an unreadable icon: ${e}`);
         }
         return new St.Icon({ gicon: gicon ?? Gio.ThemedIcon.new('text-x-generic-symbolic'), icon_size: size });
     }

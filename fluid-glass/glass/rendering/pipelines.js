@@ -6,7 +6,7 @@ import { uniformDeclarations, setUniformVector, getUniformLocation, coglContext,
 export function splitShader(src, warn) {
     const match = src.match(/void\s+main\s*\(\s*\)\s*\{/);
     if (!match || match.index === undefined) {
-        warn?.('[Liquid Glass] void main() not found; treating entire source as decl.');
+        warn?.('[Fluid Glass] void main() not found; treating entire source as decl.');
         return { decl: src, body: '' };
     }
     const decl = src.substring(0, match.index);

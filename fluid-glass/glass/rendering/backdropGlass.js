@@ -51,12 +51,12 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         catch (e) {
             if (e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 return;
-            this._logger?.error(`[Liquid Glass] Failed to load shaders: ${e}`);
+            this._logger?.error(`[Fluid Glass] Failed to load shaders: ${e}`);
             return;
         }
         this._shadersLoaded = true;
         const elapsedMs = (GLib.get_monotonic_time() - start) / 1000;
-        this._logger?.log(`[Liquid Glass] shaders loaded in ${elapsedMs.toFixed(1)}ms`);
+        this._logger?.log(`[Fluid Glass] shaders loaded in ${elapsedMs.toFixed(1)}ms`);
         this._onShadersLoaded();
     }
 
@@ -601,7 +601,7 @@ export function createTarget(width, height, format = null, logger) {
         framebuffer.allocate();
     }
     catch (e) {
-        logger?.error(`[Liquid Glass] ${width}x${height} offscreen could not be allocated: ${e}`);
+        logger?.error(`[Fluid Glass] ${width}x${height} offscreen could not be allocated: ${e}`);
         return null;
     }
     return { texture, framebuffer };

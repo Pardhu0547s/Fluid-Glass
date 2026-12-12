@@ -104,7 +104,7 @@ export class IconStyler {
         this._shader.then(source => { this._shaderSource = source; }, () => { });
         this._shader.catch(e => {
             if (!(e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)))
-                this._logger.error(`[Liquid Glass] Could not read the icon shader: ${e}`);
+                this._logger.error(`[Fluid Glass] Could not read the icon shader: ${e}`);
         });
     }
 
@@ -415,7 +415,7 @@ export class IconStyler {
             this._applyMaps(icon, styled, maps, shader);
         }).catch(e => {
             if (!(e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)))
-                this._logger.log(`[Liquid Glass] Could not style the icon of ${styled.appId}: ${e}`);
+                this._logger.log(`[Fluid Glass] Could not style the icon of ${styled.appId}: ${e}`);
         });
     }
 
@@ -566,7 +566,7 @@ export class IconMaps {
                 catch (e) {
                     if (isCancelled(e))
                         return;
-                    this._logger.log(`[Liquid Glass] Could not make the glass icon of ${path}: ${e}`);
+                    this._logger.log(`[Fluid Glass] Could not make the glass icon of ${path}: ${e}`);
                 }
             }
         };
@@ -830,7 +830,7 @@ export const IconBackdrop = safeRegisterClass(class IconBackdrop extends Clutter
         }
         catch (e) {
             if (!(e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)))
-                this._params.logger.error(`[Liquid Glass] Failed to load the icon glass's shaders: ${e}`);
+                this._params.logger.error(`[Fluid Glass] Failed to load the icon glass's shaders: ${e}`);
             return;
         }
         this._loaded = true;

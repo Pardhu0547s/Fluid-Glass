@@ -5,8 +5,8 @@
 // apps is moved aside to ~/.config/fluid-glass-backup/gtk4-mac and moved back.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {isIconThemeInstalled} from './distroColors.js';
-import {findGtkThemeDir, updateGtkIni, updateGtk2Rc} from './legacyThemeSync.js';
+import {isIconThemeInstalled} from '../core/distroColors.js';
+import {findGtkThemeDir, updateGtkIni, updateGtk2Rc} from './gtkThemeSync.js';
 
 const GTK4_ITEMS = ['gtk.css', 'gtk-dark.css', 'gtk-light.css', 'assets', 'windows-assets'];
 const MAC_GTK = /^Fluid-Glass-(Dark|Light)$/i;

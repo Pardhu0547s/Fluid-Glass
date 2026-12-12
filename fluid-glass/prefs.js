@@ -4,10 +4,10 @@ import Gtk from 'gi://Gtk';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {getUserGreeterPrefsPath, resolveAccentColor} from './distroColors.js';
-import {exportGreeterSnapshot} from './greeterSync.js';
-import {PRESETS, applyPreset, setOnAllSurfaces} from './presets.js';
-import {getDesktopLook, setDesktopLook, isMacLookInstalled} from './desktopLook.js';
+import {getUserGreeterPrefsPath, resolveAccentColor} from './core/distroColors.js';
+import {exportGreeterSnapshot} from './login/greeterSync.js';
+import {PRESETS, applyPreset, setOnAllSurfaces} from './core/presets.js';
+import {getDesktopLook, setDesktopLook, isMacLookInstalled} from './theme/desktopLook.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
 
@@ -16,9 +16,6 @@ const SCHEMA_TOPBAR = 'org.gnome.shell.extensions.fluid-glass.topbar';
 const SCHEMA_GLASS = 'org.gnome.shell.extensions.fluid-glass.glass';
 const SCHEMA_DOCK = 'org.gnome.shell.extensions.fluid-glass.dock';
 
-const LEGACY_LINTEL = 'org.gnome.shell.extensions.lintel';
-const LEGACY_GLASS = 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com';
-const LEGACY_DOCK = 'org.gnome.shell.extensions.dash2dock-lite';
 
 const ACCENT_COLORS = [
     ['Auto (Distro Default)', 'auto'],
@@ -120,13 +117,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         return null;
     }
 
-    _safeGetSettings(schemaId, legacyId = null) {
-        let s = this._tryGetSettings(schemaId);
-        if (!s && legacyId)
-            s = this._tryGetSettings(legacyId);
-        return s;
-    }
-
     fillPreferencesWindow(window) {
         window.set_default_size(720, 780);
         window.set_search_enabled(true);
@@ -143,10 +133,10 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             this._installCss(display);
         }
 
-        this.sMaster = this._safeGetSettings(SCHEMA_MASTER);
-        this.sLintel = this._safeGetSettings(SCHEMA_TOPBAR, LEGACY_LINTEL);
-        this.sGlass = this._safeGetSettings(SCHEMA_GLASS, LEGACY_GLASS);
-        this.sDock = this._safeGetSettings(SCHEMA_DOCK, LEGACY_DOCK);
+        this.sMaster = this._tryGetSettings(SCHEMA_MASTER);
+        this.sTopbar = this._tryGetSettings(SCHEMA_TOPBAR);
+        this.sGlass = this._tryGetSettings(SCHEMA_GLASS);
+        this.sDock = this._tryGetSettings(SCHEMA_DOCK);
 
         this._syncLoginScreen();
         window.connect('close-request', () => {
@@ -403,7 +393,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         const updateAccentSubtitle = () => {
             const val = (this.sMaster?.get_string('accent-color') ?? 'auto').toLowerCase();
             if (val === 'auto' || val === '' || val === 'system') {
-                const resolved = resolveAccentColor(this.sMaster, this.sLintel);
+                const resolved = resolveAccentColor(this.sMaster, this.sTopbar);
                 rowAcc.set_subtitle(_('Auto: %s (matches OS / distro theme)').format(resolved));
             } else {
                 rowAcc.set_subtitle(_('Custom accent: %s').format(val));
@@ -412,8 +402,8 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         updateAccentSubtitle();
         if (this.sMaster)
             this.sMaster.connect('changed::accent-color', updateAccentSubtitle);
-        if (this.sLintel)
-            this.sLintel.connect('changed::system-menu-icon', updateAccentSubtitle);
+        if (this.sTopbar)
+            this.sTopbar.connect('changed::system-menu-icon', updateAccentSubtitle);
 
         const groupActions = new Adw.PreferencesGroup({title: _('Maintenance')});
         page.add(groupActions);
@@ -553,14 +543,14 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 this._switchRow(groupTargets, this.sGlass, key, title, subtitle);
         }
 
-        if (this.sLintel) {
+        if (this.sTopbar) {
             const groupMenu = new Adw.PreferencesGroup({
                 title: _('Top Bar Quick Adjust'),
                 description: _('Quick access menu in the top bar to adjust glass settings live'),
             });
             page.add(groupMenu);
 
-            this._switchRow(groupMenu, this.sLintel, 'show-fluid-glass-menu',
+            this._switchRow(groupMenu, this.sTopbar, 'show-fluid-glass-menu',
                 _('Show in Top Bar'),
                 _('Add a Fluid Glass status icon to the top bar with live sliders and presets'));
         }
@@ -574,7 +564,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         });
         window.add(page);
 
-        if (!this.sLintel)
+        if (!this.sTopbar)
             return;
 
         const groupCC = new Adw.PreferencesGroup({title: _('Control Center')});
@@ -585,13 +575,13 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             subtitle: _('Tahoe modules or the standard GNOME Quick Settings'),
             model: Gtk.StringList.new([_('Tahoe'), _('GNOME')]),
         });
-        modeRow.set_selected(this.sLintel.get_string('control-center-mode') === 'custom' ? 0 : 1);
+        modeRow.set_selected(this.sTopbar.get_string('control-center-mode') === 'custom' ? 0 : 1);
         modeRow.connect('notify::selected', () => {
-            this.sLintel.set_string('control-center-mode', modeRow.get_selected() === 0 ? 'custom' : 'native');
+            this.sTopbar.set_string('control-center-mode', modeRow.get_selected() === 0 ? 'custom' : 'native');
         });
         groupCC.add(modeRow);
 
-        const backGlassRow = this._switchRow(groupCC, this.sLintel, 'control-center-back-glass',
+        const backGlassRow = this._switchRow(groupCC, this.sTopbar, 'control-center-back-glass',
             _('Background Glass Card'),
             _('Wrap all modules in one frosted card instead of floating them'));
         const syncSensitive = () => {
@@ -819,41 +809,41 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         });
         window.add(page);
 
-        if (!this.sLintel)
+        if (!this.sTopbar)
             return;
 
         const groupBar = new Adw.PreferencesGroup({title: _('Layout')});
         page.add(groupBar);
-        this._switchRow(groupBar, this.sLintel, 'show-system-menu',
+        this._switchRow(groupBar, this.sTopbar, 'show-system-menu',
             _('System Logo Menu'), _('Logo menu on the far left'));
-        this._switchRow(groupBar, this.sLintel, 'show-active-app',
+        this._switchRow(groupBar, this.sTopbar, 'show-active-app',
             _('Active App Name'), _('Focused app title next to the logo'));
-        this._switchRow(groupBar, this.sLintel, 'notification-center-enabled',
+        this._switchRow(groupBar, this.sTopbar, 'notification-center-enabled',
             _('Notification Center'), _('Open widgets and notifications from the clock'));
-        this._switchRow(groupBar, this.sLintel, 'fullscreen-reveal',
+        this._switchRow(groupBar, this.sTopbar, 'fullscreen-reveal',
             _('Reveal in Fullscreen'), _('Show the bar when the pointer hits the top edge'));
 
         this._buildLogoIconPicker(page);
 
         const groupClock = new Adw.PreferencesGroup({title: _('Clock')});
         page.add(groupClock);
-        this._switchRow(groupClock, this.sLintel, 'clock-on-right',
+        this._switchRow(groupClock, this.sTopbar, 'clock-on-right',
             _('Clock on Right'), null);
-        if (this._hasKey(this.sLintel, 'notification-position')) {
+        if (this._hasKey(this.sTopbar, 'notification-position')) {
             const positions = [['center', _('Top Centre (like Ubuntu)')], ['right', _('Top Right, under the Clock')]];
             const positionRow = new Adw.ComboRow({
                 title: _('Notification Position'),
                 subtitle: _('Where notification banners appear'),
                 model: Gtk.StringList.new(positions.map(p => p[1])),
             });
-            positionRow.selected = Math.max(0, positions.findIndex(p => p[0] === this.sLintel.get_string('notification-position')));
+            positionRow.selected = Math.max(0, positions.findIndex(p => p[0] === this.sTopbar.get_string('notification-position')));
             positionRow.connect('notify::selected', row =>
-                this.sLintel.set_string('notification-position', positions[row.selected][0]));
+                this.sTopbar.set_string('notification-position', positions[row.selected][0]));
             groupClock.add(positionRow);
         }
-        this._switchRow(groupClock, this.sLintel, 'clock-show-weekday',
+        this._switchRow(groupClock, this.sTopbar, 'clock-show-weekday',
             _('Show Weekday'), null);
-        this._switchRow(groupClock, this.sLintel, 'clock-show-seconds',
+        this._switchRow(groupClock, this.sTopbar, 'clock-show-seconds',
             _('Show Seconds'), null);
     }
 
@@ -903,7 +893,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _buildLogoIconPicker(page) {
-        if (!this.sLintel)
+        if (!this.sTopbar)
             return;
 
         const groupLogo = new Adw.PreferencesGroup({
@@ -912,7 +902,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         });
         page.add(groupLogo);
 
-        const currentVal = this.sLintel.get_string('system-menu-icon');
+        const currentVal = this.sTopbar.get_string('system-menu-icon');
         const previewRow = new Adw.ActionRow({
             title: _('Current Logo'),
             subtitle: this._formatLogoSubtitle(currentVal),
@@ -931,7 +921,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             css_classes: ['flat'],
         });
         resetBtn.connect('clicked', () => {
-            this.sLintel.set_string('system-menu-icon', '');
+            this.sTopbar.set_string('system-menu-icon', '');
         });
         previewRow.add_suffix(resetBtn);
 
@@ -985,7 +975,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 btn.add_css_class('suggested-action');
 
             btn.connect('clicked', () => {
-                this.sLintel.set_string('system-menu-icon', distro.id);
+                this.sTopbar.set_string('system-menu-icon', distro.id);
             });
             allDistroButtons.set(distro.id, btn);
             symFlow.append(btn);
@@ -1033,7 +1023,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 btn.add_css_class('suggested-action');
 
             btn.connect('clicked', () => {
-                this.sLintel.set_string('system-menu-icon', distro.id);
+                this.sTopbar.set_string('system-menu-icon', distro.id);
             });
             allDistroButtons.set(distro.id, btn);
             colFlow.append(btn);
@@ -1047,15 +1037,15 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             text: currentVal,
         });
         customEntry.connect('apply', () => {
-            this.sLintel.set_string('system-menu-icon', customEntry.get_text().trim());
+            this.sTopbar.set_string('system-menu-icon', customEntry.get_text().trim());
         });
         customEntry.connect('entry-activated', () => {
-            this.sLintel.set_string('system-menu-icon', customEntry.get_text().trim());
+            this.sTopbar.set_string('system-menu-icon', customEntry.get_text().trim());
         });
         groupLogo.add(customEntry);
 
-        this.sLintel.connect('changed::system-menu-icon', () => {
-            const val = this.sLintel.get_string('system-menu-icon');
+        this.sTopbar.connect('changed::system-menu-icon', () => {
+            const val = this.sTopbar.get_string('system-menu-icon');
             this._syncLoginScreen();
             previewRow.set_subtitle(this._formatLogoSubtitle(val));
             this._updateLogoPreview(previewImg, val);
@@ -1125,7 +1115,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _applyPreset(presetId) {
-        applyPreset(presetId, {master: this.sMaster, glass: this.sGlass, topbar: this.sLintel});
+        applyPreset(presetId, {master: this.sMaster, glass: this.sGlass, topbar: this.sTopbar});
         this._syncLoginScreen();
     }
 
@@ -1140,7 +1130,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             return exportGreeterSnapshot({
                 masterSettings: this.sMaster,
                 glassSettings: this.sGlass,
-                topbarSettings: this.sLintel,
+                topbarSettings: this.sTopbar,
             });
         } catch (_e) {
             return false;
@@ -1150,7 +1140,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     _syncLoginScreenPrivileged(window, button) {
         const snapshotOk = this._syncLoginScreen();
         const extPath = this.dir.get_path();
-        const syncScript = GLib.build_filenamev([extPath, 'sync-gdm.sh']);
+        const syncScript = GLib.build_filenamev([extPath, 'login', 'sync-gdm.sh']);
 
         if (!GLib.file_test(syncScript, GLib.FileTest.EXISTS)) {
             if (window.add_toast) {

@@ -2,12 +2,12 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
-import { BackdropGlass } from './rendering/backdropGlass.js';
-import { isActorValid, ensureGlassAllocated, getTransformedRect, resolveMonitorGeometry, setClipIfChanged } from './actors.js';
-import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, springIn } from './animation.js';
-import { applyAdaptiveStyleMethods } from './adaptiveStyles.js';
-import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
-import { BANNER_TRANSPARENT_CLASS } from './shellVersion.js';
+import { BackdropGlass } from '../rendering/backdropGlass.js';
+import { isActorValid, ensureGlassAllocated, getTransformedRect, resolveMonitorGeometry, setClipIfChanged } from '../actors.js';
+import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, springIn } from '../animation.js';
+import { applyAdaptiveStyleMethods } from '../adaptiveStyles.js';
+import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from '../contrastSampler.js';
+import { BANNER_TRANSPARENT_CLASS } from '../shellVersion.js';
 const SHADER_PADDING = 20;
 
 export class NotificationManager {
@@ -170,7 +170,7 @@ export class NotificationManager {
             return;
         let bannerBin = this.tray._bannerBin;
         if (!bannerBin) {
-            this._logger.error('[Liquid Glass] _bannerBin is not found. GNOME internal structure might have changed.');
+            this._logger.error('[Fluid Glass] _bannerBin is not found. GNOME internal structure might have changed.');
             return;
         }
         this._isEffectActive = true;
@@ -544,7 +544,7 @@ export class NotificationManager {
                     this._applyAdaptiveColorMap(new Map(targets.map(actor => [actor, color])), true);
             })
                 .catch(e => {
-                this._logger.error(`[Liquid Glass] Notification adaptive color update failed: ${e}`);
+                this._logger.error(`[Fluid Glass] Notification adaptive color update failed: ${e}`);
             })
                 .finally(() => {
                 this._adaptiveInFlight = false;
@@ -562,7 +562,7 @@ export class NotificationManager {
             this._applyAdaptiveColorMap(colorMap);
         })
             .catch(e => {
-            this._logger.error(`[Liquid Glass] Notification adaptive color update failed: ${e}`);
+            this._logger.error(`[Fluid Glass] Notification adaptive color update failed: ${e}`);
         })
             .finally(() => {
             this._adaptiveInFlight = false;

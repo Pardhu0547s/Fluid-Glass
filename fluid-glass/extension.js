@@ -4,7 +4,7 @@
 // dock). Each subsystem is switched by a key
 // in the master schema and started/stopped through the same guarded path, so
 // a failure in one never prevents the others from loading or unloading.
-import './guard.js';
+import './core/guard.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Gio from 'gi://Gio';
@@ -12,17 +12,17 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {PanelController} from './topbar/panelController.js';
-import {GlassEngine} from './glassEngine.js';
+import {GlassEngine} from './glass/engine.js';
 import FluidGlassDockExt from './dock/extension.js';
 import {initGlassResources} from './glass/glassEffect.js';
-import {isGreeterProcess} from './distroColors.js';
+import {isGreeterProcess} from './core/distroColors.js';
 import {
     GreeterSyncWatcher,
     applyGreeterPrefsInGdm,
     resolveGreeterWallpaperStyle,
     resolveSessionShellStylesheet,
-} from './greeterSync.js';
-import {LegacyThemeSync} from './legacyThemeSync.js';
+} from './login/greeterSync.js';
+import {GtkThemeSync} from './theme/gtkThemeSync.js';
 
 const SCHEMA = 'org.gnome.shell.extensions.fluid-glass';
 const TAG = '[FluidGlass]';
@@ -120,7 +120,7 @@ export default class FluidGlassExtension extends Extension {
                 return w;
             });
             this._legacyThemeSync = guarded('starting the legacy theme sync', () => {
-                const t = new LegacyThemeSync();
+                const t = new GtkThemeSync();
                 t.enable();
                 return t;
             });

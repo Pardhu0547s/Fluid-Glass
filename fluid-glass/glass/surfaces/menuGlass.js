@@ -3,7 +3,7 @@
 // screen and its scale while opening.
 import St from 'gi://St';
 
-import { resolveMonitorGeometry, placeScreenGlass, applyGlassScale, GLASS_SHADOW_MAX_RADIUS } from './actors.js';
+import { resolveMonitorGeometry, placeScreenGlass, applyGlassScale, GLASS_SHADOW_MAX_RADIUS } from '../actors.js';
 
 // Room around the glass for its shadow and rim (px).
 export const SHADER_PADDING = 20;

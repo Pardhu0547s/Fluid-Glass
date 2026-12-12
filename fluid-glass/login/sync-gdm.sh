@@ -3,7 +3,7 @@ set -euo pipefail
 
 EXT_UUID="fluid-glass@pardhu0547s.github.io"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-EXT_SRC="${SCRIPT_DIR}"
+EXT_SRC="$(dirname "${SCRIPT_DIR}")"  # the extension folder this script is in
 USER_HOME=""
 USER_NAME=""
 PREFS_JSON=""
@@ -161,7 +161,7 @@ if [[ -z "${SYS_ROOT}" && "${EUID:-$(id -u)}" -eq 0 ]]; then
   chmod -R go-w "${SYS_EXT_DIR}"
 fi
 chmod -R a+rX "${SYS_EXT_DIR}"
-[[ -f "${SYS_EXT_DIR}/sync-gdm.sh" ]] && chmod 0755 "${SYS_EXT_DIR}/sync-gdm.sh" || true
+[[ -f "${SYS_EXT_DIR}/login/sync-gdm.sh" ]] && chmod 0755 "${SYS_EXT_DIR}/login/sync-gdm.sh" || true
 
 sync_dir_clean() {
   local s="$1" d="$2"
@@ -550,7 +550,7 @@ StartLimitBurst=20
 
 [Service]
 Type=oneshot
-ExecStart=/bin/bash ${SYS_EXT_DIR#"${SYS_ROOT}"}/sync-gdm.sh --prefs-only --user-name ${USER_NAME} --user-home ${USER_HOME} --prefs-json ${watched}
+ExecStart=/bin/bash ${SYS_EXT_DIR#"${SYS_ROOT}"}/login/sync-gdm.sh --prefs-only --user-name ${USER_NAME} --user-home ${USER_HOME} --prefs-json ${watched}
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=read-only

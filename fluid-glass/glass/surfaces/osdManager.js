@@ -2,12 +2,12 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
-import { BackdropGlass } from './rendering/backdropGlass.js';
-import { isActorValid, ensureGlassAllocated, setClipIfChanged, getTransformedRect } from './actors.js';
-import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from './contrastSampler.js';
-import { reportFrameLoopError } from './logger.js';
-import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, springIn } from './animation.js';
-import { applyAdaptiveStyleMethods } from './adaptiveStyles.js';
+import { BackdropGlass } from '../rendering/backdropGlass.js';
+import { isActorValid, ensureGlassAllocated, setClipIfChanged, getTransformedRect } from '../actors.js';
+import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from '../contrastSampler.js';
+import { reportFrameLoopError } from '../logger.js';
+import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, springIn } from '../animation.js';
+import { applyAdaptiveStyleMethods } from '../adaptiveStyles.js';
 const SHADER_PADDING = 20;
 
 export class OsdManager {
@@ -237,7 +237,7 @@ export class OsdManager {
     _setupOsdEffect(osdWindow) {
         const targetBox = osdWindow._hbox ?? null;
         if (!targetBox) {
-            this._logger.warn('[Liquid Glass] OSD UI container not found.');
+            this._logger.warn('[Fluid Glass] OSD UI container not found.');
             return;
         }
         targetBox.add_style_class_name('fluid-glass-transparent');
@@ -522,7 +522,7 @@ export class OsdManager {
             this._applyAdaptiveColorMap(colorMap, isFirst);
         })
             .catch(e => {
-            this._logger.error(`[Liquid Glass] OSD adaptive color update failed: ${e}`);
+            this._logger.error(`[Fluid Glass] OSD adaptive color update failed: ${e}`);
         })
             .finally(() => {
             this._adaptiveInFlight = false;

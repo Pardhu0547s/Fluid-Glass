@@ -9,7 +9,7 @@ import { MonitorGroup } from 'resource:///org/gnome/shell/ui/workspaceAnimation.
 import { isActorValid } from '../actors.js';
 import { addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop } from '../animation.js';
 import { MENU_ANIMATION, canCloneSource, resetHoverCursor, setHoverCursor } from '../shellVersion.js';
-import { UIManager } from '../uiManager.js';
+import { MenuManager } from '../surfaces/menuManager.js';
 import { WeatherWidget, EventsWidget, MediaWidget } from './widgets.js';
 import { parseAnchors, parsePositions, placeAtFraction, fractionOf, sanitizeAnchor, stackAt, stackColumns, snapMove, placeBeside, resizeRect } from './placement.js';
 import { GlassClock } from './clock.js';
@@ -148,7 +148,7 @@ export class DesktopLayer {
         this._menu = menu;
         this._menuManager = new PopupMenu.PopupMenuManager(container);
         this._menuManager.addMenu(menu);
-        this._menuGlass = new UIManager(this._path, this._settings, this._logger, { menu }, false, 'enable-extra-menu-glass', 'panel-menu', 'menu:desktop', false, 'desktop-widget-menu-animation');
+        this._menuGlass = new MenuManager(this._path, this._settings, this._logger, { menu }, false, 'enable-extra-menu-glass', 'panel-menu', 'menu:desktop', false, 'desktop-widget-menu-animation');
         this._menuGlass.setup();
         this._syncWorkspace();
     }

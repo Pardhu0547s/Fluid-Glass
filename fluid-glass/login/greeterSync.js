@@ -5,7 +5,7 @@ import {
     getUserGreeterPrefsPath,
     isGreeterProcess,
     readGreeterPrefs,
-} from './distroColors.js';
+} from '../core/distroColors.js';
 
 const SYSTEM_EXT_DIR = '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io';
 

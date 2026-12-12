@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Checks fluid-glass/sync-gdm.sh in a throwaway root: the full sync, the
+# Checks fluid-glass/login/sync-gdm.sh in a throwaway root: the full sync, the
 # automatic settings-only sync (a preset change reaches the login screen and
 # no code is copied) and --remove.
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SYNC="${REPO}/fluid-glass/sync-gdm.sh"
+SYNC="${REPO}/fluid-glass/login/sync-gdm.sh"
 UUID="fluid-glass@pardhu0547s.github.io"
 T="$(mktemp -d -t fluid-glass-gdm.XXXXXX)"
 trap 'rm -rf "${T}"' EXIT

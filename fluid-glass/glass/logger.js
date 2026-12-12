@@ -74,5 +74,5 @@ export function reportFrameLoopError(tag, e) {
         return;
     _frameLoopErrorLastLogged.set(tag, now);
     const stack = e instanceof Error && e.stack ? `\n${e.stack}` : '';
-    console.error(`[Liquid Glass] exception in ${tag} frame sync: ${e}${stack}`);
+    console.error(`[Fluid Glass] exception in ${tag} frame sync: ${e}${stack}`);
 }

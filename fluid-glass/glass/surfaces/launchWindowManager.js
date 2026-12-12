@@ -13,10 +13,10 @@ import * as OverviewControls from 'resource:///org/gnome/shell/ui/overviewContro
 import * as SwipeTracker from 'resource:///org/gnome/shell/ui/swipeTracker.js';
 import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import { BackdropGlass } from './rendering/backdropGlass.js';
-import { ensureGlassAllocated, isActorValid } from './actors.js';
-import { startSyncLoop, stopStageLoop, RectTween, Spring, stepMenuSpring, springIn, motionAllowed } from './animation.js';
-import { verticalBoxParams } from './shellVersion.js';
+import { BackdropGlass } from '../rendering/backdropGlass.js';
+import { ensureGlassAllocated, isActorValid } from '../actors.js';
+import { startSyncLoop, stopStageLoop, RectTween, Spring, stepMenuSpring, springIn, motionAllowed } from '../animation.js';
+import { verticalBoxParams } from '../shellVersion.js';
 
 const SHADER_PADDING = 20;
 const SHADOW_MARGIN = 60;

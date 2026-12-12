@@ -240,7 +240,7 @@ export class GlassClock {
             if (font !== this._font || text !== this._text)
                 return;
             if (!(e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)))
-                this._env.logger.error(`[Liquid Glass] Could not draw the clock's digits: ${e}`);
+                this._env.logger.error(`[Fluid Glass] Could not draw the clock's digits: ${e}`);
             if (text === this._text)
                 this._text = '';
             return;
@@ -343,7 +343,7 @@ export class DigitsSource {
 
     async make(request) {
         if (!this._local && !this._worker.available) {
-            this._logger.log('[Liquid Glass] The clock\'s digits are made in the shell');
+            this._logger.log('[Fluid Glass] The clock\'s digits are made in the shell');
             this._local = new DigitsMaker();
         }
         if (this._local)

@@ -679,7 +679,7 @@ export class ExtraTopBarManager {
             }
             catch (e) {
                 manager.cleanup();
-                this._logger.log(`[Liquid Glass] Could not attach glass to another top bar: ${e}`);
+                this._logger.log(`[Fluid Glass] Could not attach glass to another top bar: ${e}`);
                 continue;
             }
             this._bars.set(panel, manager);

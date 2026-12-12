@@ -1,13 +1,13 @@
 import { MenuGlass, SHADER_PADDING, INTRO_WAIT_FRAMES, BOXPOINTER_EASED } from './menuGlass.js';
 import { ToggleStyles, ToggleBackdropGlass } from './quickSettingsToggles.js';
-import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, ToggleIntro, adaptiveColorTweener, hexToColorArray, motionAllowed } from './animation.js';
+import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, ToggleIntro, adaptiveColorTweener, hexToColorArray, motionAllowed } from '../animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
-import { BackdropGlass } from './rendering/backdropGlass.js';
-import { StageContrastSampler, AdaptiveContrastConfig, AdaptiveClassContrast, sanitizeColorPreference } from './contrastSampler.js';
-import { LayoutOpaqueActor, ensureGlassAllocated, isActorValid, getAllocatedSize, getTransformedRect, placeScreenGlass, resolveGlassOrigin, GLASS_SHADOW_MAX_RADIUS, setPositionIfChanged, setScaleIfChanged } from './actors.js';
-import { MENU_NO_ANIMATION, QS_MENU_TOGGLE_CLASS } from './shellVersion.js';
+import { BackdropGlass } from '../rendering/backdropGlass.js';
+import { StageContrastSampler, AdaptiveContrastConfig, AdaptiveClassContrast, sanitizeColorPreference } from '../contrastSampler.js';
+import { LayoutOpaqueActor, ensureGlassAllocated, isActorValid, getAllocatedSize, getTransformedRect, placeScreenGlass, resolveGlassOrigin, GLASS_SHADOW_MAX_RADIUS, setPositionIfChanged, setScaleIfChanged } from '../actors.js';
+import { MENU_NO_ANIMATION, QS_MENU_TOGGLE_CLASS } from '../shellVersion.js';
 const SAMPLE_PER_ELEMENT = true;
 const BUTTON_ALPHA = 0.8;
 const INTRO_FIRST_STEP_S = 1 / 60;

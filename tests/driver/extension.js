@@ -368,8 +368,8 @@ async function runAudit() {
 
     // Fluid Glass launchers.
     const ext = Main.extensionManager.lookup(UUID);
-    const lwMod = await import(`file://${ext.path}/glass/launchWindowManager.js`);
-    const lcMod = await import(`file://${ext.path}/glass/launcherManager.js`);
+    const lwMod = await import(`file://${ext.path}/glass/surfaces/launchWindowManager.js`);
+    const lcMod = await import(`file://${ext.path}/glass/surfaces/launcherManager.js`);
     const lw = lwMod.LaunchWindow.instance;
     if (lw) {
         await measure('launcher:applications', () => Main.overview.showApps(), () => lw._root ?? null, async () => {});
@@ -791,7 +791,7 @@ async function runSuite() {
                 await sleep(300);
                 check(masterSettings.get_string('glass-preset') === id, `preset ${id} applied from top-bar menu`);
             }
-            const ps = await import(`file://${Main.extensionManager.lookup(UUID).path}/presets.js`);
+            const ps = await import(`file://${Main.extensionManager.lookup(UUID).path}/core/presets.js`);
             const neon = ps.PRESETS.find(p => p.id === 'electric-neon');
             check(Math.abs(glassSettings.get_double('menu-saturation') - neon.material.saturation) < 1e-6,
                 'top-bar menu and Settings use the same preset values');
@@ -819,7 +819,7 @@ async function runSuite() {
                 iface.set_string('color-scheme', 'prefer-dark');
                 iface.set_string('gtk-theme', 'Fluid-Glass-Dark');
                 await sleep(400);
-                const look = await import(`file://${Main.extensionManager.lookup(UUID).path}/desktopLook.js`);
+                const look = await import(`file://${Main.extensionManager.lookup(UUID).path}/theme/desktopLook.js`);
                 look.setDesktopLook('ubuntu');
                 await sleep(400);
                 const toUbuntu = /^(Yaru-dark|Adwaita)$/.test(iface.get_string('gtk-theme')) &&
