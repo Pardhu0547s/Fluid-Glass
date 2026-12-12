@@ -1,5 +1,3 @@
-'use strict';
-
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { trySpawnCommandLine } from './utils.js';
 
@@ -171,7 +169,7 @@ export const DockItemList = GObject.registerClass(
           this.dock._maybeBounce(this._target);
 
           trySpawnCommandLine(cmd).catch((err) => {
-            console.log(err);
+            console.warn(err);
           });
         });
       });

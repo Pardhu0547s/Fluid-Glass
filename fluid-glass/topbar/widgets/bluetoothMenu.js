@@ -16,7 +16,6 @@ export const FluidGlassBluetoothMenu = GObject.registerClass({
     GTypeName: 'FluidGlass_BluetoothMenu',
 }, class FluidGlassBluetoothMenu extends PanelMenu.Button {
     _init() {
-        console.log('[FluidGlass] Initializing FluidGlassBluetoothMenu...');
         super._init(0.5, _('Bluetooth'), false);
         this.add_style_class_name('fluid-glass-status-button');
 

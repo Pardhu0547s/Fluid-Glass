@@ -262,36 +262,6 @@
     width: 240px;
 }
 
-.fluid-glass-fg-slider-item {
-    padding: 3px 10px 4px 10px;
-}
-
-.fluid-glass-fg-slider-header {
-    spacing: 6px;
-    margin-bottom: 2px;
-}
-
-.fluid-glass-fg-slider-title {
-    font-size: 8.5pt;
-    font-weight: 500;
-    color: rgba(255, 255, 255, 0.85);
-}
-
-.fluid-glass-system-menu-content.fluid-glass-light .fluid-glass-fg-slider-title {
-    color: rgba(0, 0, 0, 0.85);
-}
-
-.fluid-glass-fg-slider-val {
-    font-size: 8pt;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.60);
-    font-feature-settings: "tnum";
-}
-
-.fluid-glass-system-menu-content.fluid-glass-light .fluid-glass-fg-slider-val {
-    color: rgba(0, 0, 0, 0.55);
-}
-
 .fluid-glass-fg-track {
     height: 14px;
     -barlevel-height: 5px;
@@ -1077,10 +1047,6 @@
 
 .fluid-glass-cc-gallery-item-box {
     spacing: 10px;
-}
-
-.fluid-glass-cc-gallery-icon {
-    icon-size: 16px;
 }
 
 .fluid-glass-cc-gallery-add {
@@ -5352,9 +5318,6 @@
 .workspace-animation {
     background-color: #0b0e14 !important;
 }
-
-
-
 
 .fluid-glass-tiles .popup-separator-menu-item {
     height: 18px !important;

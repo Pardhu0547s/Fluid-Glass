@@ -58,7 +58,6 @@ export class DialogManager {
 
         const shieldGroup = Main.layoutManager.screenShieldGroup;
         if (shieldGroup) {
-            console.log(`[FluidGlass] DialogManager.setup: watching screenShieldGroup (${shieldGroup.get_n_children?.() ?? 0} children)`);
             this._groupSignals.push([
                 shieldGroup,
                 shieldGroup.connect('child-added', (_g, child) => this._watchShieldTree(child)),
@@ -338,7 +337,6 @@ export class DialogManager {
             prevRadialEnabled,
             lightboxAddedClass,
         });
-        console.log(`[FluidGlass] DialogManager: attached modal dialog (${dialog.style_class ?? ''})`);
         return true;
     }
 
@@ -727,47 +725,12 @@ export class DialogManager {
             return Math.min(prefR, uw * 0.5, uh * 0.5);
         };
 
-        let loggedOnce = false;
-        opts.onSync = syncHandle => {
-            if (loggedOnce)
-                return;
-            loggedOnce = true;
-            const logTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => {
-                this._pendingIdles.delete(logTimerId);
-                const entry = this._shieldDialogs.get(dialog);
-                if (!entry || !syncHandle?.glass || !isActorValid(syncHandle.glass))
-                    return GLib.SOURCE_REMOVE;
-                try {
-                    const parentActor = syncHandle.glass.get_parent?.();
-                    const parentName = parentActor?.name ?? parentActor?.constructor?.name ?? 'unknown';
-                    const targets = this._collectTaggedTargets(dialog)
-                        .map(t => t.style_class ?? 'pill')
-                        .join(', ');
-                    const desc = syncHandle.glass.describe?.();
-                    console.log(
-                        `[FluidGlass] DialogManager: ${opts.owner} parent=${parentName} ` +
-                        `visible=${syncHandle.glass.visible} opacity=${syncHandle.glass.opacity} ` +
-                        `targets=[${targets}] desc=${JSON.stringify(desc)}`
-                    );
-                } catch (_e) {
-                }
-                return GLib.SOURCE_REMOVE;
-            });
-            this._pendingIdles.add(logTimerId);
-        };
-
         const handle = attachMultiRegionGlass(
             containerActor,
             () => this._collectTaggedTargets(dialog),
             opts
         );
 
-        const glassParent = handle.glass?.get_parent?.();
-        console.log(
-            `[FluidGlass] DialogManager: attached ${opts.owner} ` +
-            `(glassParent=${glassParent?.name ?? glassParent?.constructor?.name ?? 'unknown'}, ` +
-            `mapped=${containerActor.mapped})`
-        );
 
         const destroyIds = [
             [dialog, dialog.connect('destroy', () => this._detachShieldDialog(dialog))],

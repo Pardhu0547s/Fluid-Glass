@@ -24,7 +24,6 @@ export const BluetoothService = GObject.registerClass({
     Signals: {'changed': {}},
 }, class BluetoothService extends GObject.Object {
     _init() {
-        console.log('[FluidGlass] Initializing BluetoothService...');
         super._init();
 
         this._client = null;

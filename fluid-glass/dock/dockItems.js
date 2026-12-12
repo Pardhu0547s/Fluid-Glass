@@ -1,5 +1,3 @@
-'use strict';
-
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
@@ -215,7 +213,7 @@ export const DockIcon = GObject.registerClass(
           try {
             container.showLabel();
           } catch (err) {
-            console.log(err);
+            console.warn(err);
           }
         },
         'leave-event',
@@ -223,7 +221,7 @@ export const DockIcon = GObject.registerClass(
           try {
             container.hideLabel();
           } catch (err) {
-            console.log(err);
+            console.warn(err);
           }
         },
         'button-press-event',
@@ -267,7 +265,7 @@ export const DockItemContainer = GObject.registerClass(
           DesktopAppInfo =
             Shell.AppSystem.get_default().get_installed()[0].constructor;
         } catch (err) {
-          console.log(err);
+          console.warn(err);
         }
         Main.overview.fluidGlassDock.DesktopAppInfo = DesktopAppInfo;
       }
@@ -300,8 +298,7 @@ export const DockItemContainer = GObject.registerClass(
         this.setLabelText(desktopApp.get_name());
         dashIcon._default_icon_name = desktopApp.get_icon().get_names()[0];
       } catch (err) {
-        console.log(err);
-        console.log(params);
+        console.warn(err);
       }
 
       if (params.appinfo_filename) {

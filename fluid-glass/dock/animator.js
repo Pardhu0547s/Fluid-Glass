@@ -1,5 +1,3 @@
-'use strict';
-
 import St from 'gi://St';
 import Graphene from 'gi://Graphene';
 import Gio from 'gi://Gio';
@@ -102,7 +100,7 @@ export let Animator = class {
     let simulation = false;
 
     if (!dock.layout()) {
-      console.log('unable to layout()');
+      console.warn('fluid-glass dock: unable to lay out');
       return;
     }
 
@@ -1039,7 +1037,7 @@ export let Animator = class {
           container._label.opacity = 0;
         }
       } catch (err) {
-        console.log(err);
+        console.warn(err);
       }
     };
 
@@ -1067,7 +1065,7 @@ export let Animator = class {
               }
             }
           } catch (err) {
-            console.log(err);
+            console.warn(err);
           }
           translateDecor(container, appwell);
         },
@@ -1094,7 +1092,7 @@ export let Animator = class {
               }
             }
           } catch (err) {
-            console.log(err);
+            console.warn(err);
           }
           translateDecor(container, appwell);
         },
@@ -1126,7 +1124,7 @@ export let Animator = class {
             appwell.translation_x = 0;
             appwell.translation_y = 0;
           } catch (err) {
-            console.log(err);
+            console.warn(err);
           }
           translateDecor(container, appwell);
         },
@@ -1139,7 +1137,7 @@ export let Animator = class {
           try {
             appwell._bounce = false;
           } catch (err) {
-            console.log(err);
+            console.warn(err);
           }
         },
       },

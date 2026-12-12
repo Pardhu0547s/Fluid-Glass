@@ -1,5 +1,3 @@
-'use strict';
-
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { tempPath, execArg } from './utils.js';
 
@@ -537,7 +535,7 @@ export const Services = class {
       [this._downloadFiles, this._downloadFilesLength] =
         await this.checkRecentFilesInFolder(path);
     } catch (err) {
-      console.log(err);
+      console.warn(err);
     }
   }
 

@@ -20,7 +20,7 @@ import {
   gettext as _,
 } from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import { schemaId, SettingsKeys } from './preferences/keys.js';
+import { schemaId, SettingsKeys } from './settings/keys.js';
 
 const SERVICES_UPDATE_INTERVAL = 2500;
 
@@ -341,8 +341,6 @@ export default class FluidGlassDockExt extends Extension {
     this._addEvents();
     this._queryDisplay();
 
-    console.log('fluid-glass dock enabled');
-
     this._loTimer.runOnce(() => {
       this.startUp();
     }, 250);
@@ -389,7 +387,6 @@ export default class FluidGlassDockExt extends Extension {
     this.icon_theme = null;
 
     Main.overview.fluidGlassDock = null;
-    console.log('fluid-glass dock disabled');
   }
 
   animate(settings = {}) {
@@ -463,7 +460,7 @@ export default class FluidGlassDockExt extends Extension {
         const contents = await loadFile(fn_config);
         this._config = JSON.parse(contents);
       } catch (err) {
-        console.log(err);
+        console.warn(err);
       }
 
       {
@@ -502,7 +499,6 @@ export default class FluidGlassDockExt extends Extension {
             if (path.toLowerCase().endsWith('.svg')) {
               let file = Gio.File.new_for_path(`.config/fluid-glass-dock/${path}`);
               if (file.query_exists(null)) {
-                console.log(`loading icon ${file.get_path()}`);
                 this.icon_map_cache[k] = new Gio.FileIcon({ file: file });
               }
             }
@@ -516,14 +512,13 @@ export default class FluidGlassDockExt extends Extension {
             if (path.toLowerCase().endsWith('.svg')) {
               let file = Gio.File.new_for_path(`.config/fluid-glass-dock/${path}`);
               if (file.query_exists(null)) {
-                console.log(`loading icon ${file.get_path()}`);
                 this.app_map_cache[k] = new Gio.FileIcon({ file: file });
               }
             }
           });
         }
       } catch (err) {
-        console.log(err);
+        console.warn(err);
       }
     }
 
@@ -560,7 +555,7 @@ export default class FluidGlassDockExt extends Extension {
         this
       );
     } catch (err) {
-      console.log(err);
+      console.warn(err);
       this._interfaceSettings = null;
     }
 
@@ -1014,7 +1009,7 @@ export default class FluidGlassDockExt extends Extension {
       try {
         scheme = this._interfaceSettings.get_string('color-scheme') || 'light';
       } catch (err) {
-        console.log(err);
+        console.warn(err);
       }
     } else if (Main.panel?.has_style_pseudo_class?.('dark')) {
       return 'dark';

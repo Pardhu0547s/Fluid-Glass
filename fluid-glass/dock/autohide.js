@@ -1,5 +1,3 @@
-'use strict';
-
 import Meta from 'gi://Meta';
 
 import { DockPosition } from './dock.js';
@@ -21,7 +19,6 @@ export let AutoHide = class {
     this._enabled = true;
     this._shown = true;
     this._dwell = 0;
-    console.log('autohide enabled');
   }
 
   disable() {
@@ -41,8 +38,6 @@ export let AutoHide = class {
         this._untrack(w);
       }
     });
-
-    console.log('autohide disabled');
   }
 
   _getScaleFactor() {

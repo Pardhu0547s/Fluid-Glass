@@ -119,7 +119,7 @@ export default class FluidGlassExtension extends Extension {
                 w.enable();
                 return w;
             });
-            this._legacyThemeSync = guarded('starting the legacy theme sync', () => {
+            this._gtkThemeSync = guarded('starting the GTK theme sync', () => {
                 const t = new GtkThemeSync();
                 t.enable();
                 return t;
@@ -213,8 +213,8 @@ export default class FluidGlassExtension extends Extension {
             });
             this._appliedSessionStylesheet = null;
         }
-        guarded('stopping the legacy theme sync', () => this._legacyThemeSync?.disable());
-        this._legacyThemeSync = null;
+        guarded('stopping the GTK theme sync', () => this._gtkThemeSync?.disable());
+        this._gtkThemeSync = null;
         guarded('stopping the login screen sync', () => this._greeterSync?.disable());
         this._greeterSync = null;
         this._master = null;

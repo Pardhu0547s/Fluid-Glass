@@ -1,5 +1,3 @@
-'use strict';
-
 export const Linear = {
   easeNone: (t, b, c, d) => {
     return (c * t) / d + b;

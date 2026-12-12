@@ -1,11 +1,9 @@
-'use strict';
-
-import { PrefKeys } from './prefKeys.js';
+import { SettingsKeyStore } from './settingsKeys.js';
 
 export const schemaId = 'org.gnome.shell.extensions.fluid-glass.dock';
 
 export const SettingsKeys = (patch) => {
-  let settingsKeys = new PrefKeys(patch);
+  let settingsKeys = new SettingsKeyStore(patch);
   settingsKeys.setKeys({
     'experimental-features': {
       default_value: false,
