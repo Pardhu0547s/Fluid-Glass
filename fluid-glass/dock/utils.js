@@ -3,37 +3,15 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
-const pointer_wrapper = {
-  get_position: () => {
-    let [px, py] = global.get_pointer();
-    return [{}, px, py];
-  },
-  warp: (screen, x, y) => {
-    screen.simulated_pointer = [x, y];
-  },
-};
-
 export const tempPath = (path) => {
   let uuid = GLib.get_user_name();
   return `/tmp/${uuid}-${path}`;
-};
-
-export const getPointer = () => {
-  return pointer_wrapper;
-};
-
-export const warpPointer = (pointer, x, y, extension) => {
-  pointer.warp(extension, x, y);
 };
 
 export const get_distance_sqr = (pos1, pos2) => {
   let a = pos1[0] - pos2[0];
   let b = pos1[1] - pos2[1];
   return a * a + b * b;
-};
-
-export const get_distance = (pos1, pos2) => {
-  return Math.sqrt(get_distance_sqr(pos1, pos2));
 };
 
 export const isOverlapRect = (r1, r2) => {

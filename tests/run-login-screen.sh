@@ -26,7 +26,8 @@ cp -r "${REPO}/tests/login-driver" "${EXT}/${DRIVER}"
 # The settings snapshot sync-gdm.sh gives the login screen, with a wallpaper.
 wp="$(ls /usr/share/backgrounds/*.{png,jpg} 2>/dev/null | head -1)"
 mkdir -p "${XDG_CONFIG_HOME}/fluid-glass"
-printf '{"wallpaper-path": "%s"}\n' "${wp}" > "${XDG_CONFIG_HOME}/fluid-glass/greeter-prefs.json"
+# Dark Glass off and a menu tint, as the user's preset would set them.
+printf '{"wallpaper-path": "%s", "schemas": {"glass": {"glass-dark": "false", "menu-tint-strength": "0.27"}}}\n' "${wp}" > "${XDG_CONFIG_HOME}/fluid-glass/greeter-prefs.json"
 
 LOG="${SANDBOX}/shell.log"
 dbus-run-session -- bash -c "

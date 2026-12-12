@@ -261,24 +261,3 @@ export function fetchForecast(session, provider, location, unit, language,
     return fetch(session, location, unit, language, cancellable);
 }
 
-export async function searchCities(session, query, language, cancellable = null) {
-    const name = query.trim();
-    if (name.length < 2)
-        return [];
-    const data = await _fetchJson(session,
-        'https://geocoding-api.open-meteo.com/v1/search' +
-        `?name=${_escape(name)}&count=8&language=${_escape(language)}&format=json`,
-        cancellable);
-
-    return (data.results ?? []).map(result => ({
-        name: result.name ?? '',
-        detail: [result.admin1, result.country]
-            .filter((part, i, parts) =>
-                part && part !== result.name && parts.indexOf(part) === i)
-            .join(', '),
-        latitude: result.latitude,
-        longitude: result.longitude,
-        timezone: result.timezone ?? '',
-    })).filter(city => city.name &&
-        Number.isFinite(city.latitude) && Number.isFinite(city.longitude));
-}

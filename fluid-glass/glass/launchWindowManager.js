@@ -16,7 +16,6 @@ import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extensi
 import { BackdropGlass } from './rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from './actors.js';
 import { startSyncLoop, stopStageLoop, RectTween, Spring, stepMenuSpring, springIn, motionAllowed } from './animation.js';
-import {reportError} from '../report.js';
 import { verticalBoxParams } from './shellVersion.js';
 
 const SHADER_PADDING = 20;

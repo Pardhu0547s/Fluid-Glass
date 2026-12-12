@@ -24,8 +24,6 @@ import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
 import {motionAllowed} from '../../glass/animation.js';
 
-const CLEAR_THEME_STYLE = 'background: transparent !important; background-color: transparent !important; background-gradient-direction: none !important; border: none !important; box-shadow: none !important;';
-
 const COLUMN_WIDTH = 345;
 const SCREEN_INSET = 15;
 const TOP_INSET = 50;

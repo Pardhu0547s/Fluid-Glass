@@ -55,14 +55,6 @@ export function lerpColorAt(start, startAlpha, target, targetAlpha, progress) {
 
 let _adaptiveColorMode = 'cross-fade';
 
-export function setAdaptiveColorMode(mode) {
-    _adaptiveColorMode = mode === 'rgb-lerp' ? 'rgb-lerp' : 'cross-fade';
-}
-
-export function getAdaptiveColorMode() {
-    return _adaptiveColorMode;
-}
-
 export function resolveCrossFade(start, target) {
     return _adaptiveColorMode === 'cross-fade' && shouldCrossFadeColors(start, target);
 }
@@ -153,10 +145,6 @@ export const adaptiveColorTweener = new AdaptiveColorTweener();
 export const SAME_FRAME_WINDOW_US = 4000;
 let _frameSyncFrozen = false;
 
-export function setFrameSyncFrozen(frozen) {
-    _frameSyncFrozen = !!frozen;
-}
-
 export function isFrameSyncFrozen() {
     return _frameSyncFrozen;
 }
@@ -169,28 +157,6 @@ export function removeBeforeRedraw(id) {
     if (!id)
         return;
     global.compositor.get_laters().remove(id);
-}
-
-export function startLaterLoop(slot, loop) {
-    if (slot.get() !== 0)
-        return false;
-    const tick = () => {
-        slot.set(0);
-        if (!loop.alive())
-            return GLib.SOURCE_REMOVE;
-        slot.set(addBeforeRedraw(tick));
-        if (loop.honourFreeze && isFrameSyncFrozen())
-            return GLib.SOURCE_REMOVE;
-        try {
-            loop.step();
-        }
-        catch (e) {
-            reportFrameLoopError(loop.errorTag, e);
-        }
-        return GLib.SOURCE_REMOVE;
-    };
-    slot.set(addBeforeRedraw(tick));
-    return true;
 }
 
 export function stopLaterLoop(slot) {

@@ -574,7 +574,9 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
       --user-home "${target_home}" \
       --user-name "${target_user}" \
       --ext-src "${EXT_DEST}" \
-      --prefs-json "${target_home}/.config/fluid-glass/greeter-prefs.json"
+      --prefs-json "${target_home}/.config/fluid-glass/greeter-prefs.json" \
+      --auto-sync
+    info "The login screen now follows your Fluid Glass settings automatically"
   elif [[ "${SYNC_GDM}" == "auto" ]]; then
     if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
       info "Synchronizing Fluid Glass to GDM login screen"

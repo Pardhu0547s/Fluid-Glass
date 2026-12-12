@@ -38,12 +38,6 @@ export const FluidGlassMenu = GObject.registerClass({
         }
 
         try {
-            this._dockSettings = extension?.getSettings?.('org.gnome.shell.extensions.fluid-glass.dock') ?? null;
-        } catch (_e) {
-            this._dockSettings = null;
-        }
-
-        try {
             this._topbarSettings = extension?.getSettings?.('org.gnome.shell.extensions.fluid-glass.topbar') ?? null;
         } catch (_e) {
             this._topbarSettings = null;
@@ -108,7 +102,6 @@ export const FluidGlassMenu = GObject.registerClass({
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._presetItems = new Map();
-        this._dockPositionItems = new Map();
         const activePreset = this._masterSettings?.get_string('glass-preset') ?? 'tahoe-crystal';
         this._presetSub = new PopupMenu.PopupSubMenuMenuItem(_('Preset'));
         this._presetSub.add_style_class_name('fluid-glass-preset-row');
@@ -211,10 +204,8 @@ export const FluidGlassMenu = GObject.registerClass({
         }
         this._settingsIds = [];
         this._presetItems?.clear();
-        this._dockPositionItems?.clear();
         this._glassSettings = null;
         this._masterSettings = null;
-        this._dockSettings = null;
         this._topbarSettings = null;
         this._extension = null;
     }

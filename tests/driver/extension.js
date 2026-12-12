@@ -1,6 +1,7 @@
 // Scripted end-to-end test for Fluid Glass, run inside a headless GNOME Shell
 // by tests/run-headless.sh. Every result is logged with an [FG-TEST] prefix.
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
@@ -28,6 +29,12 @@ const sleep = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAUL
 let failures = 0;
 let suiteStarted = false; // disabling Fluid Glass re-enables this driver
 const CONTROL = GLib.getenv('FG_TEST_CONTROL') === '1';
+// Whether a widget still exists (touching a destroyed one logs an error).
+const _toString = GObject.Object.prototype.toString;
+function alive(a) {
+    return Boolean(a) && a instanceof GObject.Object && !/\((DISPOSED|FINALIZED)\)/.test(_toString.call(a));
+}
+
 function check(cond, what) {
     if (cond) {
         log('PASS', what);
@@ -146,7 +153,7 @@ async function measure(name, open, getActor, close) {
     }
     for (let i = 0; i < 30; i++) {
         actor ??= getActor();
-        if (actor && actor.mapped) {
+        if (alive(actor) && actor.mapped) {
             wasShown = true;
             const inside = walk(actor).filter(a => a.mapped).slice(0, 400);
             const all = [...chain(actor), ...inside];
@@ -218,7 +225,7 @@ async function measure(name, open, getActor, close) {
         }));
     }
     const shot = GLib.getenv('FG_TEST_SHOTS');
-    if (shot && actor && actor.mapped) {
+    if (shot && alive(actor) && actor.mapped) {
         const base = `${shot}/audit-${name.replace(/[^a-z0-9]+/gi, '-')}`;
         await screenshot(`${base}.png`);
         // Same picture without the text, to measure what the text sits on.
@@ -233,7 +240,7 @@ async function measure(name, open, getActor, close) {
         labels.forEach(l => { l.opacity = 0; });
         await sleep(60);
         await screenshot(`${base}.bg.png`);
-        labels.forEach((l, i) => { l.opacity = saved[i]; });
+        labels.forEach((l, i) => { if (alive(l)) l.opacity = saved[i]; });
         log('INFO', `LABELS ${name} ${JSON.stringify(info)}`);
     }
     log('INFO', `AUDIT ${name.padEnd(28)} glass=${seen.size ? `yes(${seen.size})` : 'NO '} motion=${motion}${lag === null ? '' : ` lag=${lag.toFixed(1)}px`} blur=${[...seen].map(g => `${g._renderer?.blur?.radius ?? '?'}`).join('/')} tint=${[...seen].map(g => (g._renderer?._baseTint ?? -1).toFixed?.(2)).join('/')}`);
@@ -318,7 +325,7 @@ async function runAudit() {
     await measure('workspace-switcher', () => {
         wsPopup = new WorkspaceSwitcherPopup.WorkspaceSwitcherPopup();
         wsPopup.display(global.workspace_manager.get_active_workspace_index());
-    }, () => wsPopup, () => wsPopup?.destroy());
+    }, () => (alive(wsPopup) ? wsPopup : null), () => alive(wsPopup) && wsPopup.destroy());
 
     // Fluid Glass launchers.
     const ext = Main.extensionManager.lookup(UUID);
@@ -355,7 +362,7 @@ async function runAudit() {
                 // No modifier mask: GNOME then keeps it up for a moment
                 // instead of closing it at once (no key is really held).
                 switcher.show(false, 'switch-applications', 0);
-            }, () => switcher, () => switcher?.destroy());
+            }, () => (alive(switcher) ? switcher : null), () => alive(switcher) && switcher.destroy());
             await measure('window-menu', () => {
                 const r = win.get_frame_rect();
                 Main.wm._windowMenuManager.showWindowMenuForWindow(win, 0, {x: r.x + 40, y: r.y + 10, width: 1, height: 1});

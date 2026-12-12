@@ -13,7 +13,6 @@ import {attachGlass, attachMultiRegionGlass} from './glassEffect.js';
 import {AdaptiveClassContrast} from './contrastSampler.js';
 import {isActorValid} from './actors.js';
 import {springIn} from './animation.js';
-import {reportError} from '../report.js';
 
 function findByStyleClass(root, className, out = []) {
     if (!root || !isActorValid(root))

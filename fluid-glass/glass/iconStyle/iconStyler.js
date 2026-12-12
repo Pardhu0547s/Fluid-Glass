@@ -474,8 +474,6 @@ export class IconStyler {
 
 const MAP_VERSION = 10;
 const MAX_WORKERS = 4;
-const IDLE_DELAY_MS = 1500;
-
 function loadFile(file, cancellable) {
     return new Promise((resolve, reject) => {
         file.load_contents_async(cancellable, (_f, res) => {

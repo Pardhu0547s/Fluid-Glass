@@ -41,6 +41,9 @@ run "bash -n" bash -c "for f in '${REPO}'/*.sh '${EXT}'/pack.sh '${REPO}'/tests/
 step "Unit tests"
 run "unit tests" env GSETTINGS_BACKEND=memory gjs -m "${REPO}/tests/unit.js"
 
+step "Login screen sync (sync-gdm.sh in a throwaway root)"
+run "login screen sync" "${REPO}/tests/run-gdm-sync.sh"
+
 step "Extension package contains everything it imports"
 package_check() {
     cp -r "${EXT}" "${TMP}/pkg-src"

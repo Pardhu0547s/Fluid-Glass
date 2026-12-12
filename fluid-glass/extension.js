@@ -107,6 +107,8 @@ export default class FluidGlassExtension extends Extension {
                 masterSettings: this._master,
                 glassSettings: this._glassSettings,
                 topbarSettings: this._topbarSettings,
+                // GNOME's session mode already says this is the login screen.
+                allowNonGreeterForTest: true,
                 onIconsUpdated: () => St.TextureCache.get_default()?.rescan_icon_theme?.(),
             }));
         } else if (!Main.sessionMode?.isLocked) {

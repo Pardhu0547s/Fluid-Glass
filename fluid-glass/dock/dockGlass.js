@@ -250,7 +250,8 @@ export class DashManager {
         glass.setLiveGeometryHook(() => this._syncGlassGeometryLive());
         glass.show();
         let frameTick = () => {
-            if (!this._isEffectActive || !this.glass || !this.targetActor.mapped)
+            // The dock is rebuilt when its settings change; never touch the old one.
+            if (!this._isEffectActive || !this.glass || !isActorValid(this.targetActor) || !this.targetActor.mapped)
                 return;
             if (isFrameSyncFrozen())
                 return;

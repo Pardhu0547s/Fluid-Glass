@@ -64,10 +64,6 @@ export function utilsLog(msg) {
     _utilsLogger?.log(msg);
 }
 
-export function diagnosticLog(msg) {
-    console.log(msg);
-}
-
 const _frameLoopErrorLastLogged = new Map();
 const FRAME_LOOP_ERROR_LOG_INTERVAL_MS = 5000;
 

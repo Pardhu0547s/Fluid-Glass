@@ -9,6 +9,9 @@ USER_NAME=""
 PREFS_JSON=""
 SYS_ROOT=""
 REMOVE="false"
+PREFS_ONLY="false"
+SYNCED_ICONS=()
+AUTO_SYNC="false"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -24,6 +27,15 @@ while [[ $# -gt 0 ]]; do
       SYS_ROOT="${2:-}"; shift 2 ;;
     --remove)
       REMOVE="true"; shift ;;
+    --prefs-only)
+      # Settings only (used by the automatic sync): no extension code,
+      # themes or icons are copied.
+      PREFS_ONLY="true"; shift ;;
+    --auto-sync)
+      # Also install a system service that re-runs --prefs-only whenever
+      # the user's settings snapshot changes, so the login screen always
+      # matches their preset.
+      AUTO_SYNC="true"; shift ;;
     *)
       shift ;;
   esac
@@ -69,7 +81,23 @@ compile_gdm_dconf() {
   fi
 }
 
+SYSTEMD_DIR="${SYS_ROOT}/etc/systemd/system"
+AUTO_UNIT="fluid-glass-login-sync"
+
+remove_auto_sync() {
+  if [[ -f "${SYSTEMD_DIR}/${AUTO_UNIT}.path" || -f "${SYSTEMD_DIR}/${AUTO_UNIT}.service" ]]; then
+    if [[ -z "${SYS_ROOT}" ]] && command -v systemctl >/dev/null 2>&1; then
+      systemctl disable --now "${AUTO_UNIT}.path" >/dev/null 2>&1 || true
+    fi
+    rm -f "${SYSTEMD_DIR}/${AUTO_UNIT}.path" "${SYSTEMD_DIR}/${AUTO_UNIT}.service"
+    if [[ -z "${SYS_ROOT}" ]] && command -v systemctl >/dev/null 2>&1; then
+      systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+  fi
+}
+
 if [[ "${REMOVE}" == "true" ]]; then
+  remove_auto_sync
   rm -f "${DCONF_GDM_FILE}"
   rm -rf "${SYS_EXT_DIR}"
   compile_gdm_dconf
@@ -87,6 +115,12 @@ if [[ -z "${PREFS_JSON}" ]]; then
   fi
 fi
 
+if [[ "${PREFS_ONLY}" == "true" && ! -d "${SYS_EXT_DIR}" ]]; then
+  echo "Fluid Glass is not on the login screen yet; run ./install.sh first." >&2
+  exit 1
+fi
+
+if [[ "${PREFS_ONLY}" != "true" ]]; then
 mkdir -p "${SYS_EXT_DIR}"
 SRC_REAL="$(realpath "${EXT_SRC}" 2>/dev/null || printf '%s' "${EXT_SRC}")"
 DST_REAL="$(realpath "${SYS_EXT_DIR}" 2>/dev/null || printf '%s' "${SYS_EXT_DIR}")"
@@ -120,6 +154,11 @@ fi
 
 if command -v glib-compile-schemas >/dev/null 2>&1 && [[ -d "${SYS_EXT_DIR}/schemas" ]]; then
   glib-compile-schemas "${SYS_EXT_DIR}/schemas/" || true
+fi
+# The login screen runs this code, so only root may change it.
+if [[ -z "${SYS_ROOT}" && "${EUID:-$(id -u)}" -eq 0 ]]; then
+  chown -R root:root "${SYS_EXT_DIR}"
+  chmod -R go-w "${SYS_EXT_DIR}"
 fi
 chmod -R a+rX "${SYS_EXT_DIR}"
 [[ -f "${SYS_EXT_DIR}/sync-gdm.sh" ]] && chmod 0755 "${SYS_EXT_DIR}/sync-gdm.sh" || true
@@ -179,7 +218,6 @@ PY
 fi
 
 mkdir -p "${SYS_ICONS_DIR}"
-SYNCED_ICONS=()
 for iname in MacTahoe MacTahoe-dark MacTahoe-light "${EXTRA_ICON_THEMES[@]}"; do
   # Names come from a user-writable file; never let one escape the icons dir.
   [[ "${iname}" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || continue
@@ -196,6 +234,8 @@ for iname in MacTahoe MacTahoe-dark MacTahoe-light "${EXTRA_ICON_THEMES[@]}"; do
     break
   done
 done
+
+fi  # PREFS_ONLY
 
 mkdir -p "${DCONF_GDM_DIR}" "${DCONF_PROFILE_DIR}"
 
@@ -487,6 +527,40 @@ elif ! grep -qx 'system-db:gdm' "${GDM_PROFILE_FILE}"; then
 fi
 
 compile_gdm_dconf
+
+if [[ "${AUTO_SYNC}" == "true" && -n "${USER_NAME}" && -n "${USER_HOME}" ]]; then
+  watched="${USER_HOME}/.config/fluid-glass/greeter-prefs.json"
+  mkdir -p "${SYSTEMD_DIR}"
+  cat > "${SYSTEMD_DIR}/${AUTO_UNIT}.path" <<UNIT
+[Unit]
+Description=Keep the Fluid Glass login screen in step with ${USER_NAME}'s settings
+
+[Path]
+PathChanged=${watched}
+Unit=${AUTO_UNIT}.service
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  cat > "${SYSTEMD_DIR}/${AUTO_UNIT}.service" <<UNIT
+[Unit]
+Description=Copy ${USER_NAME}'s Fluid Glass settings to the login screen
+StartLimitIntervalSec=60
+StartLimitBurst=20
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash ${SYS_EXT_DIR#"${SYS_ROOT}"}/sync-gdm.sh --prefs-only --user-name ${USER_NAME} --user-home ${USER_HOME} --prefs-json ${watched}
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+UNIT
+  chmod 0644 "${SYSTEMD_DIR}/${AUTO_UNIT}.path" "${SYSTEMD_DIR}/${AUTO_UNIT}.service"
+  if [[ -z "${SYS_ROOT}" ]] && command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable --now "${AUTO_UNIT}.path" >/dev/null 2>&1 || true
+  fi
+fi
 
 if [[ -z "${SYS_ROOT}" ]] && command -v restorecon >/dev/null 2>&1; then
   restorecon -RF "${SYS_EXT_DIR}" "${DCONF_PROFILE_DIR}/gdm" "${DCONF_GDM_DIR}" "${DCONF_DB_DIR}/gdm" 2>/dev/null || true

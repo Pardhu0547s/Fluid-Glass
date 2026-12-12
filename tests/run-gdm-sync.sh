@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Checks fluid-glass/sync-gdm.sh in a throwaway root: the full sync, the
+# automatic settings-only sync (a preset change reaches the login screen and
+# no code is copied) and --remove.
+set -uo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SYNC="${REPO}/fluid-glass/sync-gdm.sh"
+UUID="fluid-glass@pardhu0547s.github.io"
+T="$(mktemp -d -t fluid-glass-gdm.XXXXXX)"
+trap 'rm -rf "${T}"' EXIT
+R="${T}/root"; H="${T}/home"; mkdir -p "${R}" "${H}/.config/fluid-glass"
+fail=0
+ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
+prefs() { printf '{"schemas": {"master": {"glass-preset": "%s"}, "glass": {"glass-dark": "%s"}}}\n' "$1" "$2" > "${H}/.config/fluid-glass/greeter-prefs.json"; }
+
+prefs "'tahoe-crystal'" false
+bash "${SYNC}" --sys-root "${R}" --user-name "$(id -un)" --user-home "${H}" --ext-src "${REPO}/fluid-glass" --auto-sync >/dev/null 2>&1
+KEYS="${R}/etc/dconf/db/gdm.d/99-fluid-glass"
+ok "full sync copies the extension" "[[ -f '${R}/usr/share/gnome-shell/extensions/${UUID}/extension.js' ]]"
+ok "full sync writes the settings" "grep -qx \"glass-preset='tahoe-crystal'\" '${KEYS}' && grep -qx 'glass-dark=false' '${KEYS}'"
+ok "automatic sync service installed" "grep -q -- '--prefs-only' '${R}/etc/systemd/system/fluid-glass-login-sync.service' && grep -q 'PathChanged=${H}/.config/fluid-glass/greeter-prefs.json' '${R}/etc/systemd/system/fluid-glass-login-sync.path'"
+
+touch "${R}/usr/share/gnome-shell/extensions/${UUID}/marker"
+prefs "'deep-frosted'" true
+bash "${SYNC}" --sys-root "${R}" --user-name "$(id -un)" --user-home "${H}" --prefs-only --prefs-json "${H}/.config/fluid-glass/greeter-prefs.json" >/dev/null 2>&1
+ok "a preset change reaches the login screen" "grep -qx \"glass-preset='deep-frosted'\" '${KEYS}' && grep -qx 'glass-dark=true' '${KEYS}'"
+ok "settings-only sync leaves the code alone" "[[ -f '${R}/usr/share/gnome-shell/extensions/${UUID}/marker' ]]"
+
+bash "${SYNC}" --sys-root "${R}" --remove >/dev/null 2>&1
+ok "--remove takes it all away" "[[ ! -e '${KEYS}' && ! -e '${R}/usr/share/gnome-shell/extensions/${UUID}' && ! -e '${R}/etc/systemd/system/fluid-glass-login-sync.path' ]]"
+exit "${fail}"

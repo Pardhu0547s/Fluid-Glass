@@ -74,14 +74,6 @@ export function windowMayCover(actor, rect) {
 
 let _diffWritesEnabled = true;
 
-export function setDiffWritesEnabled(enabled) {
-    _diffWritesEnabled = !!enabled;
-}
-
-export function isDiffWritesEnabled() {
-    return _diffWritesEnabled;
-}
-
 const _lastWritten = new WeakMap();
 
 function writeIfChanged(actor, setter, values, write) {

@@ -620,10 +620,6 @@ let paintSignalIds = [];
 let sceneSignalPairs = [];
 let _sceneGeneration = 0;
 
-export function bumpSceneGeneration() {
-    _sceneGeneration++;
-}
-
 export function trackViewPaints() {
     paintSignalIds = [
         global.stage.connect('before-paint', (_stage, view) => {
