@@ -5364,3 +5364,13 @@
 .fluid-glass-tiles .popup-separator-menu-item .popup-separator-menu-item-separator {
     background-color: transparent !important;
 }
+
+/* Fluid Glass menu: the current preset, shown on the "Preset" row. */
+.fluid-glass-preset-value {
+    color: rgba(255, 255, 255, 0.6);
+    margin-right: 6px;
+}
+
+.fluid-glass-light .fluid-glass-preset-value {
+    color: rgba(0, 0, 0, 0.55);
+}

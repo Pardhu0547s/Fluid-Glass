@@ -6,84 +6,13 @@ import St from 'gi://St';
 
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {_} from '../i18n.js';
 import {styleStatusMenu} from './statusMenu.js';
-import {PRESETS, applyPreset, setOnAllSurfaces} from '../../presets.js';
+import {PRESETS, applyPreset} from '../../presets.js';
 import {getDesktopLook, setDesktopLook} from '../../desktopLook.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-class SliderItem extends PopupMenu.PopupBaseMenuItem {
-    static {
-        GObject.registerClass(this);
-    }
-
-    _init(title, min, max, initialValue, formatFn, onValueChanged) {
-        super._init({
-            activate: false,
-            hover: false,
-            can_focus: false,
-            style_class: 'fluid-glass-fg-slider-item',
-        });
-
-        this._min = min;
-        this._max = max;
-        this._formatFn = formatFn;
-        this._onValueChanged = onValueChanged;
-        this._updating = false;
-
-        const box = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            x_expand: true,
-            x_align: Clutter.ActorAlign.FILL,
-        });
-
-        const header = new St.BoxLayout({
-            orientation: Clutter.Orientation.HORIZONTAL,
-            x_expand: true,
-            style_class: 'fluid-glass-fg-slider-header',
-        });
-
-        const label = new St.Label({
-            text: title,
-            x_expand: true,
-            style_class: 'fluid-glass-fg-slider-title',
-        });
-        this._valLabel = new St.Label({
-            text: formatFn(initialValue),
-            style_class: 'fluid-glass-fg-slider-val',
-        });
-        header.add_child(label);
-        header.add_child(this._valLabel);
-        box.add_child(header);
-
-        const norm = (initialValue - min) / (max - min);
-        this._slider = new Slider.Slider(Math.max(0, Math.min(1, norm)));
-        this._slider.add_style_class_name('fluid-glass-fg-track');
-        this._slider.x_expand = true;
-        this._slider.x_align = Clutter.ActorAlign.FILL;
-
-        this._slider.connect('notify::value', () => {
-            if (this._updating)
-                return;
-            const currentVal = this._min + this._slider.value * (this._max - this._min);
-            this._valLabel.text = this._formatFn(currentVal);
-            this._onValueChanged(currentVal);
-        });
-
-        box.add_child(this._slider);
-        this.add_child(box);
-    }
-
-    setValue(val) {
-        this._updating = true;
-        const norm = (val - this._min) / (this._max - this._min);
-        this._slider.value = Math.max(0, Math.min(1, norm));
-        this._valLabel.text = this._formatFn(val);
-        this._updating = false;
-    }
-}
 
 export const FluidGlassMenu = GObject.registerClass({
     GTypeName: 'FluidGlass_Menu',
@@ -161,7 +90,7 @@ export const FluidGlassMenu = GObject.registerClass({
         this.menu.addMenuItem(this._tilesToggle);
 
         // Desktop look: Mac (Fluid Glass GTK theme, MacTahoe icons) or Ubuntu (Yaru).
-        this._macLookToggle = new PopupMenu.PopupSwitchMenuItem(_('macOS Look (off: Ubuntu)'),
+        this._macLookToggle = new PopupMenu.PopupSwitchMenuItem(_('macOS Look'),
             getDesktopLook() === 'mac');
         this._macLookToggle.add_style_class_name('fluid-glass-status-toggle');
         this._macLookToggle.connect('toggled', (_item, state) => {
@@ -173,113 +102,33 @@ export const FluidGlassMenu = GObject.registerClass({
             }
         });
         this.menu.addMenuItem(this._macLookToggle);
-        const matHeader = new PopupMenu.PopupMenuItem(_('Material Adjustments'), {
-            reactive: false,
-            can_focus: false,
-        });
-        matHeader.add_style_class_name('fluid-glass-status-section-title');
-        this.menu.addMenuItem(matHeader);
 
-        const currentBlur = this._glassSettings?.get_int('dock-blur-radius') ?? 0;
-        this._blurSlider = new SliderItem(
-            _('Blur Radius'),
-            0, 32,
-            currentBlur,
-            v => `${Math.round(v)}px`,
-            v => {
-                const val = Math.round(v);
-                setOnAllSurfaces(this._glassSettings, 'blur-radius', val);
-            }
-        );
-        this.menu.addMenuItem(this._blurSlider);
-
-        const currentTint = this._glassSettings?.get_double('dock-tint-strength') || 0.12;
-        this._tintSlider = new SliderItem(
-            _('Tint Strength'),
-            0, 0.35,
-            currentTint,
-            v => `${Math.round(v * 100)}%`,
-            v => {
-                const val = Number(v.toFixed(2));
-                setOnAllSurfaces(this._glassSettings, 'tint-strength', val);
-            }
-        );
-        this.menu.addMenuItem(this._tintSlider);
-
-        const currentSat = this._glassSettings?.get_double('dock-saturation') || 1.5;
-        this._satSlider = new SliderItem(
-            _('Saturation'),
-            1.0, 2.0,
-            currentSat,
-            v => `${v.toFixed(2)}×`,
-            v => {
-                const val = Number(v.toFixed(2));
-                setOnAllSurfaces(this._glassSettings, 'saturation', val);
-            }
-        );
-        this.menu.addMenuItem(this._satSlider);
-
-        const currentFrost = this._glassSettings?.get_double('glass-menu-frost') ?? 0.0;
-        this._frostSlider = new SliderItem(
-            _('Menu Frost'),
-            0, 1,
-            currentFrost,
-            v => `${Math.round(v * 100)}%`,
-            v => this._glassSettings?.set_double('glass-menu-frost', Number(v.toFixed(2)))
-        );
-        this.menu.addMenuItem(this._frostSlider);
-
+        // Kept short: the sliders, dock position and everything else are in
+        // Fluid Glass Settings.
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-        const presetHeader = new PopupMenu.PopupMenuItem(_('Presets'), {
-            reactive: false,
-            can_focus: false,
-        });
-        presetHeader.add_style_class_name('fluid-glass-status-section-title');
-        this.menu.addMenuItem(presetHeader);
 
         this._presetItems = new Map();
+        this._dockPositionItems = new Map();
         const activePreset = this._masterSettings?.get_string('glass-preset') ?? 'tahoe-crystal';
-
+        this._presetSub = new PopupMenu.PopupSubMenuMenuItem(_('Preset'));
+        this._presetSub.add_style_class_name('fluid-glass-preset-row');
+        this._presetValue = new St.Label({
+            y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'fluid-glass-preset-value',
+        });
+        this._presetSub.insert_child_below(this._presetValue, this._presetSub._triangleBin);
         for (const preset of PRESETS) {
             const item = new PopupMenu.PopupMenuItem(_(preset.title));
-            item.setOrnament(preset.id === activePreset
-                ? PopupMenu.Ornament.CHECK
-                : PopupMenu.Ornament.NONE);
-            item.connect('activate', () => {
-                this._applyPreset(preset.id);
-            });
+            item.connect('activate', () => this._applyPreset(preset.id));
             this._presetItems.set(preset.id, item);
-            this.menu.addMenuItem(item);
+            this._presetSub.menu.addMenuItem(item);
         }
-
-        this._dockPositionItems = new Map();
-        if (this._dockSettings?.settings_schema?.has_key('dock-location')) {
-            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-            const dockPosSub = new PopupMenu.PopupSubMenuMenuItem(_('Dock Position'));
-            const positions = [
-                [0, _('Bottom')],
-                [1, _('Left')],
-                [2, _('Right')],
-            ];
-            const activeLoc = this._dockSettings.get_int('dock-location');
-            for (const [loc, label] of positions) {
-                const posItem = new PopupMenu.PopupMenuItem(label);
-                posItem.setOrnament(loc === activeLoc
-                    ? PopupMenu.Ornament.CHECK
-                    : PopupMenu.Ornament.NONE);
-                posItem.connect('activate', () => {
-                    this._dockSettings?.set_int('dock-location', loc);
-                });
-                this._dockPositionItems.set(loc, posItem);
-                dockPosSub.menu.addMenuItem(posItem);
-            }
-            this.menu.addMenuItem(dockPosSub);
-        }
+        this.menu.addMenuItem(this._presetSub);
+        this._syncPresets(activePreset);
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        const prefsItem = new PopupMenu.PopupMenuItem(_('Fluid Glass Settings…'));
+        const prefsItem = new PopupMenu.PopupMenuItem(_('Settings…'));
         prefsItem.connect('activate', () => {
             this.menu.close();
             if (typeof this._extension?.openPreferences === 'function') {
@@ -305,16 +154,10 @@ export const FluidGlassMenu = GObject.registerClass({
     }
 
     _syncPresets(activeId) {
+        const active = PRESETS.find(p => p.id === activeId);
+        this._presetValue?.set_text(active ? _(active.title) : _('Custom'));
         for (const [id, item] of this._presetItems) {
             item.setOrnament(id === activeId
-                ? PopupMenu.Ornament.CHECK
-                : PopupMenu.Ornament.NONE);
-        }
-    }
-
-    _syncDockPositions(activeLoc) {
-        for (const [loc, item] of this._dockPositionItems) {
-            item.setOrnament(loc === activeLoc
                 ? PopupMenu.Ornament.CHECK
                 : PopupMenu.Ornament.NONE);
         }
@@ -355,42 +198,8 @@ export const FluidGlassMenu = GObject.registerClass({
                 this._glassSettings.connect('changed::menu-tiles', () =>
                     this._tilesToggle?.setToggleState(this._glassSettings.get_boolean('menu-tiles'))),
             ]);
-            this._settingsIds.push([
-                this._glassSettings,
-                this._glassSettings.connect('changed::dock-blur-radius', () => {
-                    this._blurSlider.setValue(this._glassSettings.get_int('dock-blur-radius'));
-                })
-            ]);
-            this._settingsIds.push([
-                this._glassSettings,
-                this._glassSettings.connect('changed::dock-tint-strength', () => {
-                    this._tintSlider.setValue(this._glassSettings.get_double('dock-tint-strength'));
-                })
-            ]);
-            this._settingsIds.push([
-                this._glassSettings,
-                this._glassSettings.connect('changed::dock-saturation', () => {
-                    this._satSlider.setValue(this._glassSettings.get_double('dock-saturation'));
-                })
-            ]);
-            if (this._glassSettings.settings_schema?.has_key('glass-menu-frost')) {
-                this._settingsIds.push([
-                    this._glassSettings,
-                    this._glassSettings.connect('changed::glass-menu-frost', () => {
-                        this._frostSlider.setValue(this._glassSettings.get_double('glass-menu-frost'));
-                    })
-                ]);
-            }
         }
 
-        if (this._dockSettings?.settings_schema?.has_key('dock-location')) {
-            this._settingsIds.push([
-                this._dockSettings,
-                this._dockSettings.connect('changed::dock-location', () => {
-                    this._syncDockPositions(this._dockSettings.get_int('dock-location'));
-                })
-            ]);
-        }
     }
 
     _release() {
