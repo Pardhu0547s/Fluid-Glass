@@ -1,0 +1,78 @@
+# How Fluid Glass is put together
+
+Fluid Glass has two halves:
+
+- **Themes** (`src/`, `build.sh`, `icons/`): GTK and GNOME Shell themes
+  built from SCSS, plus the MacTahoe icon theme.
+- **The extension** (`fluid-glass/`): the glass top bar, menus, Control
+  Center, Notification Center, launchers, dock, and the login and lock
+  screens.
+
+`install.sh` installs both. `tests/run-all.sh` checks both.
+
+## The extension, from start to finish
+
+```
+extension.js                 enable(): starts three subsystems, each on its own switch
+ ├─ topbar/panelController.js   top bar, Control Center, Notification Center, tray icons
+ ├─ glass/engine.js             glass behind every shell surface
+ │    └─ glass/surfaces/*       one manager per surface (menus, dialogs, OSD, …)
+ └─ dock/extension.js           the magnifying dock (stopped while locked / on login)
+```
+
+- On the **login screen**, `extension.js` loads the settings snapshot made by
+  `login/sync-gdm.sh`.
+- In the **user session**, `login/greeterSync.js` keeps that snapshot up to
+  date, and `theme/gtkThemeSync.js` keeps older GTK apps in step.
+
+## Folders
+
+| Folder | What lives there |
+|---|---|
+| `fluid-glass/core/` | Shared plumbing: presets, error reporting, distro accent colours, greeter settings paths |
+| `fluid-glass/theme/` | Desktop look (macOS ↔ Ubuntu switch), GTK theme sync for older apps |
+| `fluid-glass/login/` | Login screen: settings snapshot (`greeterSync.js`), the root sync script (`sync-gdm.sh`) |
+| `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, contrast sampling |
+| `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings |
+| `fluid-glass/glass/desktop/`, `iconStyle/`, `rendering/`, `workers/` | Desktop widgets, icon styling, GPU pipelines, background workers |
+| `fluid-glass/topbar/` | Top bar: `widgets/` (menus, Control Center, Notification Center), `services/` (Wi-Fi, battery, weather, …), `compat/` (GNOME internals), `adapters/` (other extensions) |
+| `fluid-glass/dock/` | The dock |
+| `fluid-glass/schemas/` | Settings (`fluid-glass`, `.topbar`, `.glass`, `.dock`) |
+| `fluid-glass/presets/` | Optional default settings (`install.sh --with-presets`) |
+| `tests/` | `run-all.sh` and everything it runs |
+
+## Where to put a change
+
+- **New glass surface:** add a manager in `glass/surfaces/` and start it from
+  `glass/engine.js`.
+- **New top-bar menu:** add it to `topbar/widgets/` and style it with
+  `styleStatusMenu()`, so it gets glass tiles and the Separate Tiles switch.
+- **New setting:** add the key to the matching schema, read it where it is
+  used, and add it to `prefs.js` if people should change it.
+- **New Control Center tile:** add it in `topbar/widgets/controlCenter.js`
+  (`DEFAULT_ORDER`, `DEFAULT_SIZES`).
+
+## Tests
+
+```bash
+tests/run-all.sh            # everything (about 3 minutes)
+tests/run-all.sh --quick    # skip the headless GNOME Shell runs
+```
+
+The headless runs start a real GNOME Shell with no screen. The audit opens
+every surface and checks three things:
+
+- the surface has glass;
+- it opens with its animation;
+- other apps' tray icons sit centred.
+
+`tests/audit-report.py` adds text contrast, measured from screenshots.
+`tests/run-gdm-sync.sh` checks the login screen sync in a throwaway folder.
+
+## Known large files (candidates for splitting later)
+
+| File | Lines | Possible split |
+|---|---|---|
+| `glass/surfaces/launchWindowManager.js` | ~3100 | window, category chips, grid, context menu and modal dialogs |
+| `topbar/widgets/ncWidgets.js` | ~1700 | one file per widget |
+| `glass/surfaces/quickSettingsManager.js`, `menuManager.js` | ~1500 each | already share `menuGlass.js`; the intro animations could move there too |
