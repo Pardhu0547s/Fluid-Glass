@@ -7,6 +7,7 @@ import St from 'gi://St';
 
 import { DockPosition } from './position.js';
 import { Vector } from './vector.js';
+import { log } from '../core/log.js';
 
 const ANIM_POSITION_PER_SEC = 450 / 1000;
 
@@ -159,7 +160,7 @@ export const DockItemList = GObject.registerClass(
                     this.dock._maybeBounce(this._target);
 
                     spawnArgv(argv).catch((err) => {
-                        console.warn(err);
+                        log.warn(err);
                     });
                 });
             });

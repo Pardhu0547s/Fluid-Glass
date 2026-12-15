@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 import { tempPath } from './utils.js';
+import { log } from '../core/log.js';
 
 export const Style = class {
     constructor() {
@@ -18,7 +19,7 @@ export const Style = class {
             try {
                 fn.delete(null);
             } catch (err) {
-                console.warn(err);
+                log.warn(err);
             }
         });
     }

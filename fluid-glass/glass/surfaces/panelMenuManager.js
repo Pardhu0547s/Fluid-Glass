@@ -4,7 +4,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as DateMenu from 'resource:///org/gnome/shell/ui/dateMenu.js';
 import { MenuManager } from './menuManager.js';
 import { isActorValid } from '../actors.js';
-import { reportError } from '../../core/report.js';
+import { reportError } from '../../core/log.js';
 const PANEL_MENU_PREFIX = 'panel-menu';
 const LEGACY_KEYS = {
     keyboard: 'enable-keyboard-menu-glass',
@@ -174,12 +174,12 @@ export class PanelMenuManager {
             try {
                 manager.setup();
                 this._menus.set(menu, { name, manager, openSignalId });
-                this._logger.log(`[Fluid Glass] Extra panel menu glass attached to "${name}"`);
+                this._logger.log(`Extra panel menu glass attached to "${name}"`);
             }
             catch (e) {
                 this._unstyleMenu(menu, { openSignalId });
                 manager.cleanup();
-                this._logger.log(`[Fluid Glass] Could not attach panel menu glass to "${name}": ${e}`);
+                this._logger.log(`Could not attach panel menu glass to "${name}": ${e}`);
             }
         }
     }
@@ -268,7 +268,7 @@ export class ExtraDateMenuManager {
             }
             catch (e) {
                 manager.cleanup();
-                this._logger.log(`[Fluid Glass] Could not attach glass to another top bar's calendar menu: ${e}`);
+                this._logger.log(`Could not attach glass to another top bar's calendar menu: ${e}`);
             }
         }
     }

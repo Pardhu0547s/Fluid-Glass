@@ -12,6 +12,7 @@ import {styleStatusMenu} from './statusMenu.js';
 import {PRESETS, applyPreset} from '../../core/presets.js';
 import {getDesktopLook, setDesktopLook} from '../../theme/desktopLook.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import { log } from '../../core/log.js';
 
 
 export const FluidGlassMenu = GObject.registerClass({
@@ -130,7 +131,7 @@ export const FluidGlassMenu = GObject.registerClass({
                 try {
                     GLib.spawn_command_line_async('gnome-extensions prefs fluid-glass@pardhu0547s.github.io');
                 } catch (e) {
-                    logError(e, 'fluid-glass: openPreferences');
+                    log.error('openPreferences:', e);
                 }
             }
         });

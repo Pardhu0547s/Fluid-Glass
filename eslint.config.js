@@ -39,12 +39,26 @@ export default [
             // camelCase for variables and functions (TD-14); property names stay
             // free, since many come from GSettings keys or GNOME APIs.
             camelcase: ['error', {properties: 'never', ignoreDestructuring: false, ignoreImports: false}],
+            // A variable used before its declaration (e.g. `const x = f() ?? x`)
+            // throws at run time; functions and classes are hoisted, so allowed.
+            'no-use-before-define': ['error', {functions: false, classes: false, variables: false}],
             // Unused parameters are normal (signal handlers); unused variables
             // starting with _ are deliberate.
             'no-unused-vars': ['error', {args: 'none', varsIgnorePattern: '^_', caughtErrors: 'none'}],
             // Off: all 19 hits (reviewed 2026-12-15) were defaults that every
             // branch then overwrites; none was a bug.
             'no-useless-assignment': 'off',
+        },
+    },
+    {
+        // One logging helper (TD-15): everything goes through core/log.js.
+        files: ['fluid-glass/**/*.js'],
+        ignores: ['fluid-glass/core/log.js'],
+        rules: {
+            'no-console': 'error',
+            'no-restricted-globals': ['error',
+                {name: 'logError', message: 'Use log.error() from core/log.js.'},
+                {name: 'log', message: 'Use log from core/log.js.'}],
         },
     },
     {

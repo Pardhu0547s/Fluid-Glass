@@ -9,6 +9,7 @@ import {formatDuration, settingsText} from '../../compat/borrowedStrings.js';
 import {ScreenTimeService} from '../../services/screenTime.js';
 
 import {_firstCharacter, _label, _vbox, _spacer, _themeColor, _setSource, _roundedRect, _wrap, _tickWhileMapped, WidgetCard} from './common.js';
+import { log } from '../../../core/log.js';
 
 const BarChart = GObject.registerClass({
     GTypeName: 'FluidGlass_BarChart',
@@ -76,7 +77,7 @@ const BarChart = GObject.registerClass({
                 cr.stroke();
             }
         } catch (e) {
-            logError(e, 'fluid-glass: painting bar chart');
+            log.error('painting bar chart:', e);
         } finally {
             cr.$dispose();
         }
@@ -115,7 +116,7 @@ const LimitMeter = GObject.registerClass({
                 height, height / 2);
             cr.fill();
         } catch (e) {
-            logError(e, 'fluid-glass: painting limit meter');
+            log.error('painting limit meter:', e);
         } finally {
             cr.$dispose();
         }
@@ -157,7 +158,7 @@ export const ScreenTimeWidget = GObject.registerClass({
             Gio.Subprocess.new(['gnome-control-center', 'wellbeing'],
                 Gio.SubprocessFlags.NONE);
         } catch (e) {
-            logError(e, 'fluid-glass: opening Wellbeing settings');
+            log.error('opening Wellbeing settings:', e);
         }
     }
 

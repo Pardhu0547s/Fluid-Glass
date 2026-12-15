@@ -6,7 +6,7 @@ import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import {APP_FOLDER_CHILD_SCHEMA, listsIntersect, getAppCategories} from './appFolders.js';
-import { reportError } from '../../../core/report.js';
+import { reportError } from '../../../core/log.js';
 
 export const FoldersMethods = {
 

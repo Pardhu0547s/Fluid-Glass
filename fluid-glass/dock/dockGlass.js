@@ -1,11 +1,11 @@
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { BackdropGlass } from '../glass/rendering/backdropGlass.js';
-import { reportFrameLoopError } from '../glass/logger.js';
 import { ensureGlassAllocated, setClipIfChanged, isActorValid } from '../glass/actors.js';
 import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, hexToColorArray } from '../glass/animation.js';
 export { SHADER_PADDING } from '../glass/actors.js';
 import { SHADER_PADDING } from '../glass/actors.js';
+import { reportFrameLoopError } from '../core/log.js';
 
 const DOCK_MATERIAL = [
     ['dock-tint-color', (g, s) => g.setTintColor(...hexToColorArray(s.get_string('dock-tint-color')))],
@@ -355,7 +355,7 @@ export class DashManager {
         if (visibleW <= 1 || visibleH <= 1 || effOpacity <= 0) {
             if (this._lastHidden !== true) {
                 this._lastHidden = true;
-                this._logger.log(`[Fluid Glass][dock] hiding the glass: visible=(${visibleW.toFixed(1)}x${visibleH.toFixed(1)}) ` +
+                this._logger.log(`[dock] hiding the glass: visible=(${visibleW.toFixed(1)}x${visibleH.toFixed(1)}) ` +
                     `base=(${baseW.toFixed(1)}x${baseH.toFixed(1)}) abs=(${absX.toFixed(1)},${absY.toFixed(1)}) ` +
                     `monitor=(${monitor?.x},${monitor?.y},${monitor?.width}x${monitor?.height}) ` +
                     `margin=${this._marginValue}`);
@@ -366,7 +366,7 @@ export class DashManager {
         }
         if (this._lastHidden === true) {
             this._lastHidden = false;
-            this._logger.log('[Fluid Glass][dock] glass visible again');
+            this._logger.log('[dock] glass visible again');
         }
         if (!this.glass.visible)
             this.glass.show();

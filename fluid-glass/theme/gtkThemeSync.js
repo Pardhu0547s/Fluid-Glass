@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {isGreeterProcess, isIconThemeInstalled} from '../core/distroColors.js';
-import { reportError } from '../core/report.js';
+import { reportError } from '../core/log.js';
 
 export function findGtkThemeDir(themeName) {
     if (!themeName)

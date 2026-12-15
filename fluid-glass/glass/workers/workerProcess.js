@@ -1,6 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import { reportError } from '../../core/report.js';
+import { reportError } from '../../core/log.js';
 const MAX_STARTS = 3;
 
 function isCancelled(e) {
@@ -55,7 +55,7 @@ export class WorkerProcess {
             this._process = Gio.Subprocess.new([gjs, '-m', this._script], Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
         }
         catch (e) {
-            this._logger.log(`[Fluid Glass] Could not start the ${this._name}: ${e}`);
+            this._logger.log(`Could not start the ${this._name}: ${e}`);
             this._process = null;
             this._starts = MAX_STARTS;
             return false;
@@ -113,7 +113,7 @@ export class WorkerProcess {
             message = JSON.parse(line);
         }
         catch (e) {
-            this._logger.log(`[Fluid Glass] The ${this._name} said something else: ${e}`);
+            this._logger.log(`The ${this._name} said something else: ${e}`);
             return;
         }
         const waiting = this._waiting.get(message.id);
@@ -129,7 +129,7 @@ export class WorkerProcess {
     _lost(process, error) {
         if (this._process !== process)
             return;
-        this._logger.log(`[Fluid Glass] Lost the ${this._name}: ${error}`);
+        this._logger.log(`Lost the ${this._name}: ${error}`);
         process.force_exit();
         this._process = null;
         this._output = null;

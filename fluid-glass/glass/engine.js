@@ -1,6 +1,7 @@
 import '../core/guard.js';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import { logger } from '../core/log.js';
 
 import {MenuManager} from './surfaces/menuManager.js';
 import {PanelMenuManager, ExtraDateMenuManager} from './surfaces/panelMenuManager.js';
@@ -13,7 +14,6 @@ import {Launcher} from './surfaces/launcherManager.js';
 import {IconStyler} from './iconStyle/iconStyler.js';
 import {AppGridManager} from './surfaces/appGridManager.js';
 import {LaunchWindow} from './surfaces/launchWindowManager.js';
-import {Logger, setUtilsLogger} from './logger.js';
 import {adaptiveColorTweener} from './animation.js';
 import {trackViewPaints, untrackViewPaints} from './rendering/backdropGlass.js';
 import {clearShaderSources} from './rendering/pipelines.js';
@@ -25,11 +25,10 @@ export class GlassEngine {
         this._path = extensionPath;
         this._settings = settings;
         this._openPreferences = openPreferencesFn || (() => {});
-        this._logger = new Logger(this._settings);
+        this._logger = logger;
     }
 
     enable() {
-        setUtilsLogger(this._logger);
         trackViewPaints();
 
         const path = this._path;

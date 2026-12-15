@@ -10,7 +10,7 @@ import {
     newSession,
     preferredLanguage,
 } from './weatherProviders.js';
-import { reportError } from '../../core/report.js';
+import { log, reportError } from '../../core/log.js';
 
 const FORECAST_COUNT = 6;
 const REFRESH_INTERVAL_S = 30 * 60;
@@ -234,7 +234,7 @@ const WeatherStore = GObject.registerClass({
         } catch (e) {
             if (cancellable.is_cancelled())
                 return;
-            console.warn(`fluid-glass: weather from ${provider} failed: ${e.message}`);
+            log.warn(`weather from ${provider} failed: ${e.message}`);
             this._failedKey = key;
             this._failedAt = _now();
             this._setStatus(this.data ? 'ok' : 'error');

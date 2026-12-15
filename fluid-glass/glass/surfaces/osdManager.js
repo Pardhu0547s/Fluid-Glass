@@ -5,10 +5,10 @@ import GLib from 'gi://GLib';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { isActorValid, ensureGlassAllocated, setClipIfChanged, getTransformedRect } from '../actors.js';
 import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from '../contrastSampler.js';
-import { reportFrameLoopError } from '../logger.js';
 import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, springIn } from '../animation.js';
 import { applyAdaptiveStyleMethods } from '../adaptiveStyles.js';
 import { SHADER_PADDING } from '../actors.js';
+import { reportFrameLoopError } from '../../core/log.js';
 
 export class OsdManager {
     extensionPath;
@@ -237,7 +237,7 @@ export class OsdManager {
     _setupOsdEffect(osdWindow) {
         const targetBox = osdWindow._hbox ?? null;
         if (!targetBox) {
-            this._logger.warn('[Fluid Glass] OSD UI container not found.');
+            this._logger.warn('OSD UI container not found.');
             return;
         }
         targetBox.add_style_class_name('fluid-glass-transparent');
@@ -522,7 +522,7 @@ export class OsdManager {
                 this._applyAdaptiveColorMap(colorMap, isFirst);
             })
             .catch(e => {
-                this._logger.error(`[Fluid Glass] OSD adaptive color update failed: ${e}`);
+                this._logger.error(`OSD adaptive color update failed: ${e}`);
             })
             .finally(() => {
                 this._adaptiveInFlight = false;

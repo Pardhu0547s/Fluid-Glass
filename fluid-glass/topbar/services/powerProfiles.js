@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 
 import {_, pgettext} from '../i18n.js';
+import { log } from '../../core/log.js';
 
 const BUS_NAME = 'org.freedesktop.UPower.PowerProfiles';
 const OBJECT_PATH = '/org/freedesktop/UPower/PowerProfiles';
@@ -59,7 +60,7 @@ export const PowerProfilesService = GObject.registerClass({
         try {
             this._proxy.ActiveProfile = profile;
         } catch (e) {
-            logError(e, `fluid-glass: set power profile ${profile}`);
+            log.error(`set power profile ${profile}:`, e);
         }
     }
 

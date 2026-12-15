@@ -9,9 +9,9 @@ import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as IconGrid from 'resource:///org/gnome/shell/ui/iconGrid.js';
 import * as PageIndicators from 'resource:///org/gnome/shell/ui/pageIndicators.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
-import { reportError } from '../../core/report.js';
 import { AppGridBackgroundController } from './appGridBackground.js';
 import { FolderDialogMethods } from './appGridFolderDialog.js';
+import { reportError } from '../../core/log.js';
 
 const ICON_SIZES = [256, 224, 208, 192, 176, 160, 144, 128, 112, 96, 80, 64, 48];
 const ITEM_PADDING = 55;

@@ -10,7 +10,7 @@ import { DockItemList } from './dockItemMenu.js';
 import { LaunchWindow } from '../glass/surfaces/launchWindowManager.js';
 import { tempPath } from './utils.js';
 import { popupSideForPosition } from './position.js';
-import { reportError } from '../core/report.js';
+import { reportError } from '../core/log.js';
 
 const Point = Graphene.Point;
 

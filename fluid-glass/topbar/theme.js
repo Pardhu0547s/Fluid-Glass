@@ -12,7 +12,7 @@ import {
     isHighContrast,
     subscribeContrastEvents,
 } from '../glass/contrastSampler.js';
-import { reportError } from '../core/report.js';
+import { log, reportError } from '../core/log.js';
 
 const FILE_NAME = 'fluid-glass-dynamic.css';
 const OVERVIEW_CLASS = 'fluid-glass-overview-transparent';
@@ -160,7 +160,7 @@ export class ThemeManager {
                 bytes, null, false,
                 Gio.FileCreateFlags.REPLACE_DESTINATION, null);
         } catch (e) {
-            logError(e, 'fluid-glass: writing dynamic stylesheet');
+            log.error('writing dynamic stylesheet:', e);
             return;
         }
         this._lastCss = css;
@@ -178,7 +178,7 @@ export class ThemeManager {
             theme.load_stylesheet(this._file);
             this._loaded = true;
         } catch (e) {
-            logError(e, 'fluid-glass: loading dynamic stylesheet');
+            log.error('loading dynamic stylesheet:', e);
         } finally {
             this._applying = false;
         }
@@ -199,7 +199,7 @@ export class ThemeManager {
             GLib.PRIORITY_DEFAULT, Math.max(0, delay), () => {
                 this._contrastId = 0;
                 this._sampleContrast().catch(e =>
-                    logError(e, 'fluid-glass: sampling panel contrast'));
+                    log.error('sampling panel contrast:', e));
                 return GLib.SOURCE_REMOVE;
             });
     }

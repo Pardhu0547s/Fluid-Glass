@@ -30,7 +30,6 @@ import {bundledIcon} from '../icons.js';
 import {attachGlass, attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
 import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed } from '../../glass/animation.js';
-import { reportError } from '../../core/report.js';
 
 import {
     AIRDROP_APP_IDS,
@@ -43,6 +42,7 @@ import {
 import {EditorMethods} from './controlCenter/editor.js';
 import {ExtensionTileMethods} from './controlCenter/extensionTiles.js';
 import {newControlCenterIcon} from './controlCenter/icon.js';
+import { log, reportError } from '../../core/log.js';
 
 export const ControlCenter = GObject.registerClass({
     GTypeName: 'FluidGlass_ControlCenter',
@@ -88,45 +88,45 @@ export const ControlCenter = GObject.registerClass({
         try {
             this._volume = new VolumeService();
         } catch (e) {
-            logError(e, 'fluid-glass: VolumeService');
+            log.error('VolumeService:', e);
             this._volume = { available: false, level: 0, setLevel() {}, inputAvailable: false, inputLevel: 0, setInputLevel() {}, toggleMute() {}, connect() { return 0; }, disconnect() {} };
         }
         try {
             this._brightness = new BrightnessService();
         } catch (e) {
-            logError(e, 'fluid-glass: BrightnessService');
+            log.error('BrightnessService:', e);
             this._brightness = { available: false, level: 0, setLevel() {}, refresh() {}, connect() { return 0; }, disconnect() {} };
         }
         try {
             this._net = new ConnectivityService();
         } catch (e) {
-            logError(e, 'fluid-glass: ConnectivityService');
+            log.error('ConnectivityService:', e);
             this._net = { connect() { return 0; }, disconnect() {} };
         }
         try {
             this._media = new MediaService();
         } catch (e) {
-            logError(e, 'fluid-glass: MediaService');
+            log.error('MediaService:', e);
             this._media = { connect() { return 0; }, disconnect() {} };
         }
         try {
             this._powerProfiles = new PowerProfilesService();
         } catch (e) {
-            logError(e, 'fluid-glass: PowerProfilesService');
+            log.error('PowerProfilesService:', e);
             this._powerProfiles = { connect() { return 0; }, disconnect() {} };
         }
         try {
             this._qsBridge = new QuickSettingsBridge();
             this._qsBridge.enable();
         } catch (e) {
-            logError(e, 'fluid-glass: QuickSettingsBridge');
+            log.error('QuickSettingsBridge:', e);
             this._qsBridge = { items: [], enable() {}, destroy() {}, connect() { return 0; }, disconnect() {} };
         }
         try {
             this._adapters = new ExtensionAdapters();
             this._adapters.enable();
         } catch (e) {
-            logError(e, 'fluid-glass: ExtensionAdapters');
+            log.error('ExtensionAdapters:', e);
             this._adapters = { entries: [], enable() {}, destroy() {}, connect() { return 0; }, disconnect() {} };
         }
 
@@ -573,7 +573,7 @@ export const ControlCenter = GObject.registerClass({
             try {
                 this._glassHandle.destroy();
             } catch (e) {
-                logError(e, 'fluid-glass: destroy glass handle');
+                log.error('destroy glass handle:', e);
             }
             this._glassHandle = null;
         }
@@ -616,7 +616,7 @@ export const ControlCenter = GObject.registerClass({
                 );
             }
         } catch (e) {
-            logError(e, 'fluid-glass: attachGlass / attachMultiRegionGlass');
+            log.error('attachGlass / attachMultiRegionGlass:', e);
         }
     }
 
@@ -721,7 +721,7 @@ export const ControlCenter = GObject.registerClass({
                 Gio.AppInfoCreateFlags.NONE).launch([], null);
             this.menu.close();
         } catch (e) {
-            logError(e, 'fluid-glass: launch settings');
+            log.error('launch settings:', e);
         }
     }
 
@@ -869,7 +869,7 @@ export const ControlCenter = GObject.registerClass({
             if (this._editing)
                 this._syncEditor();
         } catch (e) {
-            logError(e, 'fluid-glass: control center sync');
+            log.error('control center sync:', e);
         } finally {
             this._syncing = false;
         }

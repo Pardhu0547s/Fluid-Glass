@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
-import { reportError } from '../../core/report.js';
+import { log, reportError } from '../../core/log.js';
 
 const INACTIVE = 0;
 const ACTIVE = 1;
@@ -187,7 +187,7 @@ export const ScreenTimeService = GObject.registerClass({
                     this._history = [];
                     this._status = 'ok';
                 } else {
-                    console.warn(`fluid-glass: reading screen time history: ${e.message}`);
+                    log.warn(`reading screen time history: ${e.message}`);
                     this._history = null;
                     this._status = 'error';
                 }

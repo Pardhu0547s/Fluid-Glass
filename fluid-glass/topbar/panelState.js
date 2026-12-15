@@ -1,5 +1,5 @@
 import {PanelAdapter} from './compat/panelAdapter.js';
-import { reportError } from '../core/report.js';
+import { reportError } from '../core/log.js';
 
 // Reading a property of a disposed GObject in GJS only logs "has already been
 // disposed" and returns undefined; it does not throw. So liveness cannot be

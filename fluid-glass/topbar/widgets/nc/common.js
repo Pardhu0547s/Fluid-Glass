@@ -9,6 +9,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {_} from '../../i18n.js';
+import { log } from '../../../core/log.js';
 
 
 export const LOW_BATTERY_PERCENT = 20;
@@ -228,7 +229,7 @@ export const RingGauge = GObject.registerClass({
                 cr.stroke();
             }
         } catch (e) {
-            logError(e, 'fluid-glass: painting ring gauge');
+            log.error('painting ring gauge:', e);
         } finally {
             cr.$dispose();
         }

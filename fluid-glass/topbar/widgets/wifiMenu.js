@@ -10,6 +10,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {_} from '../i18n.js';
 import {WifiService} from '../services/wifi.js';
 import {bindStatusToggle, styleStatusMenu} from './statusMenu.js';
+import { log } from '../../core/log.js';
 
 const MAX_VISIBLE_NETWORKS = 8;
 
@@ -144,7 +145,7 @@ export const FluidGlassWifiMenu = GObject.registerClass({
             GioUnix.DesktopAppInfo.new(
                 'gnome-wifi-panel.desktop')?.launch([], null);
         } catch (e) {
-            logError(e, 'fluid-glass: open Wi-Fi settings');
+            log.error('open Wi-Fi settings:', e);
         }
     }
 

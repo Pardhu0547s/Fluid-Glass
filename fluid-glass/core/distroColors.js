@@ -1,6 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import { reportError } from './report.js';
+import { reportError } from './log.js';
 
 const DISTRO_ACCENT_COLORS = {
     'fedora': '#007aff',

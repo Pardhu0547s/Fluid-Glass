@@ -229,10 +229,10 @@ export class MenuManager extends MenuGlass {
             }
             this._dynamicCssFile = Gio.File.new_for_path(filePath);
             theme.load_stylesheet(this._dynamicCssFile);
-            this._logger.log(`[Fluid Glass] [MenuManager] System accent color applied: ${colorStr}`);
+            this._logger.log(`[MenuManager] System accent color applied: ${colorStr}`);
         }
         catch (e) {
-            this._logger.error(`[Fluid Glass] [MenuManager] Failed to apply system accent color: ${e}`);
+            this._logger.error(`[MenuManager] Failed to apply system accent color: ${e}`);
         }
     }
 
@@ -1155,7 +1155,7 @@ export class MenuManager extends MenuGlass {
                 }
             })
             .catch(e => {
-                this._logger.error(`[Fluid Glass] Menu adaptive color update failed: ${e}`);
+                this._logger.error(`Menu adaptive color update failed: ${e}`);
             })
             .finally(() => {
                 unwatch();

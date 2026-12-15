@@ -5,7 +5,7 @@ import GObject from 'gi://GObject';
 
 import {_} from '../i18n.js';
 import { RFKILL_NAME, RFKILL_PATH } from '../../core/dbusNames.js';
-import { reportError } from '../../core/report.js';
+import { log, reportError } from '../../core/log.js';
 
 const RFKILL_XML = `
 <node><interface name="${RFKILL_NAME}">
@@ -59,7 +59,7 @@ export const BluetoothService = GObject.registerClass({
             );
             this._retrackDevices();
         } catch (e) {
-            logError(e, 'fluid-glass: create GnomeBluetooth client');
+            log.error('create GnomeBluetooth client:', e);
         }
 
         new RfkillProxy(Gio.DBus.session, RFKILL_NAME, RFKILL_PATH,
@@ -135,14 +135,14 @@ export const BluetoothService = GObject.registerClass({
             try {
                 this._rfkill.BluetoothAirplaneMode = !enabled;
             } catch (e) {
-                logError(e, 'fluid-glass: set BluetoothAirplaneMode');
+                log.error('set BluetoothAirplaneMode:', e);
             }
         }
         if (this._client) {
             try {
                 this._client.default_adapter_powered = Boolean(enabled);
             } catch (e) {
-                logError(e, 'fluid-glass: set default_adapter_powered');
+                log.error('set default_adapter_powered:', e);
             }
         }
     }
@@ -204,7 +204,7 @@ export const BluetoothService = GObject.registerClass({
             this.emit('changed');
             return true;
         } catch (e) {
-            logError(e, `fluid-glass: toggle Bluetooth device ${rawDev.alias}`);
+            log.error(`toggle Bluetooth device ${rawDev.alias}:`, e);
             return false;
         }
     }

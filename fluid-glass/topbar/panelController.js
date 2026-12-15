@@ -21,6 +21,7 @@ import {FullscreenReveal} from './fullscreenReveal.js';
 import {TopBarManager, ExtraTopBarManager} from './topBarGlass.js';
 import {shutdownSystemStats} from './services/systemStats.js';
 import {shutdownWeather} from './services/weather.js';
+import { log, logger } from '../core/log.js';
 
 const PANEL_STYLE_CLASS = 'fluid-glass';
 const SYSTEM_MENU_ROLE = 'fluid-glass-system-menu';
@@ -149,14 +150,13 @@ export class PanelController {
                 const glassSettings = this._extension.getGlassSettings();
                 if (glassSettings) {
                     const path = this._extension.path;
-                    const logger = this._extension.getLogger?.() ?? console;
                     this._topBarGlass = new TopBarManager(path, glassSettings, logger);
                     this._topBarGlass.setup();
                     this._extraTopBarGlass = new ExtraTopBarManager(path, glassSettings, logger);
                     this._extraTopBarGlass.setup();
                 }
             } catch (glassErr) {
-                console.error('[FluidGlass] Topbar glass setup error:', glassErr);
+                log.error('Topbar glass setup error:', glassErr);
             }
         }
     }
@@ -324,7 +324,7 @@ export class PanelController {
             this._controlCenter = cc;
             this._redirectQuickSettingsShortcut(cc);
         } catch (e) {
-            logError(e, 'fluid-glass: _addControlCenter');
+            log.error('_addControlCenter:', e);
         }
     }
 
@@ -467,9 +467,9 @@ export class PanelController {
             try {
                 center.destroy();
             } catch (cleanupError) {
-                logError(cleanupError, 'fluid-glass: clean up Notification Center');
+                log.error('clean up Notification Center:', cleanupError);
             }
-            logError(e, 'fluid-glass: enable Notification Center');
+            log.error('enable Notification Center:', e);
         }
     }
 

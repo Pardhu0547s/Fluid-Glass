@@ -304,7 +304,7 @@ export class ToggleStyles {
         const pill = this._readThemeBg(pod);
         if (pill && pill.a > 0.02)
             return false;
-        this._logger.log(`[Fluid Glass][toggle-color] releasing .quick-slider pod — theme no longer paints a pill ` +
+        this._logger.log(`[toggle-color] releasing .quick-slider pod — theme no longer paints a pill ` +
             `(bg=${JSON.stringify(pill)})`);
         if (entry.destroyId)
             pod.disconnect(entry.destroyId);
@@ -320,7 +320,7 @@ export class ToggleStyles {
         let wrapperBg = isHasMenu ? this._readThemeBg(pod) : null;
         let iconBgs = this._getToggleIconActors(pod !== primary ? primary : pod)
             .map(a => JSON.stringify(this._readThemeBg(a))).join(' ');
-        this._logger.log(`[Fluid Glass][toggle-color] pod class="${podCls}" isHasMenu=${isHasMenu} ` +
+        this._logger.log(`[toggle-color] pod class="${podCls}" isHasMenu=${isHasMenu} ` +
             `primary class="${primaryCls}" checked=${checked} ` +
             `primaryBg=${JSON.stringify(this._readThemeBg(primary))} ` +
             `wrapperBg=${wrapperBg ? JSON.stringify(wrapperBg) : 'n/a'} ` +

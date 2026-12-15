@@ -16,10 +16,10 @@ import { Animator } from './animator.js';
 import { DockGlass } from './dockGlass.js';
 import { DockTooltip } from './dockTooltip.js';
 import { isInRect } from './utils.js';
-import { reportError } from '../core/report.js';
 import { DockAlignment, DockPosition } from './position.js';
 import { IconMethods } from './dockIcons.js';
 import { WindowMethods } from './dockWindows.js';
+import { log, logger, reportError } from '../core/log.js';
 
 const PREVIEW_FRAMES = 64;
 const ANIM_DEBOUNCE_END_DELAY = 750;
@@ -172,21 +172,19 @@ export let Dock = GObject.registerClass(
                     const glassSettings = this.extension.getGlassSettings();
                     if (glassSettings) {
                         const path = this.extension.getExtensionPath?.() ?? '';
-                        const logger = this.extension.getLogger?.() ?? console;
                         this._dockGlass = new DockGlass(path, this, glassSettings, logger);
                         this._dockGlass.setup();
                     }
                 } catch (e) {
-                    console.error('[FluidGlass] Dock glass initialization error:', e);
+                    log.error('Dock glass initialization error:', e);
                 }
             }
             if (!this._tooltip) {
                 try {
                     const glassSettings = this.extension?.getGlassSettings?.() ?? null;
-                    const logger = this.extension?.getLogger?.() ?? console;
                     this._tooltip = new DockTooltip(this, glassSettings, logger);
                 } catch (e) {
-                    console.error('[FluidGlass] Dock tooltip initialization error:', e);
+                    log.error('Dock tooltip initialization error:', e);
                 }
             }
         }

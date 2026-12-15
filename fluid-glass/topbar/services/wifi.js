@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import NM from 'gi://NM';
+import { log } from '../../core/log.js';
 
 const SCAN_INTERVAL_SECONDS = 15;
 const NM80211Mode = NM['80211Mode'];
@@ -32,7 +33,7 @@ export const WifiService = GObject.registerClass({
                 client = NM.Client.new_finish(result);
             } catch (e) {
                 if (!this._destroyed)
-                    logError(e, 'fluid-glass: create NetworkManager client');
+                    log.error('create NetworkManager client:', e);
                 return;
             }
             if (this._destroyed) {
@@ -61,7 +62,7 @@ export const WifiService = GObject.registerClass({
         try {
             this._client.wireless_enabled = Boolean(enabled);
         } catch (e) {
-            logError(e, 'fluid-glass: change Wi-Fi state');
+            log.error('change Wi-Fi state:', e);
         }
     }
 
@@ -181,11 +182,11 @@ export const WifiService = GObject.registerClass({
                         try {
                             client.activate_connection_finish(result);
                         } catch (e) {
-                            logError(e, `fluid-glass: connect to ${network.name}`);
+                            log.error(`connect to ${network.name}:`, e);
                         }
                     });
             } catch (e) {
-                logError(e, `fluid-glass: connect to ${network.name}`);
+                log.error(`connect to ${network.name}:`, e);
             }
             return true;
         }
@@ -206,11 +207,11 @@ export const WifiService = GObject.registerClass({
                     try {
                         client.add_and_activate_connection_finish(result);
                     } catch (e) {
-                        logError(e, `fluid-glass: connect to ${network.name}`);
+                        log.error(`connect to ${network.name}:`, e);
                     }
                 });
         } catch (e) {
-            logError(e, `fluid-glass: connect to ${network.name}`);
+            log.error(`connect to ${network.name}:`, e);
         }
         return true;
     }
@@ -246,11 +247,11 @@ export const WifiService = GObject.registerClass({
                     try {
                         source.request_scan_finish(result);
                     } catch (e) {
-                        logError(e, 'fluid-glass: request Wi-Fi scan');
+                        log.error('request Wi-Fi scan:', e);
                     }
                 });
             } catch (e) {
-                logError(e, 'fluid-glass: request Wi-Fi scan');
+                log.error('request Wi-Fi scan:', e);
             }
         }
     }
@@ -342,11 +343,11 @@ export const WifiService = GObject.registerClass({
                     try {
                         client.deactivate_connection_finish(result);
                     } catch (e) {
-                        logError(e, 'fluid-glass: disconnect Wi-Fi');
+                        log.error('disconnect Wi-Fi:', e);
                     }
                 });
         } catch (e) {
-            logError(e, 'fluid-glass: disconnect Wi-Fi');
+            log.error('disconnect Wi-Fi:', e);
         }
     }
 
@@ -354,7 +355,7 @@ export const WifiService = GObject.registerClass({
         try {
             bucket.push([object, object.connect(signal, callback)]);
         } catch (e) {
-            logError(e, `fluid-glass: connect Wi-Fi signal ${signal}`);
+            log.error(`connect Wi-Fi signal ${signal}:`, e);
         }
     }
 

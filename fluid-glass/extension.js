@@ -15,7 +15,6 @@ import {PanelController} from './topbar/panelController.js';
 import {GlassEngine} from './glass/engine.js';
 import FluidGlassDockExt from './dock/extension.js';
 import {initGlassResources} from './glass/glassEffect.js';
-import {reportError} from './core/report.js';
 import {isGreeterProcess} from './core/distroColors.js';
 import {
     GreeterSyncWatcher,
@@ -24,9 +23,9 @@ import {
     resolveSessionShellStylesheet,
 } from './login/greeterSync.js';
 import {GtkThemeSync} from './theme/gtkThemeSync.js';
+import { log, logger, reportError, setDebugLogging } from './core/log.js';
 
 const SCHEMA = 'org.gnome.shell.extensions.fluid-glass';
-const TAG = '[FluidGlass]';
 
 // The dock is an adapted standalone extension; this gives it the parent's
 // settings, path and logger instead of looking up its own.
@@ -78,7 +77,7 @@ function guarded(what, fn) {
     try {
         return fn();
     } catch (err) {
-        console.error(`${TAG} ${what} failed:`, err);
+        log.error(`${what} failed:`, err);
         return null;
     }
 }
@@ -89,13 +88,20 @@ export default class FluidGlassExtension extends Extension {
     }
 
     get logger() {
-        return this._subsystems?.glass?.instance?._logger ?? console;
+        return logger;
     }
 
     enable() {
         this._master = this.getSettings(SCHEMA);
         this._glassSettings = this.getSettings(`${SCHEMA}.glass`);
         this._topbarSettings = this.getSettings(`${SCHEMA}.topbar`);
+
+        // Debug logging (log.debug) follows the "output-logs" setting.
+        setDebugLogging(this._glassSettings.get_boolean('output-logs'));
+        // (Kept apart: on the login screen _glassSettings is replaced below.)
+        this._outputLogsSettings = this._glassSettings;
+        this._outputLogsId = this._outputLogsSettings.connect('changed::output-logs',
+            s => setDebugLogging(s.get_boolean('output-logs')));
 
         this._appliedSessionStylesheet = null;
         this._greeterBackdropIdleId = 0;
@@ -130,7 +136,7 @@ export default class FluidGlassExtension extends Extension {
         }
         this._syncSessionTheme();
 
-        initGlassResources(this.path, this._glassSettings, console);
+        initGlassResources(this.path, this._glassSettings, logger);
 
         // Order matters: the glass managers scan the panel's menus when they
         // start, so the top bar must be in place first.
@@ -152,7 +158,7 @@ export default class FluidGlassExtension extends Extension {
                 },
                 stop: s => {
                     s.disable();
-                    initGlassResources(this.path, this._glassSettings, console);
+                    initGlassResources(this.path, this._glassSettings, logger);
                 },
             },
             dock: {
@@ -220,6 +226,12 @@ export default class FluidGlassExtension extends Extension {
         this._gtkThemeSync = null;
         guarded('stopping the login screen sync', () => this._greeterSync?.disable());
         this._greeterSync = null;
+        if (this._outputLogsId) {
+            this._outputLogsSettings.disconnect(this._outputLogsId);
+            this._outputLogsId = 0;
+            this._outputLogsSettings = null;
+        }
+        setDebugLogging(false);
         this._master = null;
         this._glassSettings = null;
         this._topbarSettings = null;

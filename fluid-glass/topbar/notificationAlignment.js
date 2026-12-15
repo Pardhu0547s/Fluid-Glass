@@ -1,6 +1,6 @@
 import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { reportError } from '../core/report.js';
+import { reportError } from '../core/log.js';
 
 export class NotificationAlignment {
     constructor() {

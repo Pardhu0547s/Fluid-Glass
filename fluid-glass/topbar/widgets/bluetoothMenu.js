@@ -9,6 +9,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {_} from '../i18n.js';
 import {BluetoothService} from '../services/bluetooth.js';
 import {bindStatusToggle, styleStatusMenu} from './statusMenu.js';
+import { log } from '../../core/log.js';
 
 const MAX_VISIBLE_DEVICES = 10;
 
@@ -132,7 +133,7 @@ export const FluidGlassBluetoothMenu = GObject.registerClass({
             GioUnix.DesktopAppInfo.new(
                 'gnome-bluetooth-panel.desktop')?.launch([], null);
         } catch (e) {
-            logError(e, 'fluid-glass: open Bluetooth settings');
+            log.error('open Bluetooth settings:', e);
         }
     }
 

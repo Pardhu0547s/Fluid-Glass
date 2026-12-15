@@ -8,6 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
 import {EXTENSION_ADAPTERS} from '../adapters/index.js';
+import { log } from '../../core/log.js';
 
 export const ExtensionAdapters = GObject.registerClass({
     GTypeName: 'FluidGlass_ExtensionAdapters',
@@ -43,7 +44,7 @@ export const ExtensionAdapters = GObject.registerClass({
             try {
                 active = !!adapter.read(record.settings);
             } catch (e) {
-                logError(e, `fluid-glass: read ${adapter.id} state`);
+                log.error(`read ${adapter.id} state:`, e);
                 continue;
             }
             out.push({
@@ -65,7 +66,7 @@ export const ExtensionAdapters = GObject.registerClass({
             try {
                 adapter.write(record.settings, !adapter.read(record.settings));
             } catch (e) {
-                logError(e, `fluid-glass: toggle ${adapter.id}`);
+                log.error(`toggle ${adapter.id}:`, e);
             }
             return;
         }

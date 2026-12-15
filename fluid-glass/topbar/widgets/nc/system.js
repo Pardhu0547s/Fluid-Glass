@@ -10,6 +10,7 @@ import {HISTORY_LENGTH, SystemStatsService} from '../../services/systemStats.js'
 import {localeTemperatureUnit} from '../../services/weather.js';
 
 import {_activateApp, _label, _vbox, _spacer, _themeColor, _setSource, WidgetCard, RingGauge} from './common.js';
+import { log } from '../../../core/log.js';
 
 const ALERT_FRACTION = 0.9;
 const HOT_CELSIUS = 90;
@@ -104,7 +105,7 @@ const Sparkline = GObject.registerClass({
                 cr.fill();
             });
         } catch (e) {
-            logError(e, 'fluid-glass: painting sparkline');
+            log.error('painting sparkline:', e);
         } finally {
             cr.$dispose();
         }

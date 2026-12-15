@@ -7,6 +7,7 @@ import St from 'gi://St';
 
 
 import {_activateApp, _capitalize, _label, _vbox, _themeColor, _setSource, WidgetCard} from './common.js';
+import { log } from '../../../core/log.js';
 
 export const ClockWidget = GObject.registerClass({
     GTypeName: 'FluidGlass_ClockWidget',
@@ -130,7 +131,7 @@ export const ClockWidget = GObject.registerClass({
             cr.arc(0, 0, size * 0.018, 0, 2 * Math.PI);
             cr.fill();
         } catch (e) {
-            logError(e, 'fluid-glass: painting clock face');
+            log.error('painting clock face:', e);
         } finally {
             cr.$dispose();
         }

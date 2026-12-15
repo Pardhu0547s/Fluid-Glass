@@ -594,7 +594,7 @@ export class Launcher {
         if (provider)
             provider.activateResult(pin.id, []);
         else
-            this._logger.log(`[Fluid Glass] No search provider ${pin.provider} for pinned ${pin.id}`);
+            this._logger.log(`No search provider ${pin.provider} for pinned ${pin.id}`);
     }
 
     _cancelSearch() {
@@ -661,7 +661,7 @@ export class Launcher {
         }
         catch (e) {
             if (!isCancelled(e))
-                this._logger.log(`[Fluid Glass] Search provider failed: ${e}`);
+                this._logger.log(`Search provider failed: ${e}`);
         }
         if (cancellable.is_cancelled())
             return;
@@ -814,7 +814,7 @@ export class Launcher {
                 gicon = Gio.icon_new_for_string(pin.icon);
         }
         catch (e) {
-            this._logger.log(`[Fluid Glass] Pinned ${pin.id} has an unreadable icon: ${e}`);
+            this._logger.log(`Pinned ${pin.id} has an unreadable icon: ${e}`);
         }
         return new St.Icon({ gicon: gicon ?? Gio.ThemedIcon.new('text-x-generic-symbolic'), icon_size: size });
     }

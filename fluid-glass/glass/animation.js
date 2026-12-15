@@ -2,7 +2,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import Meta from 'gi://Meta';
 import { isActorValid } from './actors.js';
-import { reportFrameLoopError } from './logger.js';
+import { reportFrameLoopError } from '../core/log.js';
 
 export function hexToColorArray(hex) {
     if (!hex || !hex.startsWith('#') || hex.length !== 7)

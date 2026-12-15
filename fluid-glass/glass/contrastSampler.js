@@ -6,11 +6,10 @@ import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { getTransformedRect, isActorValid } from './actors.js';
-import { utilsLog } from './logger.js';
 import { createTarget } from './rendering/backdropGlass.js';
 import { coglContext, paintStageToContent } from './shellVersion.js';
 import { adaptiveColorTweener, hexToRgb, resolveCrossFade } from './animation.js';
-import { reportError } from '../core/report.js';
+import { log, reportError } from '../core/log.js';
 
 const DARK_BG_MAX_LUMA = 0.13;
 // Where light (#f5f5f7) and dark (#1d1d1f) text read equally well: below it
@@ -345,7 +344,7 @@ function _reportCapturePath(msg) {
     if (_capturePathLogged)
         return;
     _capturePathLogged = true;
-    utilsLog(`[Fluid Glass][contrast] ${msg}`);
+    log.debug(`[contrast] ${msg}`);
 }
 
 let _readCtx = null;
@@ -1025,7 +1024,7 @@ export class AdaptiveTextColor {
                 for (const [actor, color] of colors)
                     this._apply(actor, color, skip, batch);
             })
-            .catch(e => this._logger.error(`[Fluid Glass] ${this._label} text color update failed: ${e}`))
+            .catch(e => this._logger.error(`${this._label} text color update failed: ${e}`))
             .finally(() => { this._inFlight = false; });
     }
 
@@ -1041,7 +1040,7 @@ export class AdaptiveTextColor {
                 for (const root of this._roots())
                     this._apply(root, color, true, batch);
             })
-            .catch(e => this._logger.error(`[Fluid Glass] ${this._label} text color update failed: ${e}`))
+            .catch(e => this._logger.error(`${this._label} text color update failed: ${e}`))
             .finally(() => { this._pending--; });
     }
 
@@ -1327,7 +1326,7 @@ export class AdaptiveClassContrast {
                 if (this._isPerElement())
                     this._scheduleUpdate(120);
             } catch (e) {
-                this._opts.logger?.error?.(`[Fluid Glass] ${this._opts.label ?? 'surface'} adaptive contrast init failed: ${e}`);
+                this._opts.logger?.error?.(`${this._opts.label ?? 'surface'} adaptive contrast init failed: ${e}`);
             } finally {
                 this._inFlight = false;
             }
@@ -1378,7 +1377,7 @@ export class AdaptiveClassContrast {
                     this._lastIsLight = anyLight;
             })
             .catch(e => {
-                this._opts.logger?.error?.(`[Fluid Glass] ${this._opts.label ?? 'surface'} adaptive contrast update failed: ${e}`);
+                this._opts.logger?.error?.(`${this._opts.label ?? 'surface'} adaptive contrast update failed: ${e}`);
             })
             .finally(() => {
                 this._inFlight = false;

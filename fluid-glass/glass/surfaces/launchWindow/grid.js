@@ -8,7 +8,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SwipeTracker from 'resource:///org/gnome/shell/ui/swipeTracker.js';
 import { verticalBoxParams } from '../../shellVersion.js';
-import { reportError } from '../../../core/report.js';
+import { reportError } from '../../../core/log.js';
 
 const PAGE_EASE_MS = 240;
 

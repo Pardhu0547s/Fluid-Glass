@@ -6,7 +6,7 @@ import {
     isGreeterProcess,
     readGreeterPrefs,
 } from '../core/distroColors.js';
-import { reportError } from '../core/report.js';
+import { reportError } from '../core/log.js';
 
 const SYSTEM_EXT_DIR = '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io';
 
@@ -99,6 +99,9 @@ function collectIconThemeChain(startTheme) {
         try {
             const kf = new GLib.KeyFile();
             kf.load_from_file(idxPath, GLib.KeyFileFlags.NONE);
+            // A theme without Inherits (hicolor, for one) ends the chain.
+            if (!kf.has_group('Icon Theme') || !kf.get_keys('Icon Theme')[0].includes('Inherits'))
+                return;
             const inheritsRaw = kf.get_string('Icon Theme', 'Inherits') || '';
             for (const parent of inheritsRaw.split(','))
                 visit(parent);

@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 
 import {_, ngettext} from '../i18n.js';
+import { log } from '../../core/log.js';
 
 const XML = `
 <node><interface name="org.freedesktop.UPower.Device">
@@ -31,7 +32,7 @@ export const BatteryService = GObject.registerClass({
                 if (this._destroyed)
                     return;
                 if (error) {
-                    logError(error, 'fluid-glass: UPower DisplayDevice');
+                    log.error('UPower DisplayDevice:', error);
                     return;
                 }
                 this._proxy = proxy;

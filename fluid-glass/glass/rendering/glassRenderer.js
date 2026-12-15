@@ -3,7 +3,7 @@ import Gio from 'gi://Gio';
 import { BlurRenderer, ShaderPipelines, SHAPE_LAYER, RenderPasses, clearSharedPipelines } from './pipelines.js';
 import { setUniformArray } from '../shellVersion.js';
 import { hexToColorArray } from '../animation.js';
-import { reportError } from '../../core/report.js';
+import { reportError } from '../../core/log.js';
 
 const MAX_GLASS_REGIONS = 64;
 const HIGH_CONTRAST_TINT = 0.85;

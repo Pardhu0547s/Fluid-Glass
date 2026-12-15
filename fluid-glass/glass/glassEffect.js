@@ -14,7 +14,7 @@ import {
 } from './actors.js';
 export { SHADER_PADDING } from './actors.js';
 import { SHADER_PADDING } from './actors.js';
-import { reportError } from '../core/report.js';
+import { reportError } from '../core/log.js';
 
 
 let _defaultExtensionPath = null;

@@ -18,7 +18,7 @@ import { ContentLens } from '../rendering/pipelines.js';
 import { SHADER_PADDING } from '../actors.js';
 import { MPRIS_PREFIX, MPRIS_PATH, PLAYER_IFACE } from '../../core/dbusNames.js';
 import { PROJECT_URL, USER_AGENT } from '../../core/identity.js';
-import { reportError } from '../../core/report.js';
+import { reportError } from '../../core/log.js';
 const SHADOW_MARGIN = 40;
 const CLICK_SLOP = 6;
 export const PREFERRED_MIN_CONTRAST = 3;
@@ -589,7 +589,7 @@ export class WeatherWidget extends GlassCard {
         catch (e) {
             if (e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 return;
-            this.env.logger.log(`[Fluid Glass] Open-Meteo request failed: ${e}`);
+            this.env.logger.log(`Open-Meteo request failed: ${e}`);
             this._show('Weather is not available right now');
         }
     }
@@ -693,7 +693,7 @@ export class MediaWidget extends GlassCard {
             }
             catch (e) {
                 if (!(e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)))
-                    env.logger.log(`[Fluid Glass] Could not list media players: ${e}`);
+                    env.logger.log(`Could not list media players: ${e}`);
             }
         });
     }
@@ -709,7 +709,7 @@ export class MediaWidget extends GlassCard {
             }
             catch (e) {
                 if (!(e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)))
-                    this.env.logger.log(`[Fluid Glass] Could not reach media player ${name}: ${e}`);
+                    this.env.logger.log(`Could not reach media player ${name}: ${e}`);
                 return;
             }
             if (this._players.get(name) !== player)
@@ -911,7 +911,7 @@ export class AudioSpectrum {
             return;
         if (!Gst) {
             this._unavailable = true;
-            this._logger.log('[Fluid Glass] GStreamer is not installed; the media card\'s bars stay still');
+            this._logger.log('GStreamer is not installed; the media card\'s bars stay still');
             return;
         }
         if (!Gst.is_initialized())
@@ -924,7 +924,7 @@ export class AudioSpectrum {
         }
         catch (e) {
             this._unavailable = true;
-            this._logger.log(`[Fluid Glass] Cannot listen to the sound for the media card: ${e}`);
+            this._logger.log(`Cannot listen to the sound for the media card: ${e}`);
             return;
         }
         this._pipeline = pipeline;
@@ -975,7 +975,7 @@ export class AudioSpectrum {
     _message(message) {
         if (message.type === Gst.MessageType.ERROR) {
             const [error] = message.parse_error();
-            this._logger.log(`[Fluid Glass] Lost the sound for the media card, trying again: ${error?.message}`);
+            this._logger.log(`Lost the sound for the media card, trying again: ${error?.message}`);
             this._restart();
             return;
         }

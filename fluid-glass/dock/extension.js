@@ -22,7 +22,7 @@ import {
 } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { schemaId, SettingsKeys } from './settings/keys.js';
-import { reportError } from '../core/report.js';
+import { log, reportError } from '../core/log.js';
 
 const SERVICES_UPDATE_INTERVAL = 2500;
 
@@ -470,7 +470,7 @@ export default class FluidGlassDockExt extends Extension {
                 const contents = await loadFile(fnConfig);
                 this._config = JSON.parse(contents);
             } catch (err) {
-                console.warn(err);
+                log.warn(err);
             }
 
             {
@@ -528,7 +528,7 @@ export default class FluidGlassDockExt extends Extension {
                     });
                 }
             } catch (err) {
-                console.warn(err);
+                log.warn(err);
             }
         }
 
@@ -565,7 +565,7 @@ export default class FluidGlassDockExt extends Extension {
                 this
             );
         } catch (err) {
-            console.warn(err);
+            log.warn(err);
             this._interfaceSettings = null;
         }
 
@@ -1018,7 +1018,7 @@ export default class FluidGlassDockExt extends Extension {
             try {
                 scheme = this._interfaceSettings.get_string('color-scheme') || 'light';
             } catch (err) {
-                console.warn(err);
+                log.warn(err);
             }
         } else if (Main.panel?.has_style_pseudo_class?.('dark')) {
             return 'dark';

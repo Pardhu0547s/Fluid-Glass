@@ -6,7 +6,7 @@ import GLib from 'gi://GLib';
 
 import { Clock } from './appIcons/clock.js';
 import { Calendar } from './appIcons/calendar.js';
-import { reportError } from '../core/report.js';
+import { log, reportError } from '../core/log.js';
 
 const CANVAS_SIZE = 120;
 const DEBOUNCE_CHECK_TIMEOUT = 750;
@@ -540,7 +540,7 @@ export const Services = class {
             [this._downloadFiles, this._downloadFilesLength] =
                 await this.checkRecentFilesInFolder(path);
         } catch (err) {
-            console.warn(err);
+            log.warn(err);
         }
     }
 

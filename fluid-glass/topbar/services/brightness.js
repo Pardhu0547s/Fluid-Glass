@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { reportError } from '../../core/report.js';
+import { log, reportError } from '../../core/log.js';
 
 const NAME = 'org.gnome.SettingsDaemon.Power';
 const PATH = '/org/gnome/SettingsDaemon/Power';
@@ -37,7 +37,7 @@ export const BrightnessService = GObject.registerClass({
                 });
                 this._bindScale();
             } catch (e) {
-                logError(e, 'fluid-glass: BrightnessService Main.brightnessManager');
+                log.error('BrightnessService Main.brightnessManager:', e);
             }
         }
 
@@ -130,7 +130,7 @@ export const BrightnessService = GObject.registerClass({
                     try {
                         src.call_finish(res);
                     } catch (e) {
-                        logError(e, 'fluid-glass: set Brightness (dbus)');
+                        log.error('set Brightness (dbus):', e);
                     }
                 });
             return;
@@ -141,7 +141,7 @@ export const BrightnessService = GObject.registerClass({
                     `brightnessctl -c backlight set ${pct}%`);
                 this._ctlLevel = pct / 100;
             } catch (e) {
-                logError(e, 'fluid-glass: brightnessctl set');
+                log.error('brightnessctl set:', e);
             }
         }
     }

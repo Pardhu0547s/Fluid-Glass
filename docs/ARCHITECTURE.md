@@ -66,12 +66,20 @@ Names follow [`NAMING.md`](NAMING.md).
 
 ## Errors and logging
 
+All logging goes through `core/log.js`. Every line starts with `[Fluid Glass]`;
+a subsystem may add its own tag after it (`[dock]`, `[contrast]`).
+
 | Use | When |
 |---|---|
-| `reportError(where, error)` (`core/report.js`) | A failure that should not happen; logs a warning once per place, so a failing frame loop cannot flood the log |
-| `logError(error, what)` (GJS) | A failure the user should see in the log every time |
-| `Logger` (`glass/logger.js`) | Detailed diagnostics, only when the `output-logs` setting is on |
+| `log.error(what, error)` | A failure the user should see every time; an `Error` is printed with its stack |
+| `log.warn(...)` / `log.info(...)` | Something worth knowing that is not a failure |
+| `reportError(where, error)` | A failure that should not happen; a warning once per place, so code that fails on every change cannot flood the log |
+| `reportFrameLoopError(tag, error)` | A failure in per-frame code; at most once every 5 s per tag |
+| `log.debug(...)` | Detailed diagnostics, only when the `output-logs` setting is on |
 | an empty `catch` with a comment | Only cleanup of something that may already be gone; the comment says so |
+
+Code that is handed a logger gets `logger` from the same module (`logger.log`
+is debug-level). Do not call `console.*` or GJS `logError` directly.
 
 Nothing else writes to the log during normal use.
 

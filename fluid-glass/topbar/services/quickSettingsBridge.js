@@ -3,6 +3,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {PanelAdapter} from '../compat/panelAdapter.js';
+import { log } from '../../core/log.js';
 
 const WATCHED_PROPERTIES = [
     'notify::title',
@@ -51,7 +52,7 @@ export const QuickSettingsBridge = GObject.registerClass({
                 item.checked = !item.checked;
             item.emit('clicked', 0);
         } catch (e) {
-            logError(e, 'fluid-glass: activate third-party quick settings item');
+            log.error('activate third-party quick settings item:', e);
         }
     }
 

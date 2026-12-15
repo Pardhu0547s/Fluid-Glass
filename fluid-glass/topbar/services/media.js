@@ -4,6 +4,7 @@ import GObject from 'gi://GObject';
 
 import {_} from '../i18n.js';
 import { MPRIS_PREFIX, MPRIS_PATH, PLAYER_IFACE } from '../../core/dbusNames.js';
+import { log } from '../../core/log.js';
 
 const PLAYER_XML = `
 <node><interface name="${PLAYER_IFACE}">
@@ -63,7 +64,7 @@ export const MediaService = GObject.registerClass({
                         return;
                     this._bind(playerName);
                 } catch (e) {
-                    logError(e, 'fluid-glass: discover MPRIS player');
+                    log.error('discover MPRIS player:', e);
                 }
             });
     }
@@ -151,5 +152,5 @@ function _metadataValue(metadata, key) {
 
 function _finishCall(_result, error) {
     if (error)
-        logError(error, 'fluid-glass: MPRIS command');
+        log.error('MPRIS command:', error);
 }

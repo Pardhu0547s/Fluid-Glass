@@ -170,7 +170,7 @@ export class NotificationManager {
             return;
         let bannerBin = this.tray._bannerBin;
         if (!bannerBin) {
-            this._logger.error('[Fluid Glass] _bannerBin is not found. GNOME internal structure might have changed.');
+            this._logger.error('_bannerBin is not found. GNOME internal structure might have changed.');
             return;
         }
         this._isEffectActive = true;
@@ -544,7 +544,7 @@ export class NotificationManager {
                         this._applyAdaptiveColorMap(new Map(targets.map(actor => [actor, color])), true);
                 })
                 .catch(e => {
-                    this._logger.error(`[Fluid Glass] Notification adaptive color update failed: ${e}`);
+                    this._logger.error(`Notification adaptive color update failed: ${e}`);
                 })
                 .finally(() => {
                     this._adaptiveInFlight = false;
@@ -562,7 +562,7 @@ export class NotificationManager {
                 this._applyAdaptiveColorMap(colorMap);
             })
             .catch(e => {
-                this._logger.error(`[Fluid Glass] Notification adaptive color update failed: ${e}`);
+                this._logger.error(`Notification adaptive color update failed: ${e}`);
             })
             .finally(() => {
                 this._adaptiveInFlight = false;

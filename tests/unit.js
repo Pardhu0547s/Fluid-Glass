@@ -346,5 +346,74 @@ test('the style map for the icon is built', () => {
         throw new Error(`data ${map.data.length} lens ${map.lens.length} tone ${map.tone.length}`);
 });
 
+// ------------------------------------------------------------ clock fonts
+print('glass/desktop/fonts.js');
+const {BUNDLED_FAMILIES, bundledFontFile} = await load('glass/desktop/fonts.js');
+test('every bundled clock font and weight has its file and licence', () => {
+    const missing = [];
+    for (const [family, file] of Object.entries(BUNDLED_FAMILIES)) {
+        for (const weight of ['Light', 'Regular', 'SemiBold', 'Bold']) {
+            const path = bundledFontFile(EXT, `${family} ${weight}`);
+            if (!path || !GLib.file_test(path, GLib.FileTest.EXISTS))
+                missing.push(path ?? `${family} ${weight}`);
+        }
+        if (!GLib.file_test(`${EXT}/fonts/${file}-OFL.txt`, GLib.FileTest.EXISTS))
+            missing.push(`${file}-OFL.txt`);
+    }
+    eq(missing, [], 'missing');
+});
+test('the default clock font is a bundled one', () => {
+    const font = freshSettings(`${ID}.glass`).get_string('glass-clock-font');
+    const path = bundledFontFile(EXT, font);
+    if (!path || !GLib.file_test(path, GLib.FileTest.EXISTS))
+        throw new Error(`"${font}" -> ${path}`);
+});
+
+// --------------------------------------------------------------- logging
+print('core/log.js');
+const {log, logger, setDebugLogging, reportError, reportFrameLoopError, setLogOutputForTests} = await load('core/log.js');
+// Capture what the helper writes while fn runs.
+function captured(fn) {
+    const lines = [];
+    const sink = level => (...args) => lines.push([level, args.join(' ')]);
+    setLogOutputForTests({log: sink('log'), warn: sink('warn'), error: sink('error')});
+    try {
+        fn();
+    } finally {
+        setLogOutputForTests(null);
+    }
+    return lines;
+}
+test('debug lines only appear when output-logs is on', () => {
+    setDebugLogging(false);
+    eq(captured(() => { log.debug('hidden'); logger.log('hidden too'); }), [], 'off');
+    setDebugLogging(true);
+    eq(captured(() => log.debug('shown')), [['log', '[Fluid Glass] shown']], 'on');
+    eq(logger.enabled, true, 'logger.enabled');
+    setDebugLogging(false);
+});
+test('warnings and errors always appear, errors with their stack', () => {
+    const lines = captured(() => { log.warn('w'); log.error('doing x:', new Error('boom')); });
+    eq(lines[0], ['warn', '[Fluid Glass] w'], 'warn');
+    eq(lines[1][0], 'error', 'level');
+    if (!lines[1][1].startsWith('[Fluid Glass] doing x: boom\n') || !lines[1][1].includes('unit.js'))
+        throw new Error(`error line: ${lines[1][1]}`);
+});
+test('reportError logs once per place', () => {
+    const lines = captured(() => {
+        reportError('unit:a', new Error('one'));
+        reportError('unit:a', new Error('two'));
+        reportError('unit:b', 'three');
+    });
+    eq(lines.map(l => l[1].split('\n')[0]), ['[Fluid Glass] unit:a: one', '[Fluid Glass] unit:b: three']);
+});
+test('reportFrameLoopError logs at most once per 5 s per tag', () => {
+    const lines = captured(() => {
+        for (let i = 0; i < 100; i++)
+            reportFrameLoopError('unit-loop', new Error('every frame'));
+    });
+    eq(lines.length, 1, 'lines');
+});
+
 print(`\n${passes} passed, ${failures} failed`);
 System.exit(failures ? 1 : 0);

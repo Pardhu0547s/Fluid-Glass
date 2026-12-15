@@ -8,7 +8,7 @@ import {getUserGreeterPrefsPath, resolveAccentColor} from './core/distroColors.j
 import {exportGreeterSnapshot} from './login/greeterSync.js';
 import {PRESETS, applyPreset, setOnAllSurfaces} from './core/presets.js';
 import {getDesktopLook, setDesktopLook, isMacLookInstalled} from './theme/desktopLook.js';
-import { reportError } from './core/report.js';
+import { log, reportError } from './core/log.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
 
@@ -493,7 +493,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 GLib.spawn_command_line_async(
                     `sh -c "gnome-extensions disable ${EXTENSION_UUID}; sleep 1; gnome-extensions enable ${EXTENSION_UUID}"`);
             } catch (err) {
-                console.error('[FluidGlass] Failed to reload:', err);
+                log.error('Failed to reload:', err);
             }
         });
         reloadRow.add_suffix(reloadBtn);
@@ -1230,14 +1230,14 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 }
 
                 if (stderr)
-                    console.error('[FluidGlass] GDM sync error:', stderr);
+                    log.error('GDM sync error:', stderr);
                 window.add_toast(new Adw.Toast({
                     title: _('Failed to synchronize login screen'),
                     timeout: 3,
                 }));
             });
         } catch (err) {
-            console.error('[FluidGlass] Failed to start GDM sync:', err);
+            log.error('Failed to start GDM sync:', err);
             if (button) {
                 button.sensitive = true;
                 button.label = _('Sync Now');

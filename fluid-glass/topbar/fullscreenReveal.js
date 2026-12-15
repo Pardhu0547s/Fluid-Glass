@@ -8,6 +8,7 @@ import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {PanelAdapter} from './compat/panelAdapter.js';
+import { log } from '../core/log.js';
 
 const EDGE_HEIGHT = 1;
 const PRESSURE_THRESHOLD = 100;
@@ -190,7 +191,7 @@ export class FullscreenReveal {
                 directions: Meta.BarrierDirection.POSITIVE_Y,
             });
         } catch (e) {
-            logError(e, 'fluid-glass: fullscreen reveal barrier');
+            log.error('fullscreen reveal barrier:', e);
             this._barrier = null;
             return false;
         }
@@ -287,7 +288,7 @@ export class FullscreenReveal {
         try {
             this._onReveal?.();
         } catch (e) {
-            logError(e, 'fluid-glass: fullscreen reveal callback');
+            log.error('fullscreen reveal callback:', e);
         }
         this._scheduleHide(INITIAL_HIDE_DELAY_MS);
     }
@@ -315,7 +316,7 @@ export class FullscreenReveal {
         try {
             externalEngaged = this._isEngaged?.() ?? false;
         } catch (e) {
-            logError(e, 'fluid-glass: fullscreen engagement callback');
+            log.error('fullscreen engagement callback:', e);
         }
         return Boolean(this._panel?.hover ||
             Main.panel?.menuManager?.activeMenu || externalEngaged);

@@ -13,6 +13,7 @@ import {
 } from 'resource:///org/gnome/shell/ui/dash.js';
 
 import { DockPosition, popupSideForPosition } from './position.js';
+import { log } from '../core/log.js';
 
 class DockItemMenu extends PopupMenu.PopupMenu {
     constructor(sourceActor, side = St.Side.TOP, params = {}) {
@@ -213,7 +214,7 @@ export const DockIcon = GObject.registerClass(
                     try {
                         container.showLabel();
                     } catch (err) {
-                        console.warn(err);
+                        log.warn(err);
                     }
                 },
                 'leave-event',
@@ -221,7 +222,7 @@ export const DockIcon = GObject.registerClass(
                     try {
                         container.hideLabel();
                     } catch (err) {
-                        console.warn(err);
+                        log.warn(err);
                     }
                 },
                 'button-press-event',
@@ -265,7 +266,7 @@ export const DockItemContainer = GObject.registerClass(
                     DesktopAppInfo =
                         Shell.AppSystem.get_default().get_installed()[0].constructor;
                 } catch (err) {
-                    console.warn(err);
+                    log.warn(err);
                 }
                 Main.overview.fluidGlassDock.DesktopAppInfo = DesktopAppInfo;
             }
@@ -298,7 +299,7 @@ export const DockItemContainer = GObject.registerClass(
                 this.setLabelText(desktopApp.get_name());
                 dashIcon._default_icon_name = desktopApp.get_icon().get_names()[0];
             } catch (err) {
-                console.warn(err);
+                log.warn(err);
             }
 
             if (params.appinfo_filename) {

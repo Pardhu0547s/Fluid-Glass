@@ -3,7 +3,7 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import NM from 'gi://NM';
 import { RFKILL_NAME, RFKILL_PATH } from '../../core/dbusNames.js';
-import { reportError } from '../../core/report.js';
+import { log, reportError } from '../../core/log.js';
 
 const NM_NAME = 'org.freedesktop.NetworkManager';
 const NM_PATH = '/org/freedesktop/NetworkManager';
@@ -38,7 +38,7 @@ export const ConnectivityService = GObject.registerClass({
                 client = NM.Client.new_finish(result);
             } catch (e) {
                 if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                    logError(e, 'fluid-glass: create NetworkManager client');
+                    log.error('create NetworkManager client:', e);
                 return;
             }
             if (this._destroyed) {
@@ -231,7 +231,7 @@ export const ConnectivityService = GObject.registerClass({
                 client.deactivate_connection_finish(res);
             } catch (e) {
                 if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                    logError(e, 'fluid-glass: deactivate wired connection');
+                    log.error('deactivate wired connection:', e);
             }
         });
         return true;
@@ -249,7 +249,7 @@ export const ConnectivityService = GObject.registerClass({
                 client.activate_connection_finish(res);
             } catch (e) {
                 if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                    logError(e, 'fluid-glass: activate wired connection');
+                    log.error('activate wired connection:', e);
             }
         });
         return true;
@@ -302,7 +302,7 @@ export const ConnectivityService = GObject.registerClass({
                 try {
                     src.call_finish(res);
                 } catch (e) {
-                    logError(e, `fluid-glass: set ${prop}`);
+                    log.error(`set ${prop}:`, e);
                 }
             });
     }

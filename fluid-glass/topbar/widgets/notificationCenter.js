@@ -23,7 +23,7 @@ import {
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
 import {motionAllowed} from '../../glass/animation.js';
-import { reportError } from '../../core/report.js';
+import { log, reportError } from '../../core/log.js';
 
 const COLUMN_WIDTH = 345;
 const SCREEN_INSET = 15;
@@ -417,7 +417,7 @@ export class FluidGlassNotificationCenter {
             if (this._open)
                 this._glassHandle?.show();
         } catch (e) {
-            logError(e, 'fluid-glass: attachMultiRegionGlass notificationCenter');
+            log.error('attachMultiRegionGlass notificationCenter:', e);
         }
     }
 
@@ -845,7 +845,7 @@ export class FluidGlassNotificationCenter {
         try {
             this._settings?.set_strv('notification-center-widgets', order);
         } catch (e) {
-            logError(e, 'fluid-glass: saving Notification Center widgets');
+            log.error('saving Notification Center widgets:', e);
         }
     }
 
@@ -857,7 +857,7 @@ export class FluidGlassNotificationCenter {
                 'notification-center-widget-sizes',
                 new GLib.Variant('a{ss}', sizes));
         } catch (e) {
-            logError(e, 'fluid-glass: saving Notification Center widget size');
+            log.error('saving Notification Center widget size:', e);
         }
     }
 
@@ -1166,7 +1166,7 @@ export class FluidGlassNotificationCenter {
                 actionMode: Shell.ActionMode.POPUP,
             });
         } catch (e) {
-            logError(e, 'fluid-glass: acquire Notification Center input grab');
+            log.error('acquire Notification Center input grab:', e);
             this.close(false);
             return;
         }

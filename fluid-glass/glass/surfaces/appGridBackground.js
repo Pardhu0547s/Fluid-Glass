@@ -7,7 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
-import { reportError } from '../../core/report.js';
+import { reportError } from '../../core/log.js';
 
 const BG_GROUP_NAME = 'FluidGlass-AppGrid-Background';
 

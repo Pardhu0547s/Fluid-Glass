@@ -2,7 +2,7 @@ import Geoclue from 'gi://Geoclue';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import GWeather from 'gi://GWeather';
-import { reportError } from '../../core/report.js';
+import { log, reportError } from '../../core/log.js';
 
 const DESKTOP_ID = 'org.gnome.Shell';
 const DISTANCE_THRESHOLD_M = 1000;
@@ -83,7 +83,7 @@ export const GeoLocator = GObject.registerClass({
                     const denied = Gio.DBusError.get_remote_error(e) ===
                         'org.freedesktop.DBus.Error.AccessDenied';
                     if (!denied)
-                        console.warn(`fluid-glass: GeoClue: ${e.message}`);
+                        log.warn(`GeoClue: ${e.message}`);
                     this._setState(denied ? 'disabled' : 'error');
                     return;
                 }

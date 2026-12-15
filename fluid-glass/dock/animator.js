@@ -12,7 +12,7 @@ import {
     QuadraticEaseOut,
 } from './effects/easing.js';
 import { getDistanceSqr } from './utils.js';
-import { reportError } from '../core/report.js';
+import { log, reportError } from '../core/log.js';
 
 const ANIM_POSITION_PER_SEC = 550 / 1000;
 const ANIM_SIZE_PER_SEC = 250 / 1000;
@@ -99,7 +99,7 @@ export let Animator = class {
         let simulation = false;
 
         if (!dock.layout()) {
-            console.warn('fluid-glass dock: unable to lay out');
+            log.warn('dock: unable to lay out');
             return;
         }
 
@@ -1024,7 +1024,7 @@ export let Animator = class {
                     container._label.opacity = 0;
                 }
             } catch (err) {
-                console.warn(err);
+                log.warn(err);
             }
         };
 
@@ -1052,7 +1052,7 @@ export let Animator = class {
                             }
                         }
                     } catch (err) {
-                        console.warn(err);
+                        log.warn(err);
                     }
                     translateDecor(container, appwell);
                 },
@@ -1079,7 +1079,7 @@ export let Animator = class {
                             }
                         }
                     } catch (err) {
-                        console.warn(err);
+                        log.warn(err);
                     }
                     translateDecor(container, appwell);
                 },
@@ -1111,7 +1111,7 @@ export let Animator = class {
                         appwell.translation_x = 0;
                         appwell.translation_y = 0;
                     } catch (err) {
-                        console.warn(err);
+                        log.warn(err);
                     }
                     translateDecor(container, appwell);
                 },
@@ -1124,7 +1124,7 @@ export let Animator = class {
                     try {
                         appwell._bounce = false;
                     } catch (err) {
-                        console.warn(err);
+                        log.warn(err);
                     }
                 },
             },

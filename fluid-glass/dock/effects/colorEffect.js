@@ -1,6 +1,7 @@
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
+import { log } from '../../core/log.js';
 
 const DECLARATIONS = 'uniform float red;\nuniform float green;\nuniform float blue;\nuniform float blend;\n';
 
@@ -65,7 +66,7 @@ function create(kind, color) {
         try {
             classes.set(kind, defineEffect(kind));
         } catch (e) {
-            console.error(`[fluid-glass-dock] ${kind} icon effect unavailable: ${e.message}`);
+            log.error(`dock: ${kind} icon effect unavailable: ${e.message}`);
             classes.set(kind, null);
         }
     }

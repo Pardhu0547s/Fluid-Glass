@@ -20,7 +20,7 @@ import {
     readGreeterPrefs,
     syncGreeterPrefs,
 } from '../../core/distroColors.js';
-import { reportError } from '../../core/report.js';
+import { log, reportError } from '../../core/log.js';
 
 const FALLBACK_LOGO = 'start-here-symbolic';
 
@@ -304,7 +304,7 @@ function newColouredSvgLogo(path) {
             cr.setSourceSurface(cachedSurface, 0, 0);
             cr.paint();
         } catch (e) {
-            logError(e, 'fluid-glass: painting coloured SVG logo');
+            log.error('painting coloured SVG logo:', e);
         } finally {
             cr.$dispose();
         }
@@ -386,7 +386,7 @@ function newLogoSilhouette(path) {
             cr.maskSurface(surface, 0, 0);
             cr.restore();
         } catch (e) {
-            logError(e, 'fluid-glass: painting distributor logo');
+            log.error('painting distributor logo:', e);
         } finally {
             cr.$dispose();
         }
@@ -605,7 +605,7 @@ export const FluidGlassSystemMenu = GObject.registerClass({
             try {
                 Util.spawn([program, ...args]);
             } catch (e) {
-                logError(e, `FluidGlassSystemMenu: failed to launch ${program}`);
+                log.error(`FluidGlassSystemMenu: failed to launch ${program}:`, e);
             }
         });
     }
@@ -678,7 +678,7 @@ export const FluidGlassSystemMenu = GObject.registerClass({
             try {
                 activate();
             } catch (e) {
-                logError(e, `FluidGlassSystemMenu: action failed (${label})`);
+                log.error(`FluidGlassSystemMenu: action failed (${label}):`, e);
             }
         });
         const sa = this._systemActions;
