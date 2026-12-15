@@ -1103,6 +1103,54 @@ async function runSuite() {
                 `dock finds its icons and window actions run (${icons} icons, ${app?.get_id() ?? 'no app'}: ${result})`);
         }
 
+        // Desktop widgets (TD-04): the Settings switch turns them on; each
+        // chosen widget shows inside the monitor; unticking one removes it.
+        const layer = Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.glass?.instance?._desktopLayer;
+        if (layer) {
+            const ds = settingsFor('org.gnome.shell.extensions.fluid-glass.glass');
+            const before = [ds.get_boolean('enable-desktop-widgets'), ds.get_strv('desktop-widgets')];
+            let report;
+            try {
+                ds.set_strv('desktop-widgets', ['weather', 'events', 'media']);
+                ds.set_boolean('enable-desktop-widgets', true);
+                await sleep(2500);
+                const mon = Main.layoutManager.primaryMonitor;
+                const shown = ['weather', 'events', 'media'].filter(id => {
+                    const a = layer._items.get(id)?.actor;
+                    if (!a?.mapped)
+                        return false;
+                    const [x, y] = a.get_transformed_position();
+                    const [w, h] = a.get_transformed_size();
+                    return w > 20 && h > 20 && x >= mon.x && y >= mon.y &&
+                        x + w <= mon.x + mon.width && y + h <= mon.y + mon.height;
+                });
+                if (GLib.getenv('FG_TEST_DESKSHOT'))
+                    await new Promise(resolve => {
+                        const file = Gio.File.new_for_path(`${GLib.getenv('FG_TEST_DESKSHOT')}/desktop-widgets.png`);
+                        const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
+                        new Shell.Screenshot().screenshot(false, stream, (o, res) => {
+                            try { o.screenshot_finish(res); } catch (_e) {}
+                            stream.close(null);
+                            resolve();
+                        });
+                    });
+                // Now Playing stays hidden until a player runs; it only has to exist.
+                const mediaMade = layer._items.has('media');
+                ds.set_strv('desktop-widgets', ['weather', 'events']);
+                await sleep(800);
+                const mediaGone = !layer._items.has('media');
+                report = {ok: shown.includes('weather') && shown.includes('events') && mediaMade && mediaGone,
+                    text: `shown: ${shown.join(', ') || 'none'}; Now Playing made: ${mediaMade}, removed: ${mediaGone}`};
+            } catch (e) {
+                report = {ok: false, text: `${e}`};
+            }
+            ds.set_strv('desktop-widgets', before[1]);
+            ds.set_boolean('enable-desktop-widgets', before[0]);
+            await sleep(800);
+            const off = before[0] || !['weather', 'events', 'media'].some(id => layer._items.has(id));
+            check(report.ok && off, `desktop widgets switch on, show and switch off (${report.text}; off again: ${off})`);
+        }
+
         // App folders (appGridFolderDialog.js): with the custom app grid on
         // (Applications launcher off), opening a GNOME app folder sizes its
         // popup to fit the apps.

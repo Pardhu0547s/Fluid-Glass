@@ -251,6 +251,61 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         }
     }
 
+    // Desktop: the glass widgets (off by default) and the glass clock.
+    _buildDesktopGroup(page) {
+        const s = this.sGlass;
+        const group = new Adw.PreferencesGroup({
+            title: _('Desktop'),
+            description: _('Glass widgets and a clock on the wallpaper'),
+        });
+        page.add(group);
+
+        const widgetsRow = new Adw.ExpanderRow({
+            title: _('Desktop Widgets'),
+            subtitle: _('Weather, Up Next and Now Playing on the desktop; drag them to move'),
+            show_enable_switch: true,
+        });
+        s.bind('enable-desktop-widgets', widgetsRow, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT);
+        group.add(widgetsRow);
+
+        const widgets = [
+            ['weather', _('Weather')],
+            ['events', _('Up Next')],
+            ['media', _('Now Playing')],
+        ];
+        for (const [id, title] of widgets) {
+            const row = new Adw.SwitchRow({title, active: s.get_strv('desktop-widgets').includes(id)});
+            row.connect('notify::active', r => {
+                const chosen = s.get_strv('desktop-widgets').filter(w => w !== id);
+                if (r.get_active())
+                    chosen.push(id);
+                // Keep the widgets in their usual order.
+                s.set_strv('desktop-widgets', widgets.map(([w]) => w).filter(w => chosen.includes(w)));
+            });
+            widgetsRow.add_row(row);
+        }
+
+        if (this._hasKey(s, 'desktop-widgets-position')) {
+            const places = [
+                ['top-left', _('Top Left')],
+                ['top-right', _('Top Right')],
+                ['bottom-left', _('Bottom Left')],
+                ['bottom-right', _('Bottom Right')],
+                ['center', _('Center')],
+            ];
+            const posRow = new Adw.ComboRow({
+                title: _('Position'),
+                model: Gtk.StringList.new(places.map(([, label]) => label)),
+                selected: Math.max(0, places.findIndex(([v]) => v === s.get_string('desktop-widgets-position'))),
+            });
+            posRow.connect('notify::selected', r => s.set_string('desktop-widgets-position', places[r.get_selected()][0]));
+            widgetsRow.add_row(posRow);
+        }
+
+        this._switchRow(group, s, 'enable-glass-clock',
+            _('Glass Clock'), _('A clock with glass digits on the desktop'));
+    }
+
     _switchRow(group, settings, key, title, subtitle) {
         if (!this._hasKey(settings, key))
             return null;
@@ -418,6 +473,9 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             this._switchRow(groupSub, this.sMaster, 'enable-control-center',
                 _('Control Center'), _('Tahoe-style floating glass modules'));
         }
+
+        if (this.sGlass && this._hasKey(this.sGlass, 'enable-desktop-widgets'))
+            this._buildDesktopGroup(page);
 
         const groupActions = new Adw.PreferencesGroup({title: _('Maintenance')});
         this._maintenanceGroup = groupActions;
