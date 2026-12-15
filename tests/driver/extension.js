@@ -1034,6 +1034,50 @@ async function runSuite() {
         const cc = Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.topbar?.instance?._controlCenter;
         const tile = cc?._controls?.get?.('dark-glass');
         check(!cc || Boolean(tile), 'Control Center has a Dark Glass tile');
+
+        // Edit Controls: resize, move and remove a tile, then put the
+        // layout back the way it was.
+        if (cc?._setEditing) {
+            const order0 = cc._controlOrder();
+            const sizes0 = cc._controlSizes();
+            const pick = order0.map(id => cc._controls.get(id))
+                .find(c => c && !c.slider && c.available && c.sizes.length > 1);
+            // The Control Center only redraws while its menu is open.
+            cc.menu.open(false);
+            await sleep(400);
+            cc._setEditing(true);
+            await sleep(200);
+            const editing = cc._editButton.has_style_class_name('fluid-glass-cc-edit-done') &&
+                [...cc._controls.values()].every(c => c.shield.visible);
+            if (pick) {
+                const shape0 = pick.shape;
+                cc._cycleSize(pick.id);
+                await sleep(300);
+                const resized = pick.shape !== shape0;
+                const at0 = cc._peers(cc._controlOrder(), pick).indexOf(pick.id);
+                const delta = at0 > 0 ? -1 : 1;
+                cc._moveControl(pick.id, delta);
+                await sleep(300);
+                const moved = cc._peers(cc._controlOrder(), pick).indexOf(pick.id) === at0 + delta;
+                cc._removeControl(pick.id);
+                await sleep(300);
+                const removed = !cc._controlOrder().includes(pick.id) && !pick.slot.visible &&
+                    cc._gallery.visible;
+                cc._setControlOrder(order0);
+                cc._setControlSizes(sizes0);
+                cc._setEditing(false);
+                await sleep(300);
+                const restored = JSON.stringify(cc._controlOrder()) === JSON.stringify(order0) &&
+                    pick.shape === shape0 && pick.slot.visible && !cc._editing;
+                check(editing && resized && moved && removed && restored,
+                    `Control Center editing works on ${pick.id} (edit ${editing}, resize ${resized}, move ${moved}, remove ${removed}, restore ${restored})`);
+            } else {
+                cc._setEditing(false);
+                check(editing, 'Control Center edit mode turns on');
+            }
+            cc.menu.close(false);
+            await sleep(300);
+        }
     }
 
     // Lock screen: only the visual subsystems keep running while locked.
