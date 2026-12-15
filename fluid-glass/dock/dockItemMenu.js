@@ -1,5 +1,5 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { trySpawnCommandLine } from './utils.js';
+import { launchArgv, spawnArgv } from './utils.js';
 
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
@@ -56,7 +56,7 @@ export const DockItemList = GObject.registerClass(
             {
               index: -1,
               name: 'More...',
-              exec: `${file_explorer} ${f.folder}`,
+              argv: launchArgv({ type: 'directory', path: f.folder }, file_explorer),
               icon: target._icon.icon_name,
               type: 'exec',
             },
@@ -155,20 +155,12 @@ export const DockItemList = GObject.registerClass(
         label.opacity = 0;
 
         icon.connect('button-press-event', () => {
-          let path = l.path;
-          let cmd = `xdg-open "${path}"`;
-
-          if (l.type.includes('directory')) {
-            cmd = `${file_explorer} "${path}"`;
-          }
-          if (l.type.includes('exec')) {
-            cmd = l.exec;
-          }
+          const argv = launchArgv(l, file_explorer);
 
           this.visible = false;
           this.dock._maybeBounce(this._target);
 
-          trySpawnCommandLine(cmd).catch((err) => {
+          spawnArgv(argv).catch((err) => {
             console.warn(err);
           });
         });

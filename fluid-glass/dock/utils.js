@@ -34,10 +34,21 @@ export const isInRect = (r, p, pad) => {
   return px + pad >= x1 && px - pad < x2 && py + pad >= y1 && py - pad < y2;
 };
 
-export const trySpawnCommandLine = function (cmd) {
+// The command that opens a dock folder-list item, as an argument list: a
+// file name is always ONE argument, whatever quotes or spaces it holds (a
+// command line built from it could gain extra arguments).
+//   item: {type, path, argv?}   explorer: e.g. 'nautilus --select'
+export const launchArgv = function (item, explorer) {
+  if (Array.isArray(item.argv)) return [...item.argv];
+  const [, explorerArgv] = GLib.shell_parse_argv(explorer || 'nautilus --select');
+  if ((item.type || '').includes('directory')) return [...explorerArgv, item.path];
+  return ['xdg-open', item.path];
+};
+
+export const spawnArgv = function (argv) {
   return new Promise((resolve, reject) => {
     try {
-      GLib.spawn_command_line_async(cmd);
+      GLib.spawn_async(null, argv, null, GLib.SpawnFlags.SEARCH_PATH, null);
       resolve();
     } catch (err) {
       reject(err);

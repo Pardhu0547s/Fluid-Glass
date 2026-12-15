@@ -180,6 +180,23 @@ for (const path of ['/media/me/My Drive', '/tmp/back\\slash', '/tmp/a"b', '/tmp/
     });
 }
 
+// ------------------------------------------- dock folder items (TD-02)
+print('dock/utils.js launchArgv');
+const {launchArgv} = await load('dock/utils.js');
+// Regression: a file name with quotes, spaces or shell characters must stay
+// ONE argument (it used to be pasted into a command line).
+for (const path of ['/home/me/Downloads/a" --help "b', "/home/me/it's here", '/tmp/$(touch x)', '/tmp/two  spaces']) {
+    test(`file ${JSON.stringify(path)} opens as one argument`, () => {
+        eq(launchArgv({type: 'file', path}, 'nautilus --select'), ['xdg-open', path]);
+    });
+    test(`folder ${JSON.stringify(path)} opens as one argument`, () => {
+        eq(launchArgv({type: 'directory', path}, 'nautilus --select'), ['nautilus', '--select', path]);
+    });
+}
+test('a prepared argument list is used as is', () => {
+    eq(launchArgv({type: 'exec', argv: ['nautilus', '/a b']}, 'x'), ['nautilus', '/a b']);
+});
+
 // ------------------------------------------------------------------ easing
 print('dock/effects/easing.js');
 const {Linear, Bounce, QuadraticEaseOut, CubicEaseOut} = await load('dock/effects/easing.js');
