@@ -1,4 +1,6 @@
-import { plateColor, shapeDistance, symbolLayer, withoutPlates } from './iconAnalysis.js';
+import { plateColor } from './colorFit.js';
+import { shapeDistance } from './shapeFit.js';
+import { symbolLayer, withoutPlates } from './symbolLayer.js';
 export const MAP_SIZE = 256;
 export const MAP_RANGE = 16;
 export const LENS_SIZE = 128;
