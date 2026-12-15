@@ -44,6 +44,9 @@ run "bash -n" bash -c "for f in '${REPO}'/*.sh '${REPO}'/scripts/*.sh '${EXT}'/l
 step "Unit tests"
 run "unit tests" env GSETTINGS_BACKEND=memory gjs -m "${REPO}/tests/unit.js"
 
+step "Unit-test coverage (information, never fails)"
+"${REPO}/tests/coverage.sh" "${TMP}/coverage" 2>/dev/null | grep '^Unit-test coverage' || echo "  (gjs coverage unavailable)"
+
 step "Login screen sync (sync-gdm.sh in a throwaway root)"
 run "login screen sync" "${REPO}/tests/run-gdm-sync.sh"
 

@@ -197,6 +197,63 @@ test('a prepared argument list is used as is', () => {
     eq(launchArgv({type: 'exec', argv: ['nautilus', '/a b']}, 'x'), ['nautilus', '/a b']);
 });
 
+// ------------------------------------- Applications window folders (TD-19)
+print('glass/surfaces/launchWindow/appFolders.js');
+const {listsIntersect, getAppCategories, slugifyFolderId} = await load('glass/surfaces/launchWindow/appFolders.js');
+test('folder ids are safe and unique', () => {
+    eq(slugifyFolderId('My Games!', []), 'My-Games');
+    eq(slugifyFolderId('My Games!', ['My-Games', 'My-Games-2']), 'My-Games-3');
+    eq(slugifyFolderId('   ', []), 'Folder');
+    eq(slugifyFolderId('', []), 'folder');
+    eq(slugifyFolderId('!!!', []), 'Folder');
+});
+test('categories come from the desktop file and skip empties', () => {
+    eq(getAppCategories({get_categories: () => 'Game;ArcadeGame;'}), ['Game', 'ArcadeGame']);
+    eq(getAppCategories({get_categories: () => null}), []);
+    eq(getAppCategories(null), []);
+});
+test('an app belongs to a folder when a category matches', () => {
+    eq(listsIntersect(['Game', 'Utility'], ['Utility']), true);
+    eq(listsIntersect(['Game'], ['Office']), false);
+    eq(listsIntersect([], ['Office']), false);
+});
+
+// ------------------------------------------------- system monitor parsers
+print('topbar/services/systemStats.js');
+const {parseCpuTimes, parseMeminfo, parseNetDev} = await load('topbar/services/systemStats.js');
+test('CPU busy and total time from /proc/stat', () => {
+    eq(parseCpuTimes('cpu  100 0 50 800 50 0 0 0 0 0\ncpu0 1 2 3 4\n'), {busy: 150, total: 1000});
+});
+test('memory from /proc/meminfo, in bytes', () => {
+    eq(parseMeminfo('MemTotal:       1000 kB\nMemFree:  10 kB\nMemAvailable:    400 kB\n'), {total: 1024000, available: 409600});
+});
+test('network bytes of the chosen interfaces only', () => {
+    const text = 'Inter-|\n face |\n    lo: 500 1 0 0 0 0 0 0 500 1 0 0 0 0 0 0\n  wlp1: 1000 5 0 0 0 0 0 0 250 3 0 0 0 0 0 0\n';
+    eq(parseNetDev(text, name => name !== 'lo'), {rx: 1000, tx: 250});
+});
+
+// ------------------------------------------------------ screen time widget
+print('topbar/services/screenTime.js');
+const {parseHistory, activeSeconds} = await load('topbar/services/screenTime.js');
+test('a malformed history is refused', () => {
+    let threw = false;
+    try {
+        parseHistory('[{"oldState":1,"newState":1,"wallTimeSecs":5}]');
+    } catch (_e) {
+        threw = true;
+    }
+    eq(threw, true);
+});
+test('active time counts only active stretches inside the window', () => {
+    const history = [
+        {oldState: 0, newState: 1, wallTimeSecs: 1000},
+        {oldState: 1, newState: 0, wallTimeSecs: 1600},
+        {oldState: 0, newState: 1, wallTimeSecs: 2000},
+    ];
+    eq(activeSeconds(history, 0, 5000, 2300), 600 + 300);
+    eq(activeSeconds(history, 1300, 5000, 2300), 300 + 300);
+});
+
 // ------------------------------------------------------------------ easing
 print('dock/effects/easing.js');
 const {Linear, Bounce, QuadraticEaseOut, CubicEaseOut} = await load('dock/effects/easing.js');
