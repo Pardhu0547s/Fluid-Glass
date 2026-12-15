@@ -30,6 +30,7 @@ BACKUP_DIR="${GTK4_CONF}/.fluid-glass-backup"
 LEGACY_BACKUP_DIR="${HOME}/.config/fluid-glass-backup/legacy-gtk"
 MACTAHOE_ICON_REPO="https://github.com/vinceliuice/MacTahoe-icon-theme.git"
 MACTAHOE_ICON_SRC="${REPO_DIR}/vendor/MacTahoe-icon-theme"
+MACTAHOE_ICON_REF=""
 EXT_UUID="fluid-glass@pardhu0547s.github.io"
 EXT_DEST="${HOME}/.local/share/gnome-shell/extensions/${EXT_UUID}"
 SYS_EXT_DEST="/usr/share/gnome-shell/extensions/${EXT_UUID}"
@@ -47,7 +48,8 @@ Usage: ./install.sh [OPTIONS]
       --laptop                          Compact laptop sizing
       --mac27, --hd                     macOS 27" Desktop proportions (default)
       --rebuild                         Rebuild themes from SCSS source even if ./dist exists
-      --update-icons                    Pull latest MacTahoe-icon-theme from GitHub before installing
+      --update-icons                    Fetch MacTahoe-icon-theme from GitHub instead of vendor/
+      --icons-ref REF                   Tag or commit to fetch with --update-icons (pins the download)
       --no-icons                        Skip installing the MacTahoe icon theme
       --no-legacy                       Do not update GTK2/GTK3/Flatpak legacy application settings
       --no-libadwaita                   Do not touch ~/.config/gtk-4.0 CSS overrides
@@ -86,6 +88,9 @@ while [[ $# -gt 0 ]]; do
     -l|--libadwaita)   LIBADWAITA="true"; shift ;;  # the default; kept for old instructions
     --rebuild)         REBUILD="true"; shift ;;
     --update-icons)    UPDATE_ICONS="true"; shift ;;
+    --icons-ref)
+      [[ -n "${2:-}" ]] || die "--icons-ref needs a tag or commit"
+      MACTAHOE_ICON_REF="$2"; shift 2 ;;
     --no-icons)        INSTALL_ICONS="false"; shift ;;
     --no-legacy)       LEGACY_APPS="false"; shift ;;
     --no-libadwaita)   LIBADWAITA="false"; shift ;;
@@ -119,8 +124,26 @@ install_mactahoe_icons() {
   if [[ "${UPDATE_ICONS}" == "true" || ! -f "${src_dir}/install.sh" ]]; then
     command -v git >/dev/null || die "git is required to fetch ${MACTAHOE_ICON_REPO}"
     tmp_clone="$(mktemp -d)"
-    info "Fetching MacTahoe Icon Theme from ${MACTAHOE_ICON_REPO}"
-    git clone --depth 1 "${MACTAHOE_ICON_REPO}" "${tmp_clone}"
+    # Its install.sh is run below, so the code fetched must be the code meant:
+    # pin it with --icons-ref <tag or commit>. Unpinned, show the commit and
+    # ask first (refuse when nobody can answer).
+    if [[ -n "${MACTAHOE_ICON_REF}" ]]; then
+      info "Fetching MacTahoe Icon Theme ${MACTAHOE_ICON_REF} from ${MACTAHOE_ICON_REPO}"
+      git -C "${tmp_clone}" init -q
+      git -C "${tmp_clone}" fetch -q --depth 1 "${MACTAHOE_ICON_REPO}" "${MACTAHOE_ICON_REF}"
+      git -C "${tmp_clone}" checkout -q FETCH_HEAD
+    else
+      if [[ ! -t 0 ]]; then
+        rm -rf "${tmp_clone}"
+        die "refusing to fetch and run an unpinned download without a terminal; pass --icons-ref <tag or commit>"
+      fi
+      info "Fetching the latest MacTahoe Icon Theme from ${MACTAHOE_ICON_REPO} (not pinned)"
+      git clone -q --depth 1 "${MACTAHOE_ICON_REPO}" "${tmp_clone}"
+      fetched="$(git -C "${tmp_clone}" rev-parse HEAD)"
+      warn "Fetched commit ${fetched}; to pin it next time: --icons-ref ${fetched}"
+      read -r -p "Run its install script? [y/N] " answer
+      [[ "${answer,,}" == y* ]] || { rm -rf "${tmp_clone}"; die "icon theme not installed"; }
+    fi
     src_dir="${tmp_clone}"
   fi
 
