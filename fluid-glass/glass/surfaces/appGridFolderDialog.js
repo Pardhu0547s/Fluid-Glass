@@ -3,6 +3,7 @@
 import St from 'gi://St';
 
 export const FolderDialogMethods = {
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _updateFolderDialogSize(dialog) {
         const view = dialog?._view;
         const grid = view?._grid;

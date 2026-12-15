@@ -90,13 +90,14 @@ export let Animator = class {
         return true;
     }
 
+    // One frame of the dock: magnify and spread the icons around the
+    // pointer, draw them through the renderers, slide the dock in or out and
+    // size its background. The frame's shared values live in `f`.
     animate(dt) {
-        let dock = this.dock;
+        const dock = this.dock;
         if (dock._hoveredIcon) {
             dock._lastHoveredIcon = dock._hoveredIcon;
         }
-
-        let simulation = false;
 
         if (!dock.layout()) {
             log.warn('dock: unable to lay out');
@@ -107,24 +108,48 @@ export let Animator = class {
             return;
         }
 
-        let didFadeIn = false;
-        if (dock.opacity < 255) {
-            let opacityPerSecond = 255 / 500;
-            didFadeIn = true;
-            let dst = 255 - dock.opacity;
-            let mag = Math.abs(dst);
-            let dir = Math.sign(dst);
-            if (opacityPerSecond > mag / dt) {
-                opacityPerSecond = mag / dt;
-            }
-            dock.opacity += Math.floor(opacityPerSecond * dt * dir);
-            if (dock.renderArea.opacity < 255 && dock.opacity > 50) {
-                dock.renderArea.opacity = dock.opacity;
-            }
-        }
+        const f = this._beginFrame(dock, dt);
+        this._measureIcons(f);
+        this._magnifyIcons(f);
+        this._spreadIcons(f);
+        this._prepareMove(f);
+        f.icons.forEach((icon) => {
+            if (icon._icon)
+                this._moveIcon(f, icon);
+        });
+        f.icons.forEach((icon) => {
+            if (icon._icon)
+                this._drawIcon(f, icon);
+        });
+        this._placeSeparators(f);
+        this._slideDock(f);
+        this._updateBackground(f);
+        this._finishFrame(f);
+    }
 
-        let m = dock.getMonitor();
+    _fadeIn(dock, dt) {
+        if (dock.opacity >= 255)
+            return false;
+        let opacityPerSecond = 255 / 500;
+        let dst = 255 - dock.opacity;
+        let mag = Math.abs(dst);
+        let dir = Math.sign(dst);
+        if (opacityPerSecond > mag / dt) {
+            opacityPerSecond = mag / dt;
+        }
+        dock.opacity += Math.floor(opacityPerSecond * dt * dir);
+        if (dock.renderArea.opacity < 255 && dock.opacity > 50) {
+            dock.renderArea.opacity = dock.opacity;
+        }
+        return true;
+    }
+
+    // The pointer (or the simulated one), and whether it is over the dock.
+    _beginFrame(dock, dt) {
+        const didFadeIn = this._fadeIn(dock, dt);
+        const monitor = dock.getMonitor();
         let pointer = global.get_pointer();
+        let simulation = false;
 
         if (dock.extension.simulated_pointer) {
             pointer = [...dock.extension.simulated_pointer];
@@ -136,29 +161,38 @@ export let Animator = class {
         }
         if (
             dock._list &&
-      dock._list.visible &&
-      dock._list._box &&
-      dock._lastHoveredIcon == dock._list._target
+            dock._list.visible &&
+            dock._list._box &&
+            dock._lastHoveredIcon == dock._list._target
         ) {
             pointer[1] -= dock._iconSize * dock._scaleFactor;
         }
 
-        let [px, py] = pointer;
-
-        let vertical = dock.isVertical();
+        const [px, py] = pointer;
         let isWithin = dock._isWithinDash([px, py]);
-
-        if (m.inFullscreen) {
+        if (monitor.inFullscreen) {
             isWithin = false;
         }
-
-        let animated = isWithin;
+        const animated = isWithin;
         dock.animated = animated;
 
-        let animateIcons = dock._icons;
-        let iconSize = dock._iconSizeScaledDown;
-        let scaleFactor = dock._scaleFactor;
+        return {
+            dock, dt, didFadeIn, monitor, pointer, px, py, simulation, isWithin, animated,
+            vertical: dock.isVertical(),
+            icons: dock._icons,
+            iconSize: dock._iconSizeScaledDown,
+            scaleFactor: dock._scaleFactor,
+            nearestIcon: null,
+            didScale: false,
+            didBounce: false,
+            didMoveIcons: false,
+            didSlide: false,
+        };
+    }
 
+    // Each icon's position, and the icon nearest the pointer.
+    _measureIcons(f) {
+        const { dock, pointer, isWithin, iconSize, scaleFactor } = f;
         let nearestIcon = null;
         let nearestDistance = -1;
 
@@ -168,7 +202,7 @@ export let Animator = class {
 
         let idx = 0;
         let prevIcon = null;
-        animateIcons.forEach((icon) => {
+        f.icons.forEach((icon) => {
             if (!icon._icon) return;
             let pos = icon.get_transformed_position();
 
@@ -187,8 +221,8 @@ export let Animator = class {
 
             if (
                 isWithin &&
-        (nearestDistance == -1 || nearestDistance > dst) &&
-        dst < hitArea
+                (nearestDistance == -1 || nearestDistance > dst) &&
+                dst < hitArea
             ) {
                 nearestDistance = dst;
                 nearestIcon = icon;
@@ -211,16 +245,18 @@ export let Animator = class {
         let noAnimation = !dock.extension.animate_icons_unmute;
         if (dock._dragging) {
             noAnimation = true;
-            isWithin = true;
+            f.isWithin = true;
         }
-        if ((!simulation && !isWithin) || noAnimation) {
+        if ((!f.simulation && !f.isWithin) || noAnimation) {
             nearestIcon = null;
         }
         dock._nearestIcon = nearestIcon;
+        f.nearestIcon = nearestIcon;
+    }
 
-        let didScale = false;
-        let didBounce = false;
-
+    // Scale (and raise) the icons near the pointer.
+    _magnifyIcons(f) {
+        const { dock, vertical, px, py, iconSize, scaleFactor, nearestIcon } = f;
         let edgeDistance = dock._edge_distance;
         let rise = dock.extension.animation_rise * ANIM_ICON_RAISE;
         let magnify = dock.extension.animation_magnify * ANIM_ICON_SCALE;
@@ -234,11 +270,10 @@ export let Animator = class {
         }
 
         let threshold = (iconSize + 10) * 2.5 * scaleFactor;
-        if (animated && edgeDistance < 0) {
+        if (f.animated && edgeDistance < 0) {
             edgeDistance = 0;
         }
 
-        let firstIcon = null;
         let iconTable = [];
 
         let scaleAtMax = 1;
@@ -251,7 +286,7 @@ export let Animator = class {
             Ease = CubicEaseOut;
         }
 
-        animateIcons.forEach((icon) => {
+        f.icons.forEach((icon) => {
             if (!icon._icon) return;
             let originalPos = [...icon._pos];
 
@@ -265,9 +300,6 @@ export let Animator = class {
             icon._translateRise = 0;
 
             iconTable.push(icon);
-            if (firstIcon == null) {
-                firstIcon = icon;
-            }
 
             let scale = 1;
             let dx = originalPos[0] - px;
@@ -288,8 +320,7 @@ export let Animator = class {
 
                 let sz = iconSize * (scale - 1) * scaleFactor;
                 icon._translateRise = sz * rise;
-                didScale = true;
-
+                f.didScale = true;
             }
 
             icon._scale = scale;
@@ -298,17 +329,18 @@ export let Animator = class {
             // Icons drawn from a raster (non-SVG) file are not scaled here.
             const rasterFile =
                 icon._icon.gicon &&
-        icon._icon.gicon.file != null &&
-        !icon._icon.gicon.file?.get_path()?.toLowerCase().endsWith('svg');
+                icon._icon.gicon.file != null &&
+                !icon._icon.gicon.file?.get_path()?.toLowerCase().endsWith('svg');
             if (!rasterFile) {
                 icon._icon.set_scale(scale, scale);
             }
-
-            if (!icon._pos) {
-                return;
-            }
         });
+        Object.assign(f, { edgeDistance, spread, iconTable });
+    }
 
+    // Push the icons beside a magnified icon outwards to make room for it.
+    _spreadIcons(f) {
+        const { dock, iconSize, scaleFactor, spread, iconTable, nearestIcon } = f;
         let largestIconScale = 1;
 
         let hoveredIcon = dock._lastHoveredIcon;
@@ -342,7 +374,7 @@ export let Animator = class {
         if (nearestIcon) {
             nearestIcon._targetScale += 0.1;
             let adjust = nearestIcon._translate / 2;
-            animateIcons.forEach((icon) => {
+            f.icons.forEach((icon) => {
                 if (!icon._icon) return;
                 if (icon._scale > 1) {
                     let o = -adjust * (2 - icon._scale);
@@ -352,371 +384,383 @@ export let Animator = class {
                 }
             });
         }
+    }
 
-        let renderOffset = dock.renderArea.get_transformed_position();
+    _prepareMove(f) {
+        const { dock } = f;
+        f.renderOffset = dock.renderArea.get_transformed_position();
 
-        let first = animateIcons[0];
-        let last = animateIcons[animateIcons.length - 1];
+        f.first = f.icons[0];
+        f.last = f.icons[f.icons.length - 1];
 
-        let slowDown = dock.extension._config.speed_up || 1;
-        if (!didScale) {
-            slowDown = 0.5;
+        f.slowDown = dock.extension._config.speed_up || 1;
+        if (!f.didScale) {
+            f.slowDown = 0.5;
         }
 
-        let lockPosition =
-            didScale && first && last && first._hoverProgress == 0 && last._hoverProgress == 0;
+        f.lockPosition =
+            f.didScale && f.first && f.last && f.first._hoverProgress == 0 && f.last._hoverProgress == 0;
 
         if (dock._preview) {
-            lockPosition = false;
+            f.lockPosition = false;
+        }
+    }
+
+    // While the pointer rests on the dock, icons away from it are held still
+    // (the average of their last positions, then frozen) so they do not jitter.
+    _heldPosition(icon, translationX, translationY) {
+        icon._positionCache = icon._positionCache || [];
+        var lockThreshold = 48;
+        if (
+            (icon._prev && icon._prev._locked) ||
+            (icon._next && icon._next._locked)
+        ) {
+            lockThreshold = 32;
+        }
+        if (icon._positionCache.length > lockThreshold) {
+            icon._locked = true;
+            return icon._positionCache[icon._positionCache.length - 1];
+        }
+        icon._positionCache.push([translationX, translationY]);
+
+        let edgeItems = ANIMATE_CACHE_LOOKUP;
+        if (icon._positionCache.length > edgeItems) {
+            let tx = 0;
+            let ty = 0;
+            for (let i = 0; i < edgeItems; i++) {
+                tx +=
+                    icon._positionCache[
+                        icon._positionCache.length - edgeItems + i
+                    ][0];
+                ty +=
+                    icon._positionCache[
+                        icon._positionCache.length - edgeItems + i
+                    ][1];
+            }
+            return [tx / edgeItems, ty / edgeItems];
+        }
+        return [translationX, translationY];
+    }
+
+    // Move one icon towards its spread/raised position.
+    _moveIcon(f, icon) {
+        const { dock, dt, vertical } = f;
+        if (icon._targetScale > 1.9) icon._targetScale = 2;
+
+        icon._scale = icon._targetScale;
+
+        const isTopOrLeft =
+            dock._position === DockPosition.TOP ||
+            dock._position === DockPosition.LEFT;
+        const riseDirection = isTopOrLeft ? 1 : -1;
+
+        let translationX;
+        let translationY;
+        if (vertical) {
+            translationX = icon._translateRise * riseDirection;
+            translationY = icon._translate;
+        } else {
+            translationX = icon._translate;
+            translationY = icon._translateRise * riseDirection;
         }
 
-        let didMoveIcons = false;
+        let curX = icon._icon.translationX;
+        let curY = icon._icon.translationY;
+        {
+            let speed = ANIM_POSITION_PER_SEC * f.slowDown;
+            let dx = translationX - curX;
+            let dy = translationY - curY;
+            let mag = Math.hypot(dx, dy);
+            if (mag > 0.25) {
+                f.didMoveIcons = true;
+                let step = speed * dt;
+                if (step < mag) {
+                    let k = step / mag;
+                    translationX = curX + dx * k;
+                    translationY = curY + dy * k;
+                }
+            }
+        }
 
-        animateIcons.forEach((icon) => {
-            if (!icon._icon) return;
-            if (icon._targetScale > 1.9) icon._targetScale = 2;
+        if (f.lockPosition && icon._hoverProgress == 0) {
+            [translationX, translationY] = this._heldPosition(icon, translationX, translationY);
+        } else {
+            icon._positionCache = null;
+        }
 
-            icon._scale = icon._targetScale;
+        if (dock.animation_fps > 0) {
+            if (curX !== translationX) icon._icon.translationX = translationX;
+            if (curY !== translationY) icon._icon.translationY = translationY;
+        } else {
+            let nextX = Math.abs(translationX - curX) < 0.25 ? translationX : (curX + translationX * 3) / 4;
+            let nextY = Math.abs(translationY - curY) < 0.25 ? translationY : (curY + translationY * 3) / 4;
+            if (Math.abs(nextX - curX) > 0.05 || Math.abs(nextY - curY) > 0.05) {
+                f.didMoveIcons = true;
+            }
+            if (curX !== nextX) icon._icon.translationX = nextX;
+            if (curY !== nextY) icon._icon.translationY = nextY;
+        }
 
-            const isTopOrLeft =
-                dock._position === DockPosition.TOP ||
-        dock._position === DockPosition.LEFT;
-            const riseDirection = isTopOrLeft ? 1 : -1;
+        if (icon._appwell) {
+            if (icon._appwell.translationY !== 0) icon._appwell.translationY = 0;
+            if (icon._appwell._bounce) f.didBounce = true;
+            icon._appwell._bounce = false;
+        }
+    }
 
-            let translationX;
-            let translationY;
+    // Show Apps: the theme's app-grid icon, else the bundled MacTahoe one.
+    _showAppsGicon(dock) {
+        if (!this._mactahoeAppsGicon) {
+            const extPath = dock.extension?.getExtensionPath?.() ?? '';
+            const iconFile = extPath ? Gio.File.new_for_path(`${extPath}/icons/mactahoe-apps.svg`) : null;
+            this._mactahoeAppsGicon = new Gio.ThemedIcon({ names: ['view-app-grid', 'mactahoe-apps'] });
+            this._mactahoeAppsFallback = iconFile?.query_exists(null) ? new Gio.FileIcon({ file: iconFile }) : null;
+        }
+        let gicon = this._mactahoeAppsFallback ?? this._mactahoeAppsGicon;
+        try {
+            const theme = dock.extension?.icon_theme ?? new St.IconTheme();
+            if (theme.has_icon?.('view-app-grid'))
+                gicon = this._mactahoeAppsGicon;
+        } catch (e) {
+            reportError('dock/animator.js:showAppsGicon', e);
+        }
+        return gicon;
+    }
+
+    // The icon (gicon or icon name) the renderer shows for a dock icon:
+    // the MacTahoe apps icon for Show Apps, then the user's icon/app maps.
+    _iconLook(dock, icon) {
+        let iconName = icon._icon.icon_name;
+        let appName =
+            icon._appwell?.app?.app_info?.get_id()?.replace('.desktop', '') ??
+            null;
+        let gicon = icon === dock.dash?._showAppsIcon ? this._showAppsGicon(dock) : null;
+
+        const ext = dock.extension;
+        if (ext.icon_map || ext.app_map) {
+            if (ext.icon_map_cache?.[iconName])
+                gicon = ext.icon_map_cache[iconName];
+            if (!gicon && ext.icon_map?.[iconName])
+                iconName = ext.icon_map[iconName];
+            if (appName && ext.app_map_cache?.[appName])
+                gicon = ext.app_map_cache[appName];
+            if (!gicon && appName && ext.app_map?.[appName])
+                iconName = ext.app_map[appName];
+        }
+        return { gicon, iconName };
+    }
+
+    _applyLook(icon, renderer, gicon, iconName) {
+        if (gicon) {
+            if (renderer.gicon !== gicon) {
+                renderer.gicon = gicon;
+            }
+
+            if (icon._icon.gicon && icon._icon.gicon.file && icon._icon.gicon !== gicon) {
+                icon._icon.gicon = gicon;
+            }
+        } else if (iconName) {
+            if (renderer.gicon !== null || renderer.icon_name !== iconName) {
+                renderer.icon_name = iconName;
+            }
+        } else if (icon._icon.gicon && renderer.gicon !== icon._icon.gicon) {
+            renderer.gicon = icon._icon.gicon;
+        }
+    }
+
+    // Grow or shrink the renderer towards the icon's target size; returns
+    // the size for this frame.
+    _sizeRenderer(f, icon, renderer) {
+        let unscaledIconSize = f.dock._iconSizeScaledDown * f.scaleFactor;
+        let targetSize = unscaledIconSize * icon._targetScale;
+        let currentSize = renderer.icon_size * renderer.scaleX;
+        {
+            let dst = targetSize - currentSize;
+            let mag = Math.abs(dst);
+            let dir = Math.sign(dst);
+            let pixelOverTime = ANIM_SIZE_PER_SEC * f.slowDown;
+            let appliedSize = pixelOverTime * dir * f.dt;
+            if (mag < 0.35) {
+                appliedSize = dst;
+            } else {
+                f.didMoveIcons = true;
+                if (Math.abs(appliedSize) > mag) {
+                    appliedSize = dst * 0.5;
+                }
+            }
+            targetSize = currentSize + appliedSize;
+            icon._deltaSize = appliedSize;
+            icon._targetSize = targetSize;
+        }
+        icon._scale = targetSize / unscaledIconSize;
+
+        let baseSize = 32 * (f.dock.extension.icon_quality || 1);
+        if (renderer.icon_size != baseSize) {
+            renderer.set_size(baseSize, baseSize);
+            renderer.set_icon_size(baseSize);
+        }
+        let scaleToTarget = targetSize / baseSize;
+        if (renderer.scaleX !== scaleToTarget || renderer.scaleY !== scaleToTarget) {
+            renderer.set_scale(scaleToTarget, scaleToTarget);
+        }
+        return targetSize;
+    }
+
+    _placeRenderer(f, icon, renderer, targetSize) {
+        const { dock, vertical, renderOffset } = f;
+        let p = icon._fixedPosition;
+        let adjustX = icon.width / 2 - targetSize / 2;
+        let adjustY = icon.height / 2 - targetSize / 2;
+
+        if (targetSize > icon.height) {
+            let rise = (targetSize - icon.height) * 0.5;
             if (vertical) {
-                translationX = icon._translateRise * riseDirection;
-                translationY = icon._translate;
+                adjustX += rise * (dock._position == 'left' ? 1 : -1);
             } else {
-                translationX = icon._translate;
-                translationY = icon._translateRise * riseDirection;
+                adjustY += rise * (dock._position == 'bottom' ? -1 : 1);
             }
+        }
 
-            let curX = icon._icon.translationX;
-            let curY = icon._icon.translationY;
-            {
-                let speed = ANIM_POSITION_PER_SEC * slowDown;
-                let dx = translationX - curX;
-                let dy = translationY - curY;
-                let mag = Math.hypot(dx, dy);
-                if (mag > 0.25) {
-                    didMoveIcons = true;
-                    let step = speed * dt;
-                    if (step < mag) {
-                        let k = step / mag;
-                        translationX = curX + dx * k;
-                        translationY = curY + dy * k;
-                    }
-                }
-            }
-
-            if (lockPosition && icon._hoverProgress == 0) {
-                icon._positionCache = icon._positionCache || [];
-                var lockThreshold = 48;
-                if (
-                    (icon._prev && icon._prev._locked) ||
-          (icon._next && icon._next._locked)
-                ) {
-                    lockThreshold = 32;
-                }
-                if (icon._positionCache.length > lockThreshold) {
-                    [translationX, translationY] =
-                        icon._positionCache[icon._positionCache.length - 1];
-                    icon._locked = true;
+        if (p && !isNaN(p[0]) && !isNaN(p[1])) {
+            let iconContainer = icon._icon.get_parent();
+            if (iconContainer) {
+                if (vertical) {
+                    let cx = adjustX / 2;
+                    if (iconContainer.translationX !== cx) iconContainer.translationX = cx;
                 } else {
-                    icon._positionCache.push([translationX, translationY]);
-
-                    let edgeItems = ANIMATE_CACHE_LOOKUP;
-                    if (icon._positionCache.length > edgeItems) {
-                        let tx = 0;
-                        let ty = 0;
-                        for (let i = 0; i < edgeItems; i++) {
-                            tx +=
-                                icon._positionCache[
-                                    icon._positionCache.length - edgeItems + i
-                                ][0];
-                            ty +=
-                                icon._positionCache[
-                                    icon._positionCache.length - edgeItems + i
-                                ][1];
-                        }
-                        translationX = tx / edgeItems;
-                        translationY = ty / edgeItems;
-                    }
-                }
-            } else {
-                icon._positionCache = null;
-            }
-
-            if (dock.animation_fps > 0) {
-                if (curX !== translationX) icon._icon.translationX = translationX;
-                if (curY !== translationY) icon._icon.translationY = translationY;
-            } else {
-                let nextX = Math.abs(translationX - curX) < 0.25 ? translationX : (curX + translationX * 3) / 4;
-                let nextY = Math.abs(translationY - curY) < 0.25 ? translationY : (curY + translationY * 3) / 4;
-                if (Math.abs(nextX - curX) > 0.05 || Math.abs(nextY - curY) > 0.05) {
-                    didMoveIcons = true;
-                }
-                if (curX !== nextX) icon._icon.translationX = nextX;
-                if (curY !== nextY) icon._icon.translationY = nextY;
-            }
-
-            if (icon._appwell) {
-                if (icon._appwell.translationY !== 0) icon._appwell.translationY = 0;
-                if (icon._appwell._bounce) didBounce = true;
-                icon._appwell._bounce = false;
-            }
-        });
-
-        animateIcons.forEach((icon) => {
-            if (!icon._icon) return;
-            {
-                let iconName = icon._icon.icon_name;
-                let appName =
-                    icon._appwell?.app?.app_info?.get_id()?.replace('.desktop', '') ??
-          null;
-                let gicon = null;
-
-                if (icon === dock.dash?._showAppsIcon) {
-                    if (!this._mactahoeAppsGicon) {
-                        const extPath = dock.extension?.getExtensionPath?.() ?? '';
-                        const iconFile = extPath ? Gio.File.new_for_path(`${extPath}/icons/mactahoe-apps.svg`) : null;
-                        this._mactahoeAppsGicon = new Gio.ThemedIcon({ names: ['view-app-grid', 'mactahoe-apps'] });
-                        this._mactahoeAppsFallback = iconFile?.query_exists(null) ? new Gio.FileIcon({ file: iconFile }) : null;
-                    }
-                    gicon = this._mactahoeAppsFallback ?? this._mactahoeAppsGicon;
-                    try {
-                        const theme = dock.extension?.icon_theme ?? new St.IconTheme();
-                        if (theme.has_icon?.('view-app-grid'))
-                            gicon = this._mactahoeAppsGicon;
-                    } catch (e) {
-                        reportError('dock/animator.js:504', e);
-                    }
+                    let cy = adjustY / 2;
+                    if (iconContainer.translationY !== cy) iconContainer.translationY = cy;
                 }
 
-                if (dock.extension.icon_map || dock.extension.app_map) {
-                    if (
-                        dock.extension.icon_map_cache &&
-            dock.extension.icon_map_cache[iconName]
-                    ) {
-                        gicon = dock.extension.icon_map_cache[iconName];
-                    }
-                    if (
-                        !gicon &&
-            dock.extension.icon_map &&
-            dock.extension.icon_map[iconName]
-                    ) {
-                        iconName = dock.extension.icon_map[iconName];
-                    }
-
-                    if (
-                        appName &&
-            dock.extension.app_map_cache &&
-            dock.extension.app_map_cache[appName]
-                    ) {
-                        gicon = dock.extension.app_map_cache[appName];
-                    }
-                    if (
-                        !gicon &&
-            dock.extension.app_map &&
-            appName &&
-            dock.extension.app_map[appName]
-                    ) {
-                        iconName = dock.extension.app_map[appName];
-                    }
+                let rx = p[0] + adjustX + icon._icon.translationX - renderOffset[0];
+                let ry = p[1] + adjustY + icon._icon.translationY - renderOffset[1];
+                if (renderer.x !== rx || renderer.y !== ry) {
+                    renderer.set_position(rx, ry);
                 }
 
-                icon._renderer = this._renderers[icon._idx];
-                icon._renderer._icon = icon._icon;
-                if (icon._renderer.style_class) {
-                    icon._renderer.set_style_class_name('');
-                }
-
-                if (!icon._appwell?._bounce) {
-                    if (icon._renderer.translationX !== 0) icon._renderer.translationX = 0;
-                    if (icon._renderer.translationY !== 0) icon._renderer.translationY = 0;
-                }
-
-                let renderer = icon._renderer;
-                if (gicon) {
-                    if (renderer.gicon !== gicon) {
-                        renderer.gicon = gicon;
-                    }
-
-                    if (icon._icon.gicon && icon._icon.gicon.file && icon._icon.gicon !== gicon) {
-                        icon._icon.gicon = gicon;
-                    }
-                } else {
-                    if (iconName) {
-                        if (renderer.gicon !== null || renderer.icon_name !== iconName) {
-                            renderer.icon_name = iconName;
-                        }
-                    } else {
-                        if (icon._icon.gicon && renderer.gicon !== icon._icon.gicon) {
-                            renderer.gicon = icon._icon.gicon;
-                        }
-                    }
-                }
-
-                let unscaledIconSize = dock._iconSizeScaledDown * scaleFactor;
-                let targetSize = unscaledIconSize * icon._targetScale;
-                let currentSize = renderer.icon_size * renderer.scaleX;
-                {
-                    let dst = targetSize - currentSize;
-                    let mag = Math.abs(dst);
-                    let dir = Math.sign(dst);
-                    let pixelOverTime = ANIM_SIZE_PER_SEC * slowDown;
-                    let appliedSize = pixelOverTime * dir * dt;
-                    if (mag < 0.35) {
-                        appliedSize = dst;
-                    } else {
-                        didMoveIcons = true;
-                        if (Math.abs(appliedSize) > mag) {
-                            appliedSize = dst * 0.5;
-                        }
-                    }
-                    targetSize = currentSize + appliedSize;
-                    icon._deltaSize = appliedSize;
-                    icon._targetSize = targetSize;
-                }
-                icon._scale = targetSize / unscaledIconSize;
-
-                let baseSize = 32 * (dock.extension.icon_quality || 1);
-                if (renderer.icon_size != baseSize) {
-                    renderer.set_size(baseSize, baseSize);
-                    renderer.set_icon_size(baseSize);
-                }
-                let scaleToTarget = targetSize / baseSize;
-                if (renderer.scaleX !== scaleToTarget || renderer.scaleY !== scaleToTarget) {
-                    renderer.set_scale(scaleToTarget, scaleToTarget);
-                }
-
-                let p = icon._fixedPosition;
-                let adjustX = icon.width / 2 - targetSize / 2;
-                let adjustY = icon.height / 2 - targetSize / 2;
-
-                if (targetSize > icon.height) {
-                    let rise = (targetSize - icon.height) * 0.5;
-                    if (vertical) {
-                        adjustX += rise * (dock._position == 'left' ? 1 : -1);
-                    } else {
-                        adjustY += rise * (dock._position == 'bottom' ? -1 : 1);
-                    }
-                }
-
-                if (p && !isNaN(p[0]) && !isNaN(p[1])) {
-                    let iconContainer = icon._icon.get_parent();
-                    if (iconContainer) {
-                        if (vertical) {
-                            let cx = adjustX / 2;
-                            if (iconContainer.translationX !== cx) iconContainer.translationX = cx;
-                        } else {
-                            let cy = adjustY / 2;
-                            if (iconContainer.translationY !== cy) iconContainer.translationY = cy;
-                        }
-
-                        let rx = p[0] + adjustX + icon._icon.translationX - renderOffset[0];
-                        let ry = p[1] + adjustY + icon._icon.translationY - renderOffset[1];
-                        if (renderer.x !== rx || renderer.y !== ry) {
-                            renderer.set_position(rx, ry);
-                        }
-
-                        if (!renderer.visible) {
-                            renderer.visible = true;
-                        }
-                    }
-                    icon._px = p[0] - renderOffset[0];
-                    icon._py = p[1] - renderOffset[1];
-                }
-
-                if (icon._label) {
-                    if (icon._label.opacity !== 0) icon._label.opacity = 0;
-                    if (icon._label.visible) {
-                        icon._label.hide();
-                    }
-                }
-
-                let targetOpacity =
-          icon._icon == dock._dragged && dock._dragging ? 75 : 255;
-                if (renderer.opacity !== targetOpacity) {
-                    renderer.opacity = targetOpacity;
+                if (!renderer.visible) {
+                    renderer.visible = true;
                 }
             }
+            icon._px = p[0] - renderOffset[0];
+            icon._py = p[1] - renderOffset[1];
+        }
+    }
 
-            let badge = this._badges[icon._idx];
-            let showBadge = false;
-            if (badge && icon != dock._dragged) {
-                let appNotices = icon._appwell
-          ? dock.extension.services._appNotices[icon._appwell.app.get_id()]
-          : null;
-                let noticesCount = appNotices ? appNotices.count : 0;
-                if (noticesCount > 0) {
-                    showBadge = true;
-                    badge.update(icon, {
-                        noticesCount,
-                        position: dock._position,
-                        vertical,
-                        extension: dock.extension,
-                    });
+    // Draw one dock icon through its renderer, with its badge and dots.
+    _drawIcon(f, icon) {
+        const { dock } = f;
+        const { gicon, iconName } = this._iconLook(dock, icon);
 
-                    let bw = icon._renderer.width * icon._renderer.scaleX;
-                    if (badge.width !== bw) badge.width = bw;
-                    if (badge.height !== bw) badge.height = bw;
-                    if (badge.x !== icon._renderer.x) badge.x = icon._renderer.x;
-                    if (badge.y !== icon._renderer.y) badge.y = icon._renderer.y;
-                    if (badge.scaleX !== icon._scale || badge.scaleY !== icon._scale) {
-                        badge.set_scale(icon._scale, icon._scale);
-                    }
-                }
+        icon._renderer = this._renderers[icon._idx];
+        icon._renderer._icon = icon._icon;
+        if (icon._renderer.style_class) {
+            icon._renderer.set_style_class_name('');
+        }
+
+        if (!icon._appwell?._bounce) {
+            if (icon._renderer.translationX !== 0) icon._renderer.translationX = 0;
+            if (icon._renderer.translationY !== 0) icon._renderer.translationY = 0;
+        }
+
+        let renderer = icon._renderer;
+        this._applyLook(icon, renderer, gicon, iconName);
+        const targetSize = this._sizeRenderer(f, icon, renderer);
+        this._placeRenderer(f, icon, renderer, targetSize);
+
+        if (icon._label) {
+            if (icon._label.opacity !== 0) icon._label.opacity = 0;
+            if (icon._label.visible) {
+                icon._label.hide();
             }
-            if (badge && badge.visible !== showBadge) {
-                badge.visible = showBadge;
-            }
+        }
 
-            let dots = this._dots[icon._idx];
-            let showDots = false;
-            if (
-                dots &&
-        icon != dock._dragged &&
-        icon._appwell &&
-        icon._appwell.app &&
-        icon._appwell.app.get_n_windows
-            ) {
-                let appCount = dock.getAppWindowsFiltered(icon._appwell.app).length;
-                if (appCount > 0) {
-                    showDots = true;
-                    dots.update(icon, {
-                        appCount,
-                        position: dock._position,
-                        vertical,
-                        extension: dock.extension,
-                        dock,
-                    });
+        let targetOpacity =
+            icon._icon == dock._dragged && dock._dragging ? 75 : 255;
+        if (renderer.opacity !== targetOpacity) {
+            renderer.opacity = targetOpacity;
+        }
 
-                    let dw = icon._renderer.width * icon._renderer.scaleX;
-                    if (dots.width !== dw) dots.width = dw;
-                    if (dots.height !== dw) dots.height = dw;
-                    if (dots.x !== icon._renderer.x) dots.x = icon._renderer.x;
-                    if (dots.y !== icon._renderer.y) dots.y = icon._renderer.y;
-                    if (dots.scaleX !== icon._scale || dots.scaleY !== icon._scale) {
-                        dots.set_scale(icon._scale, icon._scale);
-                    }
-                }
-            }
-            if (dots && dots.visible !== showDots) {
-                dots.visible = showDots;
-            }
+        this._updateBadge(f, icon);
+        this._updateDots(f, icon);
 
-            if (dock.extension.services) {
-                dock.extension.services.updateIcon(icon, {
-                    scaleFactor,
-                    iconSize,
+        if (dock.extension.services) {
+            dock.extension.services.updateIcon(icon, {
+                scaleFactor: f.scaleFactor,
+                iconSize: f.iconSize,
+                dock,
+            });
+        }
+    }
+
+    // Put an overlay (badge or dots) over the icon's renderer, at its scale.
+    _coverRenderer(overlay, icon) {
+        let size = icon._renderer.width * icon._renderer.scaleX;
+        if (overlay.width !== size) overlay.width = size;
+        if (overlay.height !== size) overlay.height = size;
+        if (overlay.x !== icon._renderer.x) overlay.x = icon._renderer.x;
+        if (overlay.y !== icon._renderer.y) overlay.y = icon._renderer.y;
+        if (overlay.scaleX !== icon._scale || overlay.scaleY !== icon._scale) {
+            overlay.set_scale(icon._scale, icon._scale);
+        }
+    }
+
+    _updateBadge(f, icon) {
+        const { dock } = f;
+        let badge = this._badges[icon._idx];
+        let showBadge = false;
+        if (badge && icon != dock._dragged) {
+            let appNotices = icon._appwell
+                ? dock.extension.services._appNotices[icon._appwell.app.get_id()]
+                : null;
+            let noticesCount = appNotices ? appNotices.count : 0;
+            if (noticesCount > 0) {
+                showBadge = true;
+                badge.update(icon, {
+                    noticesCount,
+                    position: dock._position,
+                    vertical: f.vertical,
+                    extension: dock.extension,
+                });
+                this._coverRenderer(badge, icon);
+            }
+        }
+        if (badge && badge.visible !== showBadge) {
+            badge.visible = showBadge;
+        }
+    }
+
+    _updateDots(f, icon) {
+        const { dock } = f;
+        let dots = this._dots[icon._idx];
+        let showDots = false;
+        if (
+            dots &&
+            icon != dock._dragged &&
+            icon._appwell &&
+            icon._appwell.app &&
+            icon._appwell.app.get_n_windows
+        ) {
+            let appCount = dock.getAppWindowsFiltered(icon._appwell.app).length;
+            if (appCount > 0) {
+                showDots = true;
+                dots.update(icon, {
+                    appCount,
+                    position: dock._position,
+                    vertical: f.vertical,
+                    extension: dock.extension,
                     dock,
                 });
+                this._coverRenderer(dots, icon);
             }
-        });
+        }
+        if (dots && dots.visible !== showDots) {
+            dots.visible = showDots;
+        }
+    }
 
+    _placeSeparators(f) {
+        const { dock, vertical, iconSize, scaleFactor } = f;
         dock._separators.forEach((actor) => {
             let prev = actor._prev;
             let next = actor._next;
@@ -743,20 +787,20 @@ export let Animator = class {
             if (actor.translationX !== tx) actor.translationX = tx;
             if (actor.translationY !== ty) actor.translationY = ty;
         });
+    }
 
+    // Where the dash sits: off screen when the dock is hidden, plus the
+    // distance from the screen edge.
+    _dashTarget(f) {
+        const { dock, vertical, scaleFactor, edgeDistance } = f;
         let targetX = 0;
         let targetY = 0;
-        if (dock._hidden && dock.extension.autohide_dash) {
-            if (isWithin) {
-                dock.slideIn();
-            }
-        }
 
         const edgeDirectionMultiplier =
-      dock._position == DockPosition.BOTTOM ||
-      dock._position == DockPosition.RIGHT
-        ? 1
-        : -1;
+            dock._position == DockPosition.BOTTOM ||
+            dock._position == DockPosition.RIGHT
+                ? 1
+                : -1;
 
         if (dock._hidden) {
             if (vertical) {
@@ -783,132 +827,149 @@ export let Animator = class {
         } else {
             targetY += edgeDistance * -edgeDirectionMultiplier;
         }
+        return [targetX, targetY];
+    }
 
-        let didSlide = false;
-        {
-            let speed = Math.min(
-                1,
-                (150 + 300 * dock.extension.autohide_speed * scaleFactor) / 1000
-            );
-            let curX = dock.dash.translationX;
-            let curY = dock.dash.translationY;
-            let dx = targetX - curX;
-            let dy = targetY - curY;
-            let mag = Math.hypot(dx, dy);
-            let translationX = targetX;
-            let translationY = targetY;
-            if (mag >= 0.35) {
-                didSlide = true;
-                translationX = curX + dx * speed;
-                translationY = curY + dy * speed;
+    // Slide the dash in or out (autohide).
+    _slideDock(f) {
+        const { dock, scaleFactor } = f;
+        if (dock._hidden && dock.extension.autohide_dash) {
+            if (f.isWithin) {
+                dock.slideIn();
             }
-
-            if (curX !== translationX) dock.dash.translationX = translationX;
-            if (curY !== translationY) dock.dash.translationY = translationY;
         }
 
-        {
-            if (dock._background.style !== dock.extension._backgroundStyle) {
-                dock._background.style = dock.extension._backgroundStyle;
+        const [targetX, targetY] = this._dashTarget(f);
+        let speed = Math.min(
+            1,
+            (150 + 300 * dock.extension.autohide_speed * scaleFactor) / 1000
+        );
+        let curX = dock.dash.translationX;
+        let curY = dock.dash.translationY;
+        let dx = targetX - curX;
+        let dy = targetY - curY;
+        let mag = Math.hypot(dx, dy);
+        let translationX = targetX;
+        let translationY = targetY;
+        if (mag >= 0.35) {
+            f.didSlide = true;
+            translationX = curX + dx * speed;
+            translationY = curY + dy * speed;
+        }
+
+        if (curX !== translationX) dock.dash.translationX = translationX;
+        if (curY !== translationY) dock.dash.translationY = translationY;
+    }
+
+    // The background behind the icons and the struts (the area windows
+    // keep clear of).
+    _updateBackground(f) {
+        const { dock, vertical, iconSize, scaleFactor, edgeDistance } = f;
+        if (dock._background.style !== dock.extension._backgroundStyle) {
+            dock._background.style = dock.extension._backgroundStyle;
+        }
+        dock._background.update({
+            first: f.first,
+            last: f.last,
+            iconSize: dock._iconSizeScaledDown,
+            scaleFactor,
+            position: dock._position,
+            vertical: vertical,
+            panel_mode: dock.extension.panel_mode,
+            dock,
+        });
+
+        let sx, sy, sw, sh;
+        if (vertical) {
+            sw =
+                dock._background.width +
+                iconSize * 0.2 * scaleFactor +
+                edgeDistance -
+                dock._background._padding * scaleFactor;
+            sh = dock.height;
+            sy = dock.struts.y;
+
+            if (dock.extension.autohide_dash) {
+                sy = dock._background.y + dock._monitor.y;
+                sh = dock._background.height;
             }
-            dock._background.update({
-                first,
-                last,
-                iconSize: dock._iconSizeScaledDown,
-                scaleFactor,
-                position: dock._position,
-                vertical: vertical,
-                panel_mode: dock.extension.panel_mode,
-                dock,
-            });
 
-            let sx, sy, sw, sh;
-            if (vertical) {
-                sw =
-                    dock._background.width +
-          iconSize * 0.2 * scaleFactor +
-          edgeDistance -
-          dock._background._padding * scaleFactor;
-                sh = dock.height;
-                sy = dock.struts.y;
-
-                if (dock.extension.autohide_dash) {
-                    sy = dock._background.y + dock._monitor.y;
-                    sh = dock._background.height;
-                }
-
-                if (dock._position == DockPosition.RIGHT) {
-                    sx = dock.x + dock.width - sw;
-                } else {
-                    sx = dock.x;
-                }
+            if (dock._position == DockPosition.RIGHT) {
+                sx = dock.x + dock.width - sw;
             } else {
-                sw = dock.width;
-                sh =
-                    dock._background.height +
-          iconSize * 0.2 * scaleFactor +
-          edgeDistance -
-          dock._background._padding * scaleFactor;
-                sx = dock.struts.x;
+                sx = dock.x;
+            }
+        } else {
+            sw = dock.width;
+            sh =
+                dock._background.height +
+                iconSize * 0.2 * scaleFactor +
+                edgeDistance -
+                dock._background._padding * scaleFactor;
+            sx = dock.struts.x;
 
-                if (dock.extension.autohide_dash) {
-                    sx = dock._background.x + dock._monitor.x;
-                    sw = dock._background.width;
-                }
-
-                if (dock._position == DockPosition.BOTTOM) {
-                    sy = dock.y + dock.height - sh;
-                } else {
-                    sy = dock.y;
-                }
+            if (dock.extension.autohide_dash) {
+                sx = dock._background.x + dock._monitor.x;
+                sw = dock._background.width;
             }
 
-            if (dock.struts.width !== sw) dock.struts.width = sw;
-            if (dock.struts.height !== sh) dock.struts.height = sh;
-            if (dock.struts.x !== sx) dock.struts.x = sx;
-            if (dock.struts.y !== sy) dock.struts.y = sy;
-
-            dock._updateTransparenies();
+            if (dock._position == DockPosition.BOTTOM) {
+                sy = dock.y + dock.height - sh;
+            } else {
+                sy = dock.y;
+            }
         }
+
+        if (dock.struts.width !== sw) dock.struts.width = sw;
+        if (dock.struts.height !== sh) dock.struts.height = sh;
+        if (dock.struts.x !== sx) dock.struts.x = sx;
+        if (dock.struts.y !== sy) dock.struts.y = sy;
+
+        dock._updateTransparenies();
 
         const strutsVis = !dock._hidden;
         if (dock.struts.visible !== strutsVis) dock.struts.visible = strutsVis;
         if (dock.dash.opacity !== 255) dock.dash.opacity = 255;
+    }
 
+    // The item list, the tooltip, and whether to keep animating.
+    _finishFrame(f) {
+        const { dock, dt } = f;
         if (dock._list && dock._list.visible && dock._list._target) {
             dock._list.animate(dt);
-            didScale = true;
+            f.didScale = true;
         }
 
-        const tooltipIcon = isWithin
-      ? (nearestIcon ?? animateIcons.find((i) => i._icon?.hover) ?? null)
-      : null;
-        if (this._updateTooltip(dock, tooltipIcon, m, dt)) {
-            didScale = true;
+        const tooltipIcon = f.isWithin
+            ? (f.nearestIcon ?? f.icons.find((i) => i._icon?.hover) ?? null)
+            : null;
+        if (this._updateTooltip(dock, tooltipIcon, f.monitor, dt)) {
+            f.didScale = true;
         }
 
         dock.extension.integrations.bms_update_size(this);
 
         if (
-            didFadeIn ||
-      didScale ||
-      didSlide ||
-      didMoveIcons ||
-      dock._dragging ||
-      didBounce ||
-      dock._preview
+            f.didFadeIn ||
+            f.didScale ||
+            f.didSlide ||
+            f.didMoveIcons ||
+            dock._dragging ||
+            f.didBounce ||
+            dock._preview
         ) {
             dock.autohider._debounceCheckHide();
             dock._debounceEndAnimation();
         } else if (
-            !isWithin &&
-      !dock._fast_forward &&
-      Date.now() - (dock._lastBeginAt || 0) > ANIM_SETTLE_GRACE_MS
+            !f.isWithin &&
+            !dock._fast_forward &&
+            Date.now() - (dock._lastBeginAt || 0) > ANIM_SETTLE_GRACE_MS
         ) {
             dock._endAnimation();
         }
     }
 
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _updateTooltip(dock, tooltipIcon, monitor, dt) {
         const hideLabels = Boolean(dock.extension.hide_labels);
         const menuOpen = Boolean(tooltipIcon?._appwell?._menu?.isOpen || dock._list?.visible);

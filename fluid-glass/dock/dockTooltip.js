@@ -154,6 +154,7 @@ export const DockTooltip = GObject.registerClass(
                 parent.set_child_below_sibling(glass, this);
         }
 
+        // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
         showTooltip(text, iconRect, position, monitor, dockRect = null) {
             if (this._destroyed || !text || !iconRect || !monitor)
                 return;

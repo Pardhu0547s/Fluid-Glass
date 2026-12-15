@@ -275,6 +275,73 @@ function parentGlassActor(glass, targetActor) {
     }
 }
 
+// ---- Per-frame helpers shared by attachGlass and attachMultiRegionGlass.
+
+// The monitor `actor` is on (re-found when `refresh` is set or the cached
+// one is gone), with its position and size (at least 1x1).
+function monitorFor(actor, cached, refresh) {
+    let monitor = cached;
+    if (!monitor || refresh || !Main.layoutManager.monitors.includes(monitor))
+        monitor = Main.layoutManager.findMonitorForActor(actor) ?? Main.layoutManager.primaryMonitor;
+    return {
+        monitor,
+        x: monitor?.x ?? 0,
+        y: monitor?.y ?? 0,
+        w: Math.max(1, monitor?.width ?? 1),
+        h: Math.max(1, monitor?.height ?? 1),
+    };
+}
+
+// The product of the scales from `actor` up to `stop` (not included) or the
+// stage; `reached` says whether `stop` was met on the way.
+function scaleUpTo(actor, stop = null) {
+    let x = 1.0, y = 1.0;
+    for (let a = actor; a && a !== global.stage; a = a.get_parent?.()) {
+        if (a === stop)
+            return { x, y, reached: true };
+        const [ax, ay] = a.get_scale?.() ?? [1.0, 1.0];
+        if (Number.isFinite(ax) && ax > 0)
+            x *= ax;
+        if (Number.isFinite(ay) && ay > 0)
+            y *= ay;
+    }
+    return { x, y, reached: false };
+}
+
+// What the glass was last placed at, so it is only moved when this changes.
+function freshPlacement() {
+    return { rect: null, screen: null, monitor: null, opacity: -1 };
+}
+
+function sameValues(values, last) {
+    return last !== null && values.every((v, i) => v === last[i]);
+}
+
+function hideGlass(handle, reset) {
+    if (handle.glass?.visible) {
+        handle.glass.hide();
+        reset();
+    }
+}
+
+function placeGlass(glass, screen, x, y, w, h) {
+    placeScreenGlass(glass, screen.x, screen.y, screen.w, screen.h, { x, y, w, h });
+    glass.setShadowMaxRadius(GLASS_SHADOW_MAX_RADIUS);
+    glass.setResolution(screen.w, screen.h);
+    glass.setGlassGeometry(x, y, w, h);
+}
+
+function showGlass(handle, opacity, placed, moved) {
+    handle.glass.syncSources(moved);
+    if (opacity !== placed.opacity) {
+        handle.glass.opacity = opacity;
+        placed.opacity = opacity;
+    }
+    if (!handle.glass.visible)
+        handle.glass.show();
+    handle.options.onSync?.(handle, moved);
+}
+
 export function attachGlass(targetActor, options = {}) {
     const extensionPath = options.extensionPath ?? getDefaultExtensionPath();
     const settings = options.settings ?? getDefaultSettings();
@@ -294,35 +361,21 @@ export function attachGlass(targetActor, options = {}) {
     parentGlassActor(glass, targetActor);
     glass.hide();
 
-    let lastX = NaN, lastY = NaN, lastW = NaN, lastH = NaN;
-    let lastMonX = NaN, lastMonY = NaN, lastScreenW = NaN, lastScreenH = NaN;
-    let lastPad = NaN, lastExpand = NaN, lastOpacity = -1;
-    let cachedMonitor = null;
-
+    let placed = freshPlacement();
     const resetCache = () => {
-        lastX = lastY = lastW = lastH = NaN;
-        lastMonX = lastMonY = lastScreenW = lastScreenH = NaN;
-        lastPad = lastExpand = NaN;
-        lastOpacity = -1;
-        cachedMonitor = null;
+        placed = freshPlacement();
     };
 
     const syncFn = handle => {
         const actor = handle.targetActor;
         if (!actor || !actor.mapped) {
-            if (handle.glass?.visible) {
-                handle.glass.hide();
-                resetCache();
-            }
+            hideGlass(handle, resetCache);
             return;
         }
 
         const effOpacity = getEffectiveOpacity(actor, handle.glass?.get_parent?.() ?? null);
         if (effOpacity <= 0) {
-            if (handle.glass?.visible) {
-                handle.glass.hide();
-                resetCache();
-            }
+            hideGlass(handle, resetCache);
             return;
         }
 
@@ -333,63 +386,102 @@ export function attachGlass(targetActor, options = {}) {
 
         const pad = handle.options.padding ?? SHADER_PADDING;
         const expand = handle.options.expand ?? 0;
-        const rectChanged = x !== lastX || y !== lastY || w !== lastW || h !== lastH ||
-            pad !== lastPad || expand !== lastExpand;
-
-        let monitor = cachedMonitor;
-        if (!monitor || rectChanged || !Main.layoutManager.monitors.includes(monitor)) {
-            monitor = Main.layoutManager.findMonitorForActor(actor) ?? Main.layoutManager.primaryMonitor;
-            cachedMonitor = monitor;
-        }
-        const monitorX = monitor?.x ?? 0;
-        const monitorY = monitor?.y ?? 0;
-        const screenW = Math.max(1, monitor?.width ?? 1);
-        const screenH = Math.max(1, monitor?.height ?? 1);
-
-        const moved = rectChanged || monitorX !== lastMonX || monitorY !== lastMonY ||
-            screenW !== lastScreenW || screenH !== lastScreenH;
+        const rect = [x, y, w, h, pad, expand];
+        const rectChanged = !sameValues(rect, placed.rect);
+        const screen = monitorFor(actor, placed.monitor, rectChanged);
+        placed.monitor = screen.monitor;
+        const screenValues = [screen.x, screen.y, screen.w, screen.h];
+        const moved = rectChanged || !sameValues(screenValues, placed.screen);
 
         if (moved) {
             const bgW = w + expand * 2 + pad * 2;
             const bgH = h + expand * 2 + pad * 2;
             const bgX = x - expand - pad;
             const bgY = y - expand - pad;
-            const localBgX = bgX - monitorX;
-            const localBgY = bgY - monitorY;
-
-            placeScreenGlass(handle.glass, monitorX, monitorY, screenW, screenH, {
-                x: localBgX,
-                y: localBgY,
-                w: bgW,
-                h: bgH,
-            });
-            handle.glass.setShadowMaxRadius(GLASS_SHADOW_MAX_RADIUS);
-            handle.glass.setResolution(screenW, screenH);
-            handle.glass.setGlassGeometry(localBgX, localBgY, bgW, bgH);
-            lastX = x;
-            lastY = y;
-            lastW = w;
-            lastH = h;
-            lastMonX = monitorX;
-            lastMonY = monitorY;
-            lastScreenW = screenW;
-            lastScreenH = screenH;
-            lastPad = pad;
-            lastExpand = expand;
+            placeGlass(handle.glass, screen, bgX - screen.x, bgY - screen.y, bgW, bgH);
+            placed.rect = rect;
+            placed.screen = screenValues;
         }
-        handle.glass.syncSources(moved);
-        if (effOpacity !== lastOpacity) {
-            handle.glass.opacity = effOpacity;
-            lastOpacity = effOpacity;
-        }
-        if (!handle.glass.visible)
-            handle.glass.show();
-        handle.options.onSync?.(handle, moved);
+        showGlass(handle, effOpacity, placed, moved);
     };
 
     const handle = new GlassHandle(glass, targetActor, options, syncFn);
     handle.start();
     return handle;
+}
+
+// Control Center sliders can be laid out narrower than their row for a
+// frame; use the row's width then, or the last good width.
+function sliderWidth(item, parent, width, height, scaleX, lastGoodSizes) {
+    let iw = width;
+    const [puw] = parent ? getAllocatedSize(parent) : [0];
+    const pw = puw * scaleX;
+    if (iw < 40 && pw >= 40)
+        iw = pw;
+    else if (pw >= 40 && iw > pw)
+        iw = pw;
+    const prev = lastGoodSizes.get(item);
+    if (iw < 40 && prev && prev.w >= 40)
+        iw = prev.w;
+    else if (iw >= 40)
+        lastGoodSizes.set(item, { w: iw, h: height });
+    return iw;
+}
+
+function cornerRadiusFor(options, item, uw, uh, isSlider) {
+    const customR = options.getCornerRadius?.(item, uw, uh);
+    if (Number.isFinite(customR) && customR > 0)
+        return customR;
+    const halfMinUnscaled = Math.min(uw, uh) * 0.5;
+    if (item.has_style_class_name?.('fluid-glass-cc-media') || halfMinUnscaled > 45.0)
+        return Math.min(options.cornerRadius ?? 26.0, 26.0);
+    if (isSlider || (uw * 0.5) > 105.0)
+        return Math.min(halfMinUnscaled, 22.0);
+    return halfMinUnscaled;
+}
+
+// One item's glass region in monitor coordinates, or null when it has no
+// visible size. `frame` holds what is shared by all items of this frame.
+function itemRegion(item, frame) {
+    const { options, container, baseScale, screen, pad, lastGoodSizes } = frame;
+    const [ix, iy] = item.get_transformed_position();
+    const [uw, uh] = getAllocatedSize(item);
+    const up = scaleUpTo(item, container);
+    const scaleX = up.reached ? up.x * baseScale.x : up.x;
+    const scaleY = up.reached ? up.y * baseScale.y : up.y;
+    let iw = uw * scaleX;
+    const ih = uh * scaleY;
+    const parent = item.get_parent?.();
+    const isSlider = item.has_style_class_name?.('fluid-glass-cc-slider') ||
+        parent?.has_style_class_name?.('fluid-glass-cc-sliders');
+    if (isSlider)
+        iw = sliderWidth(item, parent, iw, ih, scaleX, lastGoodSizes);
+    if (Number.isNaN(ix) || Number.isNaN(iy) || !(iw >= 1) || !(ih >= 1))
+        return null;
+
+    const isActiveCompact = Boolean(
+        item.has_style_class_name?.('fluid-glass-cc-tile-compact') && item.checked
+    );
+    const baseR = cornerRadiusFor(options, item, uw, uh, isSlider);
+    return {
+        x: (ix - screen.x) - pad,
+        y: (iy - screen.y) - pad,
+        w: iw + (pad * 2),
+        h: ih + (pad * 2),
+        tintR: 1.0,
+        tintG: 1.0,
+        tintB: 1.0,
+        baseStrength: isActiveCompact ? 0.92 : 0.0,
+        cornerRadius: baseR * Math.min(scaleX, scaleY),
+    };
+}
+
+function anyMapped(items) {
+    for (let i = 0; i < items.length; i++) {
+        if (items[i]?.mapped)
+            return true;
+    }
+    return false;
 }
 
 export function attachMultiRegionGlass(containerActor, getItems, options = {}) {
@@ -414,73 +506,41 @@ export function attachMultiRegionGlass(containerActor, getItems, options = {}) {
 
     const getActors = typeof getItems === 'function' ? getItems : () => (getItems ?? []);
 
-    let lastUnionX = NaN, lastUnionY = NaN, lastUnionW = NaN, lastUnionH = NaN;
-    let lastMonX = NaN, lastMonY = NaN, lastScreenW = NaN, lastScreenH = NaN;
-    let lastMaxOpacity = -1;
-    let cachedMonitor = null;
-
+    let placed = freshPlacement();
     const resetCache = () => {
-        lastUnionX = lastUnionY = lastUnionW = lastUnionH = NaN;
-        lastMonX = lastMonY = lastScreenW = lastScreenH = NaN;
-        lastMaxOpacity = -1;
-        cachedMonitor = null;
+        placed = freshPlacement();
     };
 
     const syncFn = handle => {
         if (!containerActor || !containerActor.mapped) {
-            if (handle.glass?.visible) {
-                handle.glass.hide();
-                resetCache();
-            }
+            hideGlass(handle, resetCache);
             return;
         }
 
         const rawItems = getActors();
-        let mappedCount = 0;
-        for (let i = 0; i < rawItems.length; i++) {
-            if (rawItems[i]?.mapped)
-                mappedCount++;
-        }
-        if (mappedCount === 0) {
-            if (handle.glass?.visible) {
-                handle.glass.hide();
-                resetCache();
-            }
+        if (!anyMapped(rawItems)) {
+            hideGlass(handle, resetCache);
             return;
         }
 
-        let monitor = cachedMonitor;
-        if (!monitor || !Main.layoutManager.monitors.includes(monitor)) {
-            monitor = Main.layoutManager.findMonitorForActor(containerActor) ?? Main.layoutManager.primaryMonitor;
-            cachedMonitor = monitor;
-        }
-        const monitorX = monitor?.x ?? 0;
-        const monitorY = monitor?.y ?? 0;
-        const screenW = Math.max(1, monitor?.width ?? 1);
-        const screenH = Math.max(1, monitor?.height ?? 1);
-
-        let baseScaleX = 1.0;
-        let baseScaleY = 1.0;
-        for (let a = containerActor; a && a !== global.stage; a = a.get_parent?.()) {
-            const [ax, ay] = a.get_scale?.() ?? [1.0, 1.0];
-            if (Number.isFinite(ax) && ax > 0)
-                baseScaleX *= ax;
-            if (Number.isFinite(ay) && ay > 0)
-                baseScaleY *= ay;
-        }
+        const screen = monitorFor(containerActor, placed.monitor, false);
+        placed.monitor = screen.monitor;
+        const frame = {
+            options: handle.options,
+            container: containerActor,
+            baseScale: scaleUpTo(containerActor),
+            screen,
+            pad: handle.options.padding ?? SHADER_PADDING,
+            lastGoodSizes: handle._lastGoodSizes ?? (handle._lastGoodSizes = new WeakMap()),
+        };
+        const stopParent = handle.glass?.get_parent?.() ?? null;
 
         let minX = Infinity;
         let minY = Infinity;
         let maxX = -Infinity;
         let maxY = -Infinity;
-
         const regions = [];
-        const pad = handle.options.padding ?? SHADER_PADDING;
-        const expand = 0;
-        const stopParent = handle.glass?.get_parent?.() ?? null;
         let maxOpacity = 0;
-
-        const lastGoodSizes = handle._lastGoodSizes ?? (handle._lastGoodSizes = new WeakMap());
 
         for (let idx = 0; idx < rawItems.length; idx++) {
             const item = rawItems[idx];
@@ -492,135 +552,31 @@ export function attachMultiRegionGlass(containerActor, getItems, options = {}) {
             if (effOpacity > maxOpacity)
                 maxOpacity = effOpacity;
 
-            const [ix, iy] = item.get_transformed_position();
-            const [uw, uh] = getAllocatedSize(item);
-            let scaleX = 1.0;
-            let scaleY = 1.0;
-            let hitContainer = false;
-            for (let a = item; a && a !== global.stage; a = a.get_parent?.()) {
-                if (a === containerActor) {
-                    hitContainer = true;
-                    break;
-                }
-                const [ax, ay] = a.get_scale?.() ?? [1.0, 1.0];
-                if (Number.isFinite(ax) && ax > 0)
-                    scaleX *= ax;
-                if (Number.isFinite(ay) && ay > 0)
-                    scaleY *= ay;
-            }
-            if (hitContainer) {
-                scaleX *= baseScaleX;
-                scaleY *= baseScaleY;
-            }
-            let iw = uw * scaleX;
-            let ih = uh * scaleY;
-            const parent = item.get_parent?.();
-            const isSlider = item.has_style_class_name?.('fluid-glass-cc-slider') ||
-                parent?.has_style_class_name?.('fluid-glass-cc-sliders');
-            if (isSlider) {
-                const [puw] = parent ? getAllocatedSize(parent) : [0];
-                const pw = puw * scaleX;
-                if (iw < 40 && pw >= 40)
-                    iw = pw;
-                else if (pw >= 40 && iw > pw)
-                    iw = pw;
-                const prev = lastGoodSizes.get(item);
-                if (iw < 40 && prev && prev.w >= 40) {
-                    iw = prev.w;
-                } else if (iw >= 40) {
-                    lastGoodSizes.set(item, { w: iw, h: ih });
-                }
-            }
-            if (Number.isNaN(ix) || Number.isNaN(iy) || !(iw >= 1) || !(ih >= 1))
+            const region = itemRegion(item, frame);
+            if (!region)
                 continue;
-
-            const rx = (ix - monitorX) - expand - pad;
-            const ry = (iy - monitorY) - expand - pad;
-            const rw = iw + (expand * 2) + (pad * 2);
-            const rh = ih + (expand * 2) + (pad * 2);
-
-            const isActiveCompact = Boolean(
-                item.has_style_class_name?.('fluid-glass-cc-tile-compact') && item.checked
-            );
-
-            const scale = Math.min(scaleX, scaleY);
-            const customR = handle.options.getCornerRadius?.(item, uw, uh);
-            let baseR;
-            if (Number.isFinite(customR) && customR > 0) {
-                baseR = customR;
-            } else {
-                const halfMinUnscaled = Math.min(uw, uh) * 0.5;
-                if (item.has_style_class_name?.('fluid-glass-cc-media') || halfMinUnscaled > 45.0)
-                    baseR = Math.min(handle.options.cornerRadius ?? 26.0, 26.0);
-                else if (isSlider || (uw * 0.5) > 105.0)
-                    baseR = Math.min(halfMinUnscaled, 22.0);
-                else
-                    baseR = halfMinUnscaled;
-            }
-
-            regions.push({
-                x: rx,
-                y: ry,
-                w: rw,
-                h: rh,
-                tintR: 1.0,
-                tintG: 1.0,
-                tintB: 1.0,
-                baseStrength: isActiveCompact ? 0.92 : 0.0,
-                cornerRadius: baseR * scale,
-            });
-
-            if (rx < minX) minX = rx;
-            if (ry < minY) minY = ry;
-            if (rx + rw > maxX) maxX = rx + rw;
-            if (ry + rh > maxY) maxY = ry + rh;
+            regions.push(region);
+            if (region.x < minX) minX = region.x;
+            if (region.y < minY) minY = region.y;
+            if (region.x + region.w > maxX) maxX = region.x + region.w;
+            if (region.y + region.h > maxY) maxY = region.y + region.h;
         }
 
         if (regions.length === 0 || maxOpacity <= 0 || !Number.isFinite(minX)) {
-            if (handle.glass?.visible) {
-                handle.glass.hide();
-                resetCache();
-            }
+            hideGlass(handle, resetCache);
             return;
         }
 
-        const unionW = maxX - minX;
-        const unionH = maxY - minY;
-        const unionX = minX;
-        const unionY = minY;
-
+        const union = [minX, minY, maxX - minX, maxY - minY];
         handle.glass.setGlassRegions(regions);
-        const moved = unionX !== lastUnionX || unionY !== lastUnionY ||
-            unionW !== lastUnionW || unionH !== lastUnionH ||
-            monitorX !== lastMonX || monitorY !== lastMonY ||
-            screenW !== lastScreenW || screenH !== lastScreenH;
+        const screenValues = [screen.x, screen.y, screen.w, screen.h];
+        const moved = !sameValues(union, placed.rect) || !sameValues(screenValues, placed.screen);
         if (moved) {
-            placeScreenGlass(handle.glass, monitorX, monitorY, screenW, screenH, {
-                x: unionX,
-                y: unionY,
-                w: unionW,
-                h: unionH,
-            });
-            handle.glass.setShadowMaxRadius(GLASS_SHADOW_MAX_RADIUS);
-            handle.glass.setResolution(screenW, screenH);
-            handle.glass.setGlassGeometry(unionX, unionY, unionW, unionH);
-            lastUnionX = unionX;
-            lastUnionY = unionY;
-            lastUnionW = unionW;
-            lastUnionH = unionH;
-            lastMonX = monitorX;
-            lastMonY = monitorY;
-            lastScreenW = screenW;
-            lastScreenH = screenH;
+            placeGlass(handle.glass, screen, ...union);
+            placed.rect = union;
+            placed.screen = screenValues;
         }
-        handle.glass.syncSources(moved);
-        if (maxOpacity !== lastMaxOpacity) {
-            handle.glass.opacity = maxOpacity;
-            lastMaxOpacity = maxOpacity;
-        }
-        if (!handle.glass.visible)
-            handle.glass.show();
-        handle.options.onSync?.(handle, moved);
+        showGlass(handle, maxOpacity, placed, moved);
     };
 
     const handle = new GlassHandle(glass, containerActor, options, syncFn);

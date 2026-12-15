@@ -27,6 +27,7 @@ export const GridMethods = {
             this._pageSwipeTracker = null;
         }
     },
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _rebuildGrid() {
         if (!this._bodyBin || !this._geom)
             return;
@@ -624,6 +625,7 @@ export const GridMethods = {
             }
         }
     },
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _onKeyPress(event) {
         const sym = event.get_key_symbol();
 

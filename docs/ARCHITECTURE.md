@@ -100,6 +100,17 @@ every surface and checks three things:
 `tests/audit-report.py` adds text contrast, measured from screenshots.
 `tests/run-gdm-sync.sh` checks the login screen sync in a throwaway folder.
 
+Checking that a refactor changes nothing:
+
+- **Dock animation**: `FG_TEST_DOCKTRACE=/path/trace.txt tests/run-headless.sh`
+  drives `dock/animator.js` by hand (scripted pointer, fixed frame time) and
+  logs a hash of everything it sets (`dock-trace <hash>`); it must not change.
+  The trace covers magnification, spreading, settling and badges on a bottom
+  dock; not separators, side docks, autohide or dragging.
+- **Icon analysis**: run `analyzeIcon` and `buildStyleMap` over a fixed list
+  of icons and compare checksums of the output (done for the splits of
+  `iconAnalysis.js` and `symbolLayer`).
+
 ## Known large files (candidates for splitting later)
 
 No file is over 1,400 lines. The largest left:
@@ -114,7 +125,23 @@ Split files keep one class: groups of its methods live in a plain object in
 another file and are added with `Object.assign(Class.prototype, …)` (see
 `controlCenter/`, `launchWindow/`, `dock/dockIcons.js`). Such methods cannot
 use `super`. The longest single function is
-`AppGridManager._installOverrides` (~580 lines).
+`AppGridManager._installOverrides` (~530 lines).
+
+## Function complexity (TD-06)
+
+ESLint fails any function with a cyclomatic complexity over 30. The older
+functions still over it are marked
+`// eslint-disable-next-line complexity -- TD-06 backlog`
+(`grep -rn "TD-06 backlog" fluid-glass` lists them; 21 on 2026-12-15).
+Split one only with a test that shows the behaviour did not change, and
+then remove its marker. Some score high only because they `switch` over
+many setting names (`dock/extension.js` settings handler, 67 keys).
+
+Already split, with no change in output: `symbolLayer` (162 → at most 28,
+same result on 212 icons), the dock's `animate` (83, plus a 105 inner
+callback → phases of at most 30, same dock trace) and the glass placement in
+`glassEffect.js` (103 and 42 → helpers; the Control Center region check
+covers it).
 
 ## Installing
 

@@ -341,6 +341,7 @@ export class DialogManager {
         return true;
     }
 
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _isOwnedPopupMenu(menu) {
         if (!menu || !menu.actor || !menu.box)
             return true;
@@ -1008,6 +1009,7 @@ export class DialogManager {
         entry.handle?.destroy();
     }
 
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     cleanup() {
         for (const stop of this._springs.values())
             stop();

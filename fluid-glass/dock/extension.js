@@ -183,6 +183,7 @@ export default class FluidGlassDockExt extends Extension {
         this._patchedControlsLayout = layout;
         const ext = this;
 
+        // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
         layout._computeWorkspacesBoxForState = function (
             state,
             box,
@@ -572,6 +573,7 @@ export default class FluidGlassDockExt extends Extension {
         this._settings = this.getSettings(schemaId);
         this._settingsKeys = SettingsKeys();
 
+        // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
         this._settingsKeys.connectSettings(this._settings, (name, value) => {
             let n = name.replace(/-/g, '_');
             this[n] = value;

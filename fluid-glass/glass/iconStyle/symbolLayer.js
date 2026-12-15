@@ -86,7 +86,38 @@ function segmentDistance(c, p, q) {
     return Math.hypot(c[0] - p[0] - v[0] * t, c[1] - p[1] - v[1] * t, c[2] - p[2] - v[2] * t);
 }
 
+// The symbol layer is built in phases over one shared state object `c`
+// (pixels, plate ownership, regions, then per-pixel results); each phase
+// adds the fields it computes.
 export function symbolLayer(plates, analysisWidth, pixels) {
+    const c = readPixels(plates, analysisWidth, pixels);
+    c.regions = regionsOf(c.lab, c.opaque, c.owner, c.depth, c.w, c.h, c.s);
+    c.region = c.regions.region;
+    c.list = c.regions.list;
+    classifyRegions(c);
+    growGround(c);
+    regionShades(c);
+    referenceColors(c);
+    rawDistances(c);
+    regionStrengths(c);
+    dropVeils(c);
+    c.like = glossed(c.list, c.main, c.regions, c.w, c.h);
+    smoothAreas(c);
+    strokes(c);
+    coverage(c);
+    fadeRings(c);
+    pieceCover(c);
+    tints(c);
+    return finish(c);
+}
+
+const colorDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const plainPlate = (c, k) => k >= 0 && c.plates[k].plain;
+const isBroad = (c, r) => r.count / Math.max(r.count - r.interior, 1) * c.s >= GROUND_BREADTH;
+const quantile = (values, q) => values.sort((a, b) => a - b)[Math.floor((values.length - 1) * q)];
+
+// Pixels in Oklab, and which plate (if any) each pixel lies on.
+function readPixels(plates, analysisWidth, pixels) {
     const { width: w, height: h, data } = pixels;
     const n = w * h;
     const s = analysisWidth / w;
@@ -114,11 +145,12 @@ export function symbolLayer(plates, analysisWidth, pixels) {
             }
         }
     }
-    const regions = regionsOf(lab, opaque, owner, depth, w, h, s);
-    const { region } = regions;
-    const list = regions.list;
-    const plain = (k) => k >= 0 && plates[k].plain;
-    const colorDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    return { plates, w, h, n, s, lab, alpha, opaque, owner, depth, nearby };
+}
+
+// Each plate's main region, and which regions are edges, decided, ground.
+function classifyRegions(c) {
+    const { plates, w, n, s, lab, owner, depth, regions, region, list } = c;
     const own = plates.map(() => 0), band = plates.map(() => 0);
     const matching = new Float64Array(list.length);
     const lighter = new Float64Array(list.length);
@@ -142,7 +174,6 @@ export function symbolLayer(plates, analysisWidth, pixels) {
         if (main[r.owner] < 0 || matching[j] > matching[main[r.owner]])
             main[r.owner] = j;
     });
-    const broad = (r) => r.count / Math.max(r.count - r.interior, 1) * s >= GROUND_BREADTH;
     const rim = new Float64Array(list.length);
     const deep = new Float64Array(list.length), deep2 = new Float64Array(list.length);
     const bandOf = (k) => Math.max(1.5, Math.min(plates[k].shape.rx, plates[k].shape.ry) * EDGE_BAND);
@@ -157,17 +188,25 @@ export function symbolLayer(plates, analysisWidth, pixels) {
     }
     const even = (r, j) => {
         const mean = deep[j] / r.count;
-        return !broad(r) && mean < bandOf(r.owner) * 2 && deep2[j] / r.count - mean * mean < EDGE_EVEN ** 2 &&
+        return !isBroad(c, r) && mean < bandOf(r.owner) * 2 && deep2[j] / r.count - mean * mean < EDGE_EVEN ** 2 &&
             r.count >= plates[r.owner].shape.rx + plates[r.owner].shape.ry;
     };
     const pending = new Map();
     list.forEach((r, j) => {
-        r.edge = plain(r.owner) && j !== main[r.owner] && (rim[j] >= r.count * EDGE_INSIDE || even(r, j));
-        r.decided = plain(r.owner) && !r.edge && r.count >= n * REGION_MIN && r.interior >= Math.max(8, r.count * THICK);
-        r.ground = plain(r.owner) && j === main[r.owner];
-        if (r.decided && !r.ground && broad(r) && r.count >= own[r.owner] * GROUND_SHARE && r.band >= band[r.owner] * GROUND_EDGE)
+        const plain = plainPlate(c, r.owner);
+        r.edge = plain && j !== main[r.owner] && (rim[j] >= r.count * EDGE_INSIDE || even(r, j));
+        r.decided = plain && !r.edge && r.count >= n * REGION_MIN && r.interior >= Math.max(8, r.count * THICK);
+        r.ground = plain && j === main[r.owner];
+        if (r.decided && !r.ground && isBroad(c, r) && r.count >= own[r.owner] * GROUND_SHARE && r.band >= band[r.owner] * GROUND_EDGE)
             pending.set(j, []);
     });
+    Object.assign(c, { main, lighter, pending });
+}
+
+// Grow the ground: broad regions close in colour to a plate's surface, or
+// joined to it without a visible seam, are surface too.
+function growGround(c) {
+    const { plates, w, n, lab, regions, region, list, pending } = c;
     for (let i = 0; i < n; i++) {
         if (regions.inner[i])
             pending.get(region[i])?.push(i);
@@ -187,7 +226,7 @@ export function symbolLayer(plates, analysisWidth, pixels) {
     const surfaces = list.filter(r => r.ground);
     const closest = new Map();
     list.forEach((r, j) => {
-        if (r.decided && !r.ground && broad(r))
+        if (r.decided && !r.ground && isBroad(c, r))
             closest.set(j, []);
     });
     for (let i = 0; i < n; i++) {
@@ -224,21 +263,32 @@ export function symbolLayer(plates, analysisWidth, pixels) {
             if (a.owner !== b.owner || a.ground === b.ground)
                 continue;
             const r = a.ground ? b : a;
-            if (r.decided && broad(r))
+            if (r.decided && isBroad(c, r))
                 r.ground = grown = true;
         }
     }
+}
+
+// How much lighter or darker each region is than its plate's main region.
+function regionShades(c) {
+    const { plates, list, main, lighter } = c;
     const step = (k) => Math.max(SURFACE_STEP, plates[k].noise * 2);
     const lift = (j) => (list[j].interior ? lighter[j] / list[j].interior : 0);
-    const shades = list.map((r, j) => {
-        if (!plain(r.owner))
+    c.shades = list.map((r, j) => {
+        if (!plainPlate(c, r.owner))
             return 0;
         const d = lift(j) - lift(main[r.owner]);
         return Math.sign(d) * Math.max(Math.abs(d) - step(r.owner), 0);
     });
+}
+
+// The surface colour each pixel is compared with, and how far it must be.
+function referenceColors(c) {
+    const { plates, w, h, n, s, lab, owner, regions, region, list, shades } = c;
     const ref = new Float32Array(n * 3);
     const refShade = new Float32Array(n);
     const low = new Float32Array(n);
+    const fit = [0, 0, 0];
     plates.forEach((plate, k) => {
         if (!plate.plain)
             return;
@@ -265,25 +315,37 @@ export function symbolLayer(plates, analysisWidth, pixels) {
             }
         }
     });
+    Object.assign(c, { ref, refShade, low });
+}
+
+// Each pixel's colour distance from its surface (Infinity off the plain plates).
+function rawDistances(c) {
+    const { plates, w, n, s, lab, owner, depth, nearby, ref } = c;
     const raw = new Float32Array(n);
     const other = [0, 0, 0];
     for (let i = 0; i < n; i++) {
         const k = owner[i];
-        if (!plain(k)) {
+        if (!plainPlate(c, k)) {
             raw[i] = Infinity;
             continue;
         }
         if (depth[i] > -1.2 && plates[k].parent < 0)
             continue;
-        const c = lab.subarray(i * 3, i * 3 + 3), at = Array.from(ref.subarray(i * 3, i * 3 + 3));
-        let d = colorDistance(c, at);
+        const color = lab.subarray(i * 3, i * 3 + 3), at = Array.from(ref.subarray(i * 3, i * 3 + 3));
+        let d = colorDistance(color, at);
         for (const j of nearby.get(i) ?? []) {
             if (j === k || !plates[j].plain)
                 continue;
-            d = Math.min(d, segmentDistance(c, at, plateColor(plates[j], (i % w + 0.5) * s, (Math.floor(i / w) + 0.5) * s, other)));
+            d = Math.min(d, segmentDistance(color, at, plateColor(plates[j], (i % w + 0.5) * s, (Math.floor(i / w) + 0.5) * s, other)));
         }
         raw[i] = d;
     }
+    c.raw = raw;
+}
+
+// Which decided regions stand out from their surface, and how strongly.
+function regionStrengths(c) {
+    const { plates, n, region, list, raw } = c;
     const distances = list.map(r => (r.decided && !r.ground ? [] : null));
     for (let i = 0; i < n; i++) {
         const j = region[i];
@@ -302,13 +364,18 @@ export function symbolLayer(plates, analysisWidth, pixels) {
         r.contrast = d[Math.floor(d.length / 2)];
         r.strength = smoothstep(lo * 0.8, lo * 1.3, r.contrast);
     });
+}
+
+// A region that is the surface under an even white or black veil is not a
+// symbol; and fading regions need a larger distance to count.
+function dropVeils(c) {
+    const { n, s, lab, regions, region, list, ref, low, raw } = c;
     const veiled = list.map(() => []);
     for (let i = 0; i < n; i++) {
         const r = region[i] >= 0 ? list[region[i]] : null;
-        if (r?.decided && r.strength > 0 && regions.inner[i] && raw[i] !== Infinity && broad(r))
+        if (r?.decided && r.strength > 0 && regions.inner[i] && raw[i] !== Infinity && isBroad(c, r))
             veiled[region[i]].push(i);
     }
-    const quantile = (values, q) => values.sort((a, b) => a - b)[Math.floor((values.length - 1) * q)];
     veiled.forEach((inside, j) => {
         if (inside.length < VEIL_MIN / (s * s))
             return;
@@ -317,8 +384,8 @@ export function symbolLayer(plates, analysisWidth, pixels) {
         if (alpha < GLOSS_MIN || alpha > VEIL_MAX)
             return;
         const off = quantile(inside.map(i => Math.hypot(lab[i * 3] - (ref[i * 3] + ((white ? 1 : 0) - ref[i * 3]) * alpha), lab[i * 3 + 1] - ref[i * 3 + 1] * (1 - alpha), lab[i * 3 + 2] - ref[i * 3 + 2] * (1 - alpha))), 0.75);
-        const spread = Math.max(...[0, 1, 2].map(c => {
-            const values = inside.map(i => ref[i * 3 + c]);
+        const spread = Math.max(...[0, 1, 2].map(ch => {
+            const values = inside.map(i => ref[i * 3 + ch]);
             return quantile(values, 0.9) - quantile(values, 0.1);
         }));
         if (off < VEIL_NEAR && spread >= VEIL_SPREAD)
@@ -328,79 +395,96 @@ export function symbolLayer(plates, analysisWidth, pixels) {
         if (region[i] >= 0 && list[region[i]].fades)
             low[i] = Math.max(low[i], SYMBOL_HIGH);
     }
-    const like = glossed(list, main, regions, w, h);
-    const stepless = (group, rest) => {
-        const steps = [];
-        for (const i of group) {
-            const r = region[i], x = i % w;
-            if (r < 0 || list[r].ground || !(list[r].decided || list[r].fades))
-                continue;
-            for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
-                if (j >= 0 && j < n && region[j] === r && rest(j))
-                    steps.push(apart(lab, i, j));
-            }
+}
+
+// True when the pixels of `group` change into their neighbours (those
+// `rest` accepts) without a visible step: a smooth shading, not a mark.
+function stepless(c, group, rest) {
+    const { w, n, lab, region, list } = c;
+    const steps = [];
+    for (const i of group) {
+        const r = region[i], x = i % w;
+        if (r < 0 || list[r].ground || !(list[r].decided || list[r].fades))
+            continue;
+        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+            if (j >= 0 && j < n && region[j] === r && rest(j))
+                steps.push(apart(lab, i, j));
         }
-        return steps.length >= SEAM_MIN && steps.sort((a, b) => a - b)[Math.floor(steps.length / 2)] < SEAM_STEP;
-    };
+    }
+    return steps.length >= SEAM_MIN && steps.sort((a, b) => a - b)[Math.floor(steps.length / 2)] < SEAM_STEP;
+}
+
+// Pixels in fading regions that are far from the surface only through a
+// smooth shading.
+function smoothAreas(c) {
+    const { w, n, region, list, low, raw } = c;
     const smooth = new Uint8Array(n);
-    {
-        const far = (i) => region[i] >= 0 && list[region[i]].fades && raw[i] !== Infinity && raw[i] > low[i];
-        const seen = new Uint8Array(n);
-        for (let start = 0; start < n; start++) {
-            if (seen[start] || !far(start))
-                continue;
-            const group = [start];
-            seen[start] = 1;
-            for (let g = 0; g < group.length; g++) {
-                const i = group[g], x = i % w;
-                for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
-                    if (j >= 0 && j < n && !seen[j] && region[j] === region[i] && far(j)) {
-                        seen[j] = 1;
-                        group.push(j);
-                    }
+    const far = (i) => region[i] >= 0 && list[region[i]].fades && raw[i] !== Infinity && raw[i] > low[i];
+    const seen = new Uint8Array(n);
+    for (let start = 0; start < n; start++) {
+        if (seen[start] || !far(start))
+            continue;
+        const group = [start];
+        seen[start] = 1;
+        for (let g = 0; g < group.length; g++) {
+            const i = group[g], x = i % w;
+            for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+                if (j >= 0 && j < n && !seen[j] && region[j] === region[i] && far(j)) {
+                    seen[j] = 1;
+                    group.push(j);
                 }
             }
-            if (group.length < list[region[start]].count / 2 && stepless(group, j => !far(j)))
-                for (const i of group)
-                    smooth[i] = 1;
         }
-    }
-    const stroke = new Float32Array(n).fill(-1);
-    {
-        const out = Float32Array.from(raw, (d, i) => {
-            const r = region[i] >= 0 ? list[region[i]] : null;
-            return r?.decided && !r.ground ? Math.min(d, colorDistance(lab.subarray(i * 3, i * 3 + 3), r.color)) : d;
-        });
-        const loose = (i) => {
-            const r = region[i] >= 0 ? list[region[i]] : null;
-            return out[i] !== Infinity && out[i] > low[i] * STROKE_LOW && !r?.edge && !(r?.decided && !r.ground && r.strength >= 0.5) &&
-                like[region[i]] < 0;
-        };
-        const seen = new Uint8Array(n);
-        for (let start = 0; start < n; start++) {
-            if (seen[start] || !loose(start))
-                continue;
-            const group = [start];
-            seen[start] = 1;
-            for (let g = 0; g < group.length; g++) {
-                const i = group[g], x = i % w;
-                for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
-                    if (j >= 0 && j < n && !seen[j] && owner[j] === owner[i] && loose(j)) {
-                        seen[j] = 1;
-                        group.push(j);
-                    }
-                }
-            }
-            if (group.length * s * s < STROKE_MIN || stepless(group, j => !seen[j]))
-                continue;
-            const d = group.map(i => out[i]).sort((a, b) => a - b);
-            const typical = d[Math.floor(d.length * 0.75)];
-            const lo = low[group[0]];
-            const strength = smoothstep(lo * 0.8, lo * 1.3, typical);
+        if (group.length < list[region[start]].count / 2 && stepless(c, group, j => !far(j)))
             for (const i of group)
-                stroke[i] = strength * Math.min(out[i] / typical, 1);
-        }
+                smooth[i] = 1;
     }
+    c.smooth = smooth;
+}
+
+// Thin marks drawn across regions (strokes), with their strength.
+function strokes(c) {
+    const { w, n, s, lab, owner, region, list, low, raw, like } = c;
+    const stroke = new Float32Array(n).fill(-1);
+    const out = Float32Array.from(raw, (d, i) => {
+        const r = region[i] >= 0 ? list[region[i]] : null;
+        return r?.decided && !r.ground ? Math.min(d, colorDistance(lab.subarray(i * 3, i * 3 + 3), r.color)) : d;
+    });
+    const loose = (i) => {
+        const r = region[i] >= 0 ? list[region[i]] : null;
+        return out[i] !== Infinity && out[i] > low[i] * STROKE_LOW && !r?.edge && !(r?.decided && !r.ground && r.strength >= 0.5) &&
+            like[region[i]] < 0;
+    };
+    const seen = new Uint8Array(n);
+    for (let start = 0; start < n; start++) {
+        if (seen[start] || !loose(start))
+            continue;
+        const group = [start];
+        seen[start] = 1;
+        for (let g = 0; g < group.length; g++) {
+            const i = group[g], x = i % w;
+            for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+                if (j >= 0 && j < n && !seen[j] && owner[j] === owner[i] && loose(j)) {
+                    seen[j] = 1;
+                    group.push(j);
+                }
+            }
+        }
+        if (group.length * s * s < STROKE_MIN || stepless(c, group, j => !seen[j]))
+            continue;
+        const d = group.map(i => out[i]).sort((a, b) => a - b);
+        const typical = d[Math.floor(d.length * 0.75)];
+        const lo = low[group[0]];
+        const strength = smoothstep(lo * 0.8, lo * 1.3, typical);
+        for (const i of group)
+            stroke[i] = strength * Math.min(out[i] / typical, 1);
+    }
+    c.stroke = stroke;
+}
+
+// How much of each pixel is symbol (0..1).
+function coverage(c) {
+    const { w, h, n, s, lab, alpha, owner, regions, region, list, ref, low, raw, like, smooth, stroke } = c;
     const reach = Math.max(1, Math.ceil(1 / s));
     const cover = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -443,6 +527,13 @@ export function symbolLayer(plates, analysisWidth, pixels) {
         full = Math.max(full, low[i] + SYMBOL_HIGH - SYMBOL_LOW);
         cover[i] = Math.min(Math.max((d - low[i]) / (full - low[i]), 0), 1);
     }
+    c.cover = cover;
+}
+
+// Rings of symbol colour along a plate's edge are its rim, not a symbol:
+// fade them out.
+function fadeRings(c) {
+    const { plates, n, s, lab, owner, depth, ref, cover } = c;
     plates.forEach((plate, k) => {
         if (!plate.plain)
             return;
@@ -480,6 +571,11 @@ export function symbolLayer(plates, analysisWidth, pixels) {
             cover[i] *= smoothstep(0.04, 0.1, d);
         }
     });
+}
+
+// Pixels in one of a plate's distinct colour pieces are symbol.
+function pieceCover(c) {
+    const { plates, n, lab, owner, depth, raw, cover } = c;
     for (let i = 0; i < n; i++) {
         const k = owner[i];
         if (k < 0 || raw[i] === Infinity || !plates[k].pieces.length || (depth[i] > -1.2 && plates[k].parent < 0))
@@ -487,6 +583,11 @@ export function symbolLayer(plates, analysisWidth, pixels) {
         const nearest = Math.min(...plates[k].pieces.map(p => colorDistance(lab.subarray(i * 3, i * 3 + 3), p)));
         cover[i] = Math.max(cover[i], 1 - smoothstep(0.03, 0.07, nearest));
     }
+}
+
+// The symbol's own colour at each pixel, with the surface taken out.
+function tints(c) {
+    const { n, lab, regions, region, list, ref, raw, like, cover } = c;
     const symbolic = new Float64Array(list.length);
     for (let i = 0; i < n; i++) {
         if (region[i] >= 0)
@@ -510,10 +611,16 @@ export function symbolLayer(plates, analysisWidth, pixels) {
             tint.set(lab.subarray(i * 3, i * 3 + 3), i * 3);
         }
         else {
-            for (let c = 0; c < 3; c++)
-                tint[i * 3 + c] = ref[i * 3 + c] + (lab[i * 3 + c] - ref[i * 3 + c]) / Math.max(cover[i], 0.25);
+            for (let ch = 0; ch < 3; ch++)
+                tint[i * 3 + ch] = ref[i * 3 + ch] + (lab[i * 3 + ch] - ref[i * 3 + ch]) / Math.max(cover[i], 0.25);
         }
     }
+    Object.assign(c, { big, gradients, tint });
+}
+
+// The tone mapping between the symbol's big parts (from where they touch).
+function toneOf(c) {
+    const { w, h, n, lab, region, list, big } = c;
     const touching = new Map();
     for (let i = 0; i < n; i++) {
         const j = region[i];
@@ -533,7 +640,12 @@ export function symbolLayer(plates, analysisWidth, pixels) {
         }
     }
     const edges = [...touching].map(([key, length]) => [list[Math.floor(key / list.length)].color, list[key % list.length].color, length]);
-    const tone = symbolTone(list.filter((_, j) => big(j)), edges);
+    return symbolTone(list.filter((_, j) => big(j)), edges);
+}
+
+function finish(c) {
+    const { n, s, lab, alpha, owner, depth, region, list, shades, refShade, cover, gradients, tint } = c;
+    const tone = toneOf(c);
     const symbol = new Float32Array(n);
     const intensity = new Float32Array(n);
     const surface = new Float32Array(n);
@@ -543,7 +655,7 @@ export function symbolLayer(plates, analysisWidth, pixels) {
         const gradient = gradients.get(region[i]);
         intensity[i] = tone ? tone(tint.subarray(i * 3, i * 3 + 3)) : gradient ? 1 - DETAIL_DIM * (1 - gradient(lab, i)) : 1;
         const k = owner[i];
-        if (!plain(k))
+        if (!plainPlate(c, k))
             continue;
         const r = region[i] >= 0 ? list[region[i]] : null;
         surface[i] = r?.edge ? 0 : r?.decided && r.strength < 0.5 && cover[i] < 0.5 ? shades[region[i]] : refShade[i];

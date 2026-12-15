@@ -308,6 +308,7 @@ export class OsdManager {
         });
     }
 
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _syncGeometry(state) {
         const glass = state.glass;
         if (!glass || !state.targetBox)

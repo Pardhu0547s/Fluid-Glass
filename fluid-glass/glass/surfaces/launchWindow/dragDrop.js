@@ -156,6 +156,7 @@ export const DragDropMethods = {
             this._dragState.hoveredTile = null;
         }
     },
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _updateActiveDrag(stageX, stageY) {
         const st = this._dragState;
         if (!st || !this._root)

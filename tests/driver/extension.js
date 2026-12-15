@@ -1045,6 +1045,36 @@ async function runSuite() {
             // The Control Center only redraws while its menu is open.
             cc.menu.open(false);
             await sleep(400);
+            // Its glass is one region per tile (attachMultiRegionGlass):
+            // record the regions it is given and check they sit on the tiles.
+            const ccGlass = cc._glassHandle?.glass;
+            const backGlass = cc._settings?.get_boolean('control-center-back-glass') ?? false;
+            if (!backGlass && typeof ccGlass?.setGlassRegions === 'function') {
+                let given = null;
+                const setRegions = ccGlass.setGlassRegions;
+                ccGlass.setGlassRegions = regions => {
+                    given = regions;
+                    return setRegions.call(ccGlass, regions);
+                };
+                await sleep(300);
+                ccGlass.setGlassRegions = setRegions;
+                const modules = cc._getVisibleModules().filter(m => m.mapped && m.width >= 1 && m.height >= 1);
+                const monitor = Main.layoutManager.findMonitorForActor(cc.menu.box) ?? Main.layoutManager.primaryMonitor;
+                // Tiles (not sliders, whose width can be widened to their row):
+                // the region's centre is the tile's centre.
+                const off = modules.filter(m => !m.has_style_class_name?.('fluid-glass-cc-slider') &&
+                    !m.get_parent()?.has_style_class_name?.('fluid-glass-cc-sliders')).map(m => {
+                    const [mx, my] = m.get_transformed_position();
+                    const [mw, mh] = m.get_transformed_size();
+                    const cx = mx + mw / 2, cy = my + mh / 2;
+                    const hit = (given ?? []).find(r => Math.abs(monitor.x + r.x + r.w / 2 - cx) < 2 &&
+                        Math.abs(monitor.y + r.y + r.h / 2 - cy) < 2);
+                    return hit ? null : `${m.style_class}@${Math.round(cx)},${Math.round(cy)}`;
+                }).filter(Boolean);
+                check(ccGlass.visible && given !== null && given.length === modules.length && off.length === 0,
+                    `Control Center glass has a region on each tile (visible ${ccGlass.visible}, ` +
+                    `${given?.length ?? 'no'} regions for ${modules.length} tiles${off.length ? `; missed ${off.join(' ')}` : ''})`);
+            }
             cc._setEditing(true);
             await sleep(200);
             const editing = cc._editButton.has_style_class_name('fluid-glass-cc-edit-done') &&
@@ -1101,6 +1131,64 @@ async function runSuite() {
             dock0._lockedCycle = false;
             check(icons > 0 && result === 'ok',
                 `dock finds its icons and window actions run (${icons} icons, ${app?.get_id() ?? 'no app'}: ${result})`);
+        }
+
+        // FG_TEST_DOCKTRACE=1: drive the dock animation by hand with a
+        // scripted pointer and a fixed frame time, and log a hash of
+        // everything it sets. Used to check that a refactor of
+        // dock/animator.js changes nothing (compare the hash before/after).
+        if (dock0 && GLib.getenv('FG_TEST_DOCKTRACE')) {
+            const dockSettings = settingsFor('org.gnome.shell.extensions.fluid-glass.dock');
+            const keys = {'animate-icons-unmute': true, 'animation-magnify': 0.5, 'animation-spread': 0.5, 'animation-rise': 0.3};
+            const saved = Object.fromEntries(Object.keys(keys).map(k => [k, dockSettings.get_value(k)]));
+            for (const [k, v] of Object.entries(keys))
+                typeof v === 'boolean' ? dockSettings.set_boolean(k, v) : dockSettings.set_double(k, v);
+            await sleep(800);
+            const ext = dock0.extension;
+            ext._hiTimer.cancel(dock0._animationSeq);
+            const stubs = {begin: 0, debounceEnd: 0, end: 0, checkHide: 0};
+            const orig = [dock0._beginAnimation, dock0._debounceEndAnimation, dock0._endAnimation, dock0.autohider._debounceCheckHide];
+            dock0._beginAnimation = () => stubs.begin++;
+            dock0._debounceEndAnimation = () => stubs.debounceEnd++;
+            dock0._endAnimation = () => stubs.end++;
+            dock0.autohider._debounceCheckHide = () => stubs.checkHide++;
+            dock0._lastBeginAt = 0;
+            const r = v => (typeof v === 'number' ? v : v ?? null);
+            const actorState = a => a ? [r(a.x), r(a.y), r(a.width), r(a.height), r(a.scale_x), r(a.scale_y),
+                r(a.translation_x), r(a.translation_y), r(a.opacity), a.visible] : null;
+            const frames = [];
+            const icons0 = dock0._icons;
+            const [bx, by] = dock0._background.get_transformed_position();
+            const bw = dock0._background.width, bh = dock0._background.height;
+            const path = [];
+            for (let f = 0; f <= 120; f++)
+                path.push([bx - 40 + (bw + 80) * f / 120, by + bh / 2]);
+            for (let f = 0; f < 40; f++)
+                path.push([bx + bw / 2, by - 400]);
+            for (const p of path) {
+                dock0.simulated_pointer = p;
+                dock0.animator.animate(16);
+                frames.push(JSON.stringify([
+                    dock0.opacity, dock0.renderArea.opacity, dock0.animated, r(dock0.dash.translation_x), r(dock0.dash.translation_y),
+                    actorState(dock0.struts), icons0.indexOf(dock0._nearestIcon), icons0.indexOf(dock0._hoveredIcon),
+                    icons0.map(i => [r(i._targetScale), r(i._scale), r(i._translate), r(i._translateRise), r(i._hoverProgress),
+                        r(i._deltaSize), r(i._px), r(i._py), i._locked ?? null, actorState(i._icon), actorState(i._icon?.get_parent?.()),
+                        actorState(i._renderer), i._renderer?.icon_size ?? null]),
+                    dock0.animator._badges.map(actorState), dock0.animator._dots.map(actorState),
+                    dock0._separators.map(actorState), Object.values(stubs),
+                ]));
+            }
+            dock0.simulated_pointer = null;
+            [dock0._beginAnimation, dock0._debounceEndAnimation, dock0._endAnimation, dock0.autohider._debounceCheckHide] = orig;
+            for (const [k, v] of Object.entries(saved))
+                dockSettings.set_value(k, v);
+            dock0._beginAnimation();
+            const sum = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, frames.join('\n'), -1);
+            const peak = Math.max(...icons0.map(i => i._targetScale ?? 0));
+            log('INFO', `dock-trace ${sum.slice(0, 16)} frames=${frames.length} icons=${icons0.length} stubs=${JSON.stringify(stubs)} last-peak=${peak}`);
+            const out = GLib.getenv('FG_TEST_DOCKTRACE');
+            if (out.startsWith('/'))
+                GLib.file_set_contents(out, frames.join('\n'));
         }
 
         // Desktop widgets (TD-04): the Settings switch turns them on; each

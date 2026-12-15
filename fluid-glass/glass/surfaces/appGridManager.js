@@ -119,6 +119,7 @@ export class AppGridManager {
         });
     }
 
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _installOverrides(appDisplay) {
         if (this._injection)
             return;
@@ -243,6 +244,7 @@ export class AppGridManager {
         for (const lmTarget of lmTargets) {
             if (typeof lmTarget._findBestIconSize === 'function') {
                 this._injection.overrideMethod(lmTarget, '_findBestIconSize', original => {
+                    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
                     return function () {
                         if (this._isFolder || isFolderGrid(this._container)) {
                             if (this.fixedIconSize !== -1)
@@ -748,6 +750,7 @@ export class AppGridManager {
         }
     }
 
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _apply() {
         const appDisplay = this._appDisplay();
         if (!appDisplay)
@@ -859,6 +862,7 @@ export class AppGridManager {
         this._scheduleRedisplay();
     }
 
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _restoreGridOnly() {
         if (!this._applied)
             return;

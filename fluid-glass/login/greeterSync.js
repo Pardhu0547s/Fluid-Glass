@@ -250,6 +250,7 @@ function readUserWallpaperPath(preferDark) {
     return null;
 }
 
+// eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
 export function exportGreeterSnapshot({masterSettings = null, glassSettings = null, topbarSettings = null} = {}) {
     if (isGreeterProcess())
         return false;
@@ -409,6 +410,7 @@ export function resolveGreeterWallpaperStyle() {
     return null;
 }
 
+// eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
 export function applyGreeterPrefsInGdm({
     masterSettings = null,
     glassSettings = null,

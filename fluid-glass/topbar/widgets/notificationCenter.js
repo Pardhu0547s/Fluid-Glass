@@ -363,6 +363,7 @@ export class FluidGlassNotificationCenter {
         }
     }
 
+    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _rebuildGlass() {
         if (this._glassHandle) {
             try {

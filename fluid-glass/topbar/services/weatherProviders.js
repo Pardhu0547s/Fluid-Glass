@@ -199,6 +199,7 @@ function _timezone(identifier) {
         GLib.TimeZone.new_local();
 }
 
+// eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
 async function _fetchWttr(session, location, unit, language, cancellable) {
     const place = _coordinates(location).join(',');
     const data = await _fetchJson(session,

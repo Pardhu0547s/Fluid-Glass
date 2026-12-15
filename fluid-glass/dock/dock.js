@@ -450,6 +450,7 @@ export let Dock = GObject.registerClass(
             if (child.y !== ty) child.y = ty;
         }
 
+        // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
         layout() {
             if (!this.dash || !this.dash.last_child) return;
             const targetDir = this.extension.apps_icon_front ? 2 : 1;

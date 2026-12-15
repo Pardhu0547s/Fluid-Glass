@@ -33,6 +33,7 @@ function edgeOffset(gx, gy, a) {
     return -0.5 * (x + y) + Math.sqrt(2 * x * y * (1 - a));
 }
 
+// eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
 function edgeField(alpha, w, h) {
     const n = w * h;
     const cov = new Float32Array(n);
