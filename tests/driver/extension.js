@@ -300,6 +300,45 @@ async function checkTrayIcons() {
     }
 }
 
+// A menu from another extension (like Wi-Fi Hotspot Router's device rows: a
+// long name and two buttons) must fit its content, not a fixed width.
+async function checkAppMenus() {
+    const PanelMenu = await import('resource:///org/gnome/shell/ui/panelMenu.js');
+    const PopupMenu = await import('resource:///org/gnome/shell/ui/popupMenu.js');
+    const button = new PanelMenu.Button(0.5, 'fg-test-app-menu', false);
+    button.add_child(new St.Icon({icon_name: 'network-wireless-hotspot-symbolic', style_class: 'system-status-icon'}));
+    const row = new PopupMenu.PopupBaseMenuItem({activate: false, can_focus: false});
+    const labels = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
+    const name = new St.Label({text: 'Ioniq-Phone-of-Someone'});
+    labels.add_child(name);
+    labels.add_child(new St.Label({text: '10.42.0.123'}));
+    row.add_child(labels);
+    for (const text of ['Rename', 'Block'])
+        row.add_child(new St.Button({style_class: 'button', child: new St.Label({text})}));
+    button.menu.addMenuItem(row);
+    Main.panel.addToStatusArea('fg-test-app-menu', button);
+    await sleep(1500);
+    const topbar = settingsFor(SCHEMAS[1]);
+    const fits = () => {
+        const [, natural] = name.get_preferred_width(-1);
+        return name.width + 0.5 >= natural;
+    };
+    button.menu.open(false);
+    await sleep(800);
+    const styled = button.menu.box.has_style_class_name('fluid-glass-extra-status-menu-content');
+    check(styled && fits(), `another app's menu fits its content (name ${name.width.toFixed(0)}px, menu ${button.menu.box.width.toFixed(0)}px)`);
+    if (GLib.getenv('FG_TEST_SHOTS'))
+        await screenshot(`${GLib.getenv('FG_TEST_SHOTS')}/app-menu.png`);
+    const before = button.menu.box.width;
+    topbar.set_int('app-menu-min-width', 480);
+    await sleep(800);
+    check(button.menu.box.width >= 470, `App Menu Width setting applies (${before.toFixed(0)} -> ${button.menu.box.width.toFixed(0)}px)`);
+    topbar.reset('app-menu-min-width');
+    button.menu.close(false);
+    await sleep(300);
+    button.destroy();
+}
+
 async function runAudit() {
     const ModalDialog = await import('resource:///org/gnome/shell/ui/modalDialog.js');
     const Dialog = await import('resource:///org/gnome/shell/ui/dialog.js');
@@ -435,6 +474,7 @@ async function runSuite() {
 
     if (GLib.getenv('FG_TEST_AUDIT')) {
         await checkTrayIcons();
+        await checkAppMenus();
         await runAudit();
         return;
     }

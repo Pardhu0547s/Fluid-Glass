@@ -245,11 +245,21 @@
 
 .fluid-glass-system-menu-content.fluid-glass-status-menu-content,
 .fluid-glass-extra-status-menu-content {
-    width: 232px;
     padding: 5px 4px 4px 4px;
     border-radius: 14px;
     font-family: "SF Pro Text";
     font-size: 9pt;
+}
+
+/* Fluid Glass's own menus have a fixed width they are designed for. */
+.fluid-glass-system-menu-content.fluid-glass-status-menu-content {
+    width: 232px;
+}
+
+/* Other apps' menus grow to fit what they hold; their minimum width and text
+   size come from the top bar settings (topbar/theme.js). */
+.fluid-glass-extra-status-menu-content {
+    max-width: 560px;
 }
 
 .fluid-glass-system-menu-content.fluid-glass-status-menu-content.fluid-glass-battery-menu-content,

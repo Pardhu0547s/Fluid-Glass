@@ -188,6 +188,17 @@
       <range min="0.0" max="48.0"/>
       <summary>Font size in pt (0 = inherit; 10.5pt = the 14px macOS menu bar text)</summary>
     </key>
+    <key name="app-menu-min-width" type="i">
+      <default>260</default>
+      <range min="180" max="600"/>
+      <summary>Minimum width of other apps' top-bar menus (px)</summary>
+      <description>Menus from other extensions and tray icons are at least this wide and grow to fit their content.</description>
+    </key>
+    <key name="app-menu-font-size" type="d">
+      <default>9.0</default>
+      <range min="7.0" max="14.0"/>
+      <summary>Text size in other apps' top-bar menus (pt)</summary>
+    </key>
     <key name="font-family" type="s">
       <default>''</default>
       <summary>Font family override; empty = Cantarell</summary>

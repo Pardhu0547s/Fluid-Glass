@@ -357,6 +357,13 @@ export class ThemeManager {
 
         lines.push(`#panel.fluid-glass { ${panel.join(' ')} }`);
 
+        // Other apps' top-bar menus: at least this wide (they grow to fit
+        // their content) and this text size.
+        const appMenuWidth = gi('app-menu-min-width', 260);
+        const appMenuFont = gd('app-menu-font-size', 9.0);
+        lines.push(`.popup-menu-content.fluid-glass-extra-status-menu-content { min-width: ${appMenuWidth}px; font-size: ${appMenuFont}pt; }`);
+        lines.push(`.popup-menu-content.fluid-glass-extra-status-menu-content .popup-menu-item { font-size: ${appMenuFont}pt; }`);
+
         const buttonText = [`color: rgb(${fg}) !important;`];
         if (fs > 0)
             buttonText.push(`font-size: ${fs}pt;`);

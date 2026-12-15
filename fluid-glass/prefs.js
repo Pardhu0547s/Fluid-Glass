@@ -808,6 +808,28 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         this._switchRow(groupClock, this.sTopbar, 'clock-show-seconds',
             _('Show Seconds'), null);
         page.add(groupBar);
+
+        if (this._hasKey(this.sTopbar, 'app-menu-min-width')) {
+            const groupApps = new Adw.PreferencesGroup({
+                title: _('Other Apps’ Menus'),
+                description: _('Menus from other extensions and tray icons; they grow to fit what they show'),
+            });
+            page.add(groupApps);
+            this._scaleRow(groupApps, {
+                title: _('Minimum Width'),
+                subtitle: _('px'),
+                min: 180, max: 600, step: 10, digits: 0,
+                value: this.sTopbar.get_int('app-menu-min-width'),
+                onChange: v => this.sTopbar.set_int('app-menu-min-width', Math.round(v)),
+            });
+            this._scaleRow(groupApps, {
+                title: _('Text Size'),
+                subtitle: _('pt'),
+                min: 7, max: 14, step: 0.5, digits: 1,
+                value: this.sTopbar.get_double('app-menu-font-size'),
+                onChange: v => this.sTopbar.set_double('app-menu-font-size', Number(v.toFixed(1))),
+            });
+        }
     }
 
     _formatLogoSubtitle(val) {
