@@ -461,10 +461,48 @@ lines = [
     '',
 ]
 
+# Each value must parse as the setting's own type (for example 'd' for a
+# number), or `dconf update` would reject the whole file and leave the login
+# screen on old settings. Unknown keys and values that do not parse are
+# skipped and reported. Without PyGObject only the basic checks run.
+try:
+    import gi
+    gi.require_version('Gio', '2.0')
+    from gi.repository import Gio, GLib
+    _sources = [Gio.SettingsSchemaSource.get_default()]
+    _ext_schemas = os.path.join(sys_ext_dir, 'schemas')
+    if os.path.isdir(_ext_schemas):
+        _sources.insert(0, Gio.SettingsSchemaSource.new_from_directory(_ext_schemas, _sources[0], False))
+except Exception:
+    Gio = GLib = None
+    _sources = []
+
+def _key_type(schema_id, key):
+    for src in _sources:
+        schema = src.lookup(schema_id, True) if src else None
+        if schema and schema.has_key(key):
+            return schema.get_key(key).get_value_type()
+    return None
+
+def value_ok(header, key, value):
+    if not _sources:
+        return True
+    vtype = _key_type(header.replace('/', '.'), key)
+    if vtype is None:
+        print(f'sync-gdm: skipping unknown setting {header} {key}', file=sys.stderr)
+        return False
+    try:
+        GLib.Variant.parse(vtype, value, None, None)
+        return True
+    except Exception:
+        print(f'sync-gdm: skipping {header} {key}: not a valid {vtype.dup_string()}', file=sys.stderr)
+        return False
+
 def write_section(header, mapping):
     valid = [(k, v) for k, v in sorted(mapping.items())
              if isinstance(k, str) and re.fullmatch(r'[a-z0-9][a-z0-9-]*', k)
-             and isinstance(v, str) and '\n' not in v and v.strip()]
+             and isinstance(v, str) and '\n' not in v and v.strip()
+             and value_ok(header, k, v)]
     if not valid:
         return
     lines.append(f'[{header}]')
