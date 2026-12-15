@@ -36,10 +36,20 @@ extension.js                 enable(): starts three subsystems, each on its own 
 | `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings; `launchWindow/` holds the Applications window's grid, folders, drag and drop, and menus |
 | `fluid-glass/glass/desktop/`, `iconStyle/`, `rendering/`, `workers/` | Desktop widgets, icon styling, GPU pipelines, background workers |
 | `fluid-glass/topbar/` | Top bar: `widgets/` (menus, Control Center, Notification Center), `services/` (Wi-Fi, battery, weather, …), `compat/` (GNOME internals), `adapters/` (other extensions) |
-| `fluid-glass/dock/` | The dock; `settings/` is its settings store |
+| `fluid-glass/dock/` | The dock; `settings/` is its settings store, `appIcons/` draws live icons (clock, calendar) |
 | `fluid-glass/schemas/` | Settings (`fluid-glass`, `.topbar`, `.glass`, `.dock`) |
 | `fluid-glass/presets/` | Optional default settings (`install.sh --with-presets`) |
 | `tests/` | `run-all.sh` and everything it runs |
+
+Outside the extension:
+
+| Folder | What lives there |
+|---|---|
+| `themes/` | SCSS and assets for the GTK and Shell themes |
+| `scripts/` | `build-themes.sh` (themes into `dist/`), `pack-extension.sh` (extension zip) |
+| `vendor/` | Third-party: the MacTahoe icon theme |
+| `docs/` | This file, the naming guide, README screenshots |
+| `.github/workflows/` | `tests.yml` (checks on every push), `release.yml` (archives on tags) |
 
 ## Where to put a change
 
@@ -51,6 +61,8 @@ extension.js                 enable(): starts three subsystems, each on its own 
   used, and add it to `prefs.js` if people should change it.
 - **New Control Center tile:** add it in `topbar/widgets/controlCenter.js`
   (`DEFAULT_ORDER`, `DEFAULT_SIZES`).
+
+Names follow [`NAMING.md`](NAMING.md).
 
 ## Tests
 
