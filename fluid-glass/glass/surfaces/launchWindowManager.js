@@ -20,8 +20,8 @@ import { GridMethods } from './launchWindow/grid.js';
 import { FoldersMethods } from './launchWindow/folders.js';
 import { DragDropMethods } from './launchWindow/dragDrop.js';
 import { MenusMethods } from './launchWindow/menus.js';
+import { SHADER_PADDING } from '../actors.js';
 
-const SHADER_PADDING = 20;
 const SHADOW_MARGIN = 60;
 const CORNER_RADIUS = 28.0;
 const SHAPE_MS = 180;

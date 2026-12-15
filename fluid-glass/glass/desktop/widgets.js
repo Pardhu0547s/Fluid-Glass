@@ -15,7 +15,7 @@ import { hexToColorArray, addFrameTicker, removeFrameTicker } from '../animation
 import { AdaptiveTextColor, sanitizeColorPreference } from '../contrastSampler.js';
 import { verticalBoxParams } from '../shellVersion.js';
 import { ContentLens } from '../rendering/pipelines.js';
-const SHADER_PADDING = 20;
+import { SHADER_PADDING } from '../actors.js';
 const SHADOW_MARGIN = 40;
 const CLICK_SLOP = 6;
 export const PREFERRED_MIN_CONTRAST = 3;

@@ -8,7 +8,7 @@ import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, 
 import { reportFrameLoopError } from '../logger.js';
 import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, springIn } from '../animation.js';
 import { applyAdaptiveStyleMethods } from '../adaptiveStyles.js';
-const SHADER_PADDING = 20;
+import { SHADER_PADDING } from '../actors.js';
 
 export class OsdManager {
     extensionPath;

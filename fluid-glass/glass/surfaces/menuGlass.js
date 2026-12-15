@@ -4,9 +4,9 @@
 import St from 'gi://St';
 
 import { resolveMonitorGeometry, placeScreenGlass, applyGlassScale, GLASS_SHADOW_MAX_RADIUS } from '../actors.js';
+export { SHADER_PADDING } from '../actors.js';
+import { SHADER_PADDING } from '../actors.js';
 
-// Room around the glass for its shadow and rim (px).
-export const SHADER_PADDING = 20;
 // How many frames to wait for a menu to appear before showing it at rest.
 export const INTRO_WAIT_FRAMES = 30;
 // GNOME's own menu animation properties, which the glass animation replaces.

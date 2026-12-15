@@ -7,7 +7,7 @@ import { BackdropGlass } from '../glass/rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../glass/actors.js';
 import { startSyncLoop, stopStageLoop, hexToColorArray } from '../glass/animation.js';
 import { sanitizeColorPreference, AdaptiveTextColor } from '../glass/contrastSampler.js';
-const SHADER_PADDING = 20;
+import { SHADER_PADDING } from '../glass/actors.js';
 const SHADOW_ROOM = 48;
 const SIDES = ['top', 'bottom', 'left', 'right'];
 

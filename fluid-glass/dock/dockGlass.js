@@ -4,8 +4,9 @@ import { BackdropGlass } from '../glass/rendering/backdropGlass.js';
 import { reportFrameLoopError } from '../glass/logger.js';
 import { ensureGlassAllocated, setClipIfChanged, isActorValid } from '../glass/actors.js';
 import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, hexToColorArray } from '../glass/animation.js';
+export { SHADER_PADDING } from '../glass/actors.js';
+import { SHADER_PADDING } from '../glass/actors.js';
 
-export const SHADER_PADDING = 20;
 const DOCK_MATERIAL = [
     ['dock-tint-color', (g, s) => g.setTintColor(...hexToColorArray(s.get_string('dock-tint-color')))],
     ['dock-tint-strength', (g, s) => g.setTintStrength(s.get_double('dock-tint-strength'))],

@@ -200,3 +200,6 @@ export const LayoutOpaqueActor = safeRegisterClass(class LayoutOpaqueActor exten
         return [0, 0];
     }
 });
+
+// Room around every glass surface for its shadow and rim (px).
+export const SHADER_PADDING = 20;

@@ -8,7 +8,7 @@ import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw,
 import { applyAdaptiveStyleMethods } from '../adaptiveStyles.js';
 import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from '../contrastSampler.js';
 import { BANNER_TRANSPARENT_CLASS } from '../shellVersion.js';
-const SHADER_PADDING = 20;
+import { SHADER_PADDING } from '../actors.js';
 
 export class NotificationManager {
     extensionPath;
