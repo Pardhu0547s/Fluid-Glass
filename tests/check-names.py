@@ -29,6 +29,8 @@ for f in files:
     for m in re.findall(r'(?:const|let|var)\s*[\[{]([^\]}=]*)[\]}]\s*=', code):
         known |= {x.split(':')[-1].split('=')[0].strip().lstrip('.') for x in m.split(',')}
     params = set(re.findall(r'(\w+)\s*(?:=>|[,)])', code))
+    # class fields and methods of the same name are the file's own
+    known |= set(re.findall(r'^\s+(?:static\s+|async\s+|get\s+|set\s+)*(\w+)\s*(?:\([^)]*\)\s*\{|;|=)', code, re.M))
     for name in sorted(exported):
         if name in known or name in params:
             continue
