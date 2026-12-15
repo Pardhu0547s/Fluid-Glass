@@ -2,12 +2,11 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import NM from 'gi://NM';
+import { RFKILL_NAME, RFKILL_PATH } from '../../core/dbusNames.js';
 
 const NM_NAME = 'org.freedesktop.NetworkManager';
 const NM_PATH = '/org/freedesktop/NetworkManager';
 
-const RFKILL_NAME = 'org.gnome.SettingsDaemon.Rfkill';
-const RFKILL_PATH = '/org/gnome/SettingsDaemon/Rfkill';
 const RFKILL_XML = `
 <node><interface name="${RFKILL_NAME}">
   <property name="AirplaneMode" type="b" access="readwrite"/>

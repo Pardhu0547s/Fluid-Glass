@@ -16,6 +16,7 @@ import { AdaptiveTextColor, sanitizeColorPreference } from '../contrastSampler.j
 import { verticalBoxParams } from '../shellVersion.js';
 import { ContentLens } from '../rendering/pipelines.js';
 import { SHADER_PADDING } from '../actors.js';
+import { MPRIS_PREFIX, MPRIS_PATH, PLAYER_IFACE } from '../../core/dbusNames.js';
 const SHADOW_MARGIN = 40;
 const CLICK_SLOP = 6;
 export const PREFERRED_MIN_CONTRAST = 3;
@@ -612,9 +613,6 @@ const BAR_MIN = 4;
 const BAR_MAX = 30;
 const BAR_RISE_S = 0.04;
 const BAR_FALL_S = 0.16;
-const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.';
-const MPRIS_PATH = '/org/mpris/MediaPlayer2';
-const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
 
 export class MediaWidget extends GlassCard {
     _art;

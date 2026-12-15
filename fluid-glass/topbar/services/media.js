@@ -3,10 +3,8 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 
 import {_} from '../i18n.js';
+import { MPRIS_PREFIX, MPRIS_PATH, PLAYER_IFACE } from '../../core/dbusNames.js';
 
-const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.';
-const PLAYER_PATH = '/org/mpris/MediaPlayer2';
-const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
 const PLAYER_XML = `
 <node><interface name="${PLAYER_IFACE}">
   <method name="Previous"/>
@@ -82,7 +80,7 @@ export const MediaService = GObject.registerClass({
             return;
         }
 
-        new PlayerProxy(Gio.DBus.session, playerName, PLAYER_PATH,
+        new PlayerProxy(Gio.DBus.session, playerName, MPRIS_PATH,
             (proxy, error) => {
                 if (this._destroyed || playerName !== this._playerName)
                     return;

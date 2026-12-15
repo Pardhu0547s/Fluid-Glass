@@ -4,9 +4,8 @@ import GnomeBluetooth from 'gi://GnomeBluetooth';
 import GObject from 'gi://GObject';
 
 import {_} from '../i18n.js';
+import { RFKILL_NAME, RFKILL_PATH } from '../../core/dbusNames.js';
 
-const RFKILL_NAME = 'org.gnome.SettingsDaemon.Rfkill';
-const RFKILL_PATH = '/org/gnome/SettingsDaemon/Rfkill';
 const RFKILL_XML = `
 <node><interface name="${RFKILL_NAME}">
   <property name="BluetoothAirplaneMode" type="b" access="readwrite"/>
