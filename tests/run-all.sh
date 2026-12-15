@@ -36,7 +36,7 @@ step "GSettings schemas"
 run "schemas compile --strict" glib-compile-schemas --strict --targetdir="${TMP}" "${EXT}/schemas"
 
 step "Shell scripts"
-run "bash -n" bash -c "for f in '${REPO}'/*.sh '${REPO}'/scripts/*.sh '${EXT}'/pack.sh '${EXT}'/login/*.sh '${REPO}'/tests/*.sh; do bash -n \"\$f\" || exit 1; done"
+run "bash -n" bash -c "for f in '${REPO}'/*.sh '${REPO}'/scripts/*.sh '${EXT}'/login/*.sh '${REPO}'/tests/*.sh; do bash -n \"\$f\" || exit 1; done"
 
 step "Unit tests"
 run "unit tests" env GSETTINGS_BACKEND=memory gjs -m "${REPO}/tests/unit.js"
@@ -47,7 +47,7 @@ run "login screen sync" "${REPO}/tests/run-gdm-sync.sh"
 step "Extension package contains everything it imports"
 package_check() {
     cp -r "${EXT}" "${TMP}/pkg-src"
-    (cd "${TMP}/pkg-src" && bash pack.sh >/dev/null) || return 1
+    bash "${REPO}/scripts/pack-extension.sh" "${TMP}/pkg-src" >/dev/null || return 1
     mkdir "${TMP}/pkg" && (cd "${TMP}/pkg" && unzip -q "${TMP}"/pkg-src/*.shell-extension.zip) || return 1
     node "${REPO}/tests/check-imports.mjs" "${TMP}/pkg"
 }

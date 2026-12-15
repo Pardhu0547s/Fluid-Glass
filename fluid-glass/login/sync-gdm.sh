@@ -128,7 +128,6 @@ DST_REAL="$(realpath "${SYS_EXT_DIR}" 2>/dev/null || printf '%s' "${SYS_EXT_DIR}
 if [[ -d "${EXT_SRC}" && "${SRC_REAL}" != "${DST_REAL}" ]]; then
   if command -v rsync >/dev/null 2>&1; then
     rsync -a --delete \
-      --exclude='pack.sh' \
       --exclude='*.zip' \
       --exclude='greeter-prefs.json' \
       --exclude='greeter-custom-logo*' \
@@ -144,7 +143,7 @@ if [[ -d "${EXT_SRC}" && "${SRC_REAL}" != "${DST_REAL}" ]]; then
     rm -rf "${SYS_EXT_DIR}"
     mkdir -p "$(dirname "${SYS_EXT_DIR}")"
     cp -a "${EXT_SRC}" "${SYS_EXT_DIR}"
-    rm -f "${SYS_EXT_DIR}/pack.sh" "${SYS_EXT_DIR}"/*.zip
+    rm -f "${SYS_EXT_DIR}"/*.zip
     if compgen -G "${tmp_keep}/*" >/dev/null; then
       cp -a "${tmp_keep}/"* "${SYS_EXT_DIR}/"
     fi

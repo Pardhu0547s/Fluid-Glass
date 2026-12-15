@@ -292,7 +292,6 @@ copy_extension_clean() {
   mkdir -p "${dst}"
   if command -v rsync >/dev/null; then
     rsync -a --delete \
-      --exclude='pack.sh' \
       --exclude='*.zip' \
       --exclude='greeter-prefs.json' \
       --exclude='greeter-custom-logo*' \
@@ -306,7 +305,7 @@ copy_extension_clean() {
     fi
     rm -rf "${dst}"
     cp -a "${src}" "${dst}"
-    rm -f "${dst}/pack.sh" "${dst}"/*.zip
+    rm -f "${dst}"/*.zip
     if [[ -n "${tmp_greeter}" ]]; then
       mv -f "${tmp_greeter}" "${dst}/greeter-prefs.json"
       chmod 0644 "${dst}/greeter-prefs.json" || true
