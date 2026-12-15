@@ -42,7 +42,7 @@ The unified, combined work is distributed under the terms of the **GNU General P
 - **Upstream Author**: vinceliuice
 - **Source**: https://github.com/vinceliuice/MacTahoe-icon-theme
 - **License**: GNU General Public License v3.0 (GPL-3.0)
-- **Bundled components**: macOS Tahoe icon & cursor theme suite (`icons/MacTahoe-icon-theme/`, `fluid-glass/icons/mactahoe-apps.svg`).
+- **Bundled components**: macOS Tahoe icon & cursor theme suite (`vendor/MacTahoe-icon-theme/`, `fluid-glass/icons/mactahoe-apps.svg`).
 
 ---
 
