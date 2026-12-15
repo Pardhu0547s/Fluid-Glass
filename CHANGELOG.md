@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to Fluid Glass. Newest first; dates are when the change
+landed on `main`.
+
+## Unreleased
+
+### Fixed
+- Dock folder lists open files and folders from an argument list, so a file
+  name with quotes or spaces can no longer add arguments to the command (TD-02).
+- The login-screen sync checks every value against its setting's type and
+  skips bad ones, so one bad value can no longer stop the login screen
+  updating (TD-07).
+
+### Added
+- CI runs the quick checks on every push and pull request (TD-01).
+- README lists build and test requirements and how to run the tests (TD-09).
+
+## 2026-12-15
+- Other apps' top-bar menus fit their content; Settings → Top Bar → Other
+  Apps' Menus sets their minimum width and text size.
+
+## 2026-12-12
+- Merged Pardhu0547s's full suite (themes, icons, login-screen sync) with
+  Dark Glass, Separate Tiles, the lock screen look and the test suite.
+- macOS / Ubuntu desktop look switch.
+- Login screen follows the user's preset automatically (system path unit,
+  settings only) and shows the user's wallpaper.
+- Simpler Fluid Glass top-bar menu and a four-page Settings window.
+- Centred clock opens GNOME's calendar and notifications panel in glass.
+- Tray icons stay centred; the dock follows Dark Glass.
+- Project organised into `core/`, `theme/`, `login/`, `glass/surfaces/`;
+  the Applications window split into parts; dead code and old-project
+  leftovers removed; `ARCHITECTURE.md` added.
+- Installer: `--extension-only`; the extension is enabled also with `--no-apply`.
+
+## 2026-12-11
+- Separate/merge switch for top-bar menu tiles; app icon menus as tiles.
+
+## 2026-12-10
+- Top bar crash fix when restoring destroyed panel widgets; hardened GDM sync.
+- Legibility, menu frost, tiled menus, accessibility, Super+S, dock lifecycle.

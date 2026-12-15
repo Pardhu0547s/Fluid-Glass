@@ -104,7 +104,23 @@ gnome-extensions prefs fluid-glass@pardhu0547s.github.io
 
 ## 📦 Requirements
 
-- **Desktop**: GNOME Shell 45–51 (Wayland or X11, Fedora / Ubuntu / Arch / openSUSE)
+- **Desktop**: GNOME Shell 51 (tested); `metadata.json` also lists 45–50, which are not tested.
+- **To install**: `sassc` (the themes are built on install), `glib-compile-schemas`, `dconf`, `gsettings`, `python3`, and `sudo` or `pkexec` for the login screen.
+  - Ubuntu / Debian: `sudo apt install sassc libglib2.0-bin dconf-cli python3-gi`
+  - Fedora: `sudo dnf install sassc glib2 dconf python3-gobject`
+  - Arch: `sudo pacman -S sassc glib2 dconf python-gobject`
+- **Optional**: `rsync` (faster copies), `flatpak` (themes for Flatpak apps).
+
+---
+
+## 🧪 Tests
+
+```bash
+tests/run-all.sh            # every check, including headless GNOME Shell runs (~3 minutes)
+tests/run-all.sh --quick    # without the GNOME Shell runs (what CI runs)
+```
+
+The full run needs `gnome-shell` 51, `gjs`, `node`, `dbus-run-session` and Python Pillow (`python3-pil`) for the contrast report. CI (`.github/workflows/tests.yml`) runs the quick checks on every push and pull request. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for how the project is put together, and [`CHANGELOG.md`](CHANGELOG.md) for what changed.
 
 ---
 
