@@ -144,10 +144,10 @@ export class DialogManager {
     _menuPivot(menu) {
         const align = menu._arrowAlignment ?? 0.5;
         switch (menu._arrowSide) {
-        case St.Side.BOTTOM: return [align, 1];
-        case St.Side.LEFT: return [0, align];
-        case St.Side.RIGHT: return [1, align];
-        default: return [align, 0];
+            case St.Side.BOTTOM: return [align, 1];
+            case St.Side.LEFT: return [0, align];
+            case St.Side.RIGHT: return [1, align];
+            default: return [align, 0];
         }
     }
 

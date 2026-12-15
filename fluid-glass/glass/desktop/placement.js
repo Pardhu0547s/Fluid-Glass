@@ -201,7 +201,7 @@ function stops(m, others, area, horizontal) {
             const half = (g - size) / 2;
             if (half >= 0) {
                 out.push({ lo: p.hi + half, guides: [gap(p.hi, p.hi + half, p.across, across),
-                        gap(q.lo - half, q.lo, across, q.across)] });
+                    gap(q.lo - half, q.lo, across, q.across)] });
             }
         }
     }

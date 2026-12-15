@@ -1,118 +1,118 @@
 export const Vector = class {
-  constructor(components = [0, 0, 0]) {
-    this.components = [...components];
-    while (this.components.length < 3) {
-      this.components.push(0);
-    }
-  }
-
-  get x() {
-    return this.components[0];
-  }
-
-  set x(value) {
-    this.components[0] = value;
-  }
-
-  get y() {
-    return this.components[1];
-  }
-
-  set y(value) {
-    this.components[1] = value;
-  }
-
-  get z() {
-    return this.components[2];
-  }
-
-  set z(value) {
-    this.components[2] = value;
-  }
-
-  add(otherVector) {
-    if (this.components.length !== otherVector.components.length) {
-      throw new Error('Vectors must be of the same length for addition.');
+    constructor(components = [0, 0, 0]) {
+        this.components = [...components];
+        while (this.components.length < 3) {
+            this.components.push(0);
+        }
     }
 
-    const result = [];
-    for (let i = 0; i < this.components.length; i++) {
-      result.push(this.components[i] + otherVector.components[i]);
-    }
-    return new Vector(result);
-  }
-
-  subtract(otherVector) {
-    if (this.components.length !== otherVector.components.length) {
-      throw new Error('Vectors must be of the same length for subtraction.');
+    get x() {
+        return this.components[0];
     }
 
-    const result = [];
-    for (let i = 0; i < this.components.length; i++) {
-      result.push(this.components[i] - otherVector.components[i]);
-    }
-    return new Vector(result);
-  }
-
-  dotProduct(otherVector) {
-    if (this.components.length !== otherVector.components.length) {
-      throw new Error('Vectors must be of the same length for dot product.');
+    set x(value) {
+        this.components[0] = value;
     }
 
-    let result = 0;
-    for (let i = 0; i < this.components.length; i++) {
-      result += this.components[i] * otherVector.components[i];
-    }
-    return result;
-  }
-
-  multiplyScalar(scalar) {
-    const result = this.components.map((component) => component * scalar);
-    return new Vector(result);
-  }
-
-  crossProduct(otherVector) {
-    if (this.components.length !== 3 || otherVector.components.length !== 3) {
-      throw new Error(
-        'Cross product is only defined for 3-dimensional vectors.'
-      );
+    get y() {
+        return this.components[1];
     }
 
-    const [x1, y1, z1] = this.components;
-    const [x2, y2, z2] = otherVector.components;
-
-    const result = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2];
-
-    return new Vector(result);
-  }
-
-  magnitude() {
-    return Math.sqrt(this.components.reduce((acc, val) => acc + val ** 2, 0));
-  }
-
-  normalize() {
-    const mag = this.magnitude();
-    if (mag === 0) {
-      throw new Error('Cannot normalize the zero vector.');
+    set y(value) {
+        this.components[1] = value;
     }
-    return this.multiplyScalar(1 / mag);
-  }
 
-  inverse() {
-    const invertedComponents = this.components.map((component) => -component);
-    return new Vector(invertedComponents);
-  }
+    get z() {
+        return this.components[2];
+    }
 
-  angleBetween(otherVector) {
-    const dotProd = this.dotProduct(otherVector);
-    const mag1 = this.magnitude();
-    const mag2 = otherVector.magnitude();
-    return Math.acos(dotProd / (mag1 * mag2));
-  }
+    set z(value) {
+        this.components[2] = value;
+    }
 
-  fromAngle(angle, magnitude = 1) {
-    const x = magnitude * Math.cos(angle);
-    const y = magnitude * Math.sin(angle);
-    return new Vector([x, y]);
-  }
+    add(otherVector) {
+        if (this.components.length !== otherVector.components.length) {
+            throw new Error('Vectors must be of the same length for addition.');
+        }
+
+        const result = [];
+        for (let i = 0; i < this.components.length; i++) {
+            result.push(this.components[i] + otherVector.components[i]);
+        }
+        return new Vector(result);
+    }
+
+    subtract(otherVector) {
+        if (this.components.length !== otherVector.components.length) {
+            throw new Error('Vectors must be of the same length for subtraction.');
+        }
+
+        const result = [];
+        for (let i = 0; i < this.components.length; i++) {
+            result.push(this.components[i] - otherVector.components[i]);
+        }
+        return new Vector(result);
+    }
+
+    dotProduct(otherVector) {
+        if (this.components.length !== otherVector.components.length) {
+            throw new Error('Vectors must be of the same length for dot product.');
+        }
+
+        let result = 0;
+        for (let i = 0; i < this.components.length; i++) {
+            result += this.components[i] * otherVector.components[i];
+        }
+        return result;
+    }
+
+    multiplyScalar(scalar) {
+        const result = this.components.map((component) => component * scalar);
+        return new Vector(result);
+    }
+
+    crossProduct(otherVector) {
+        if (this.components.length !== 3 || otherVector.components.length !== 3) {
+            throw new Error(
+                'Cross product is only defined for 3-dimensional vectors.'
+            );
+        }
+
+        const [x1, y1, z1] = this.components;
+        const [x2, y2, z2] = otherVector.components;
+
+        const result = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2];
+
+        return new Vector(result);
+    }
+
+    magnitude() {
+        return Math.sqrt(this.components.reduce((acc, val) => acc + val ** 2, 0));
+    }
+
+    normalize() {
+        const mag = this.magnitude();
+        if (mag === 0) {
+            throw new Error('Cannot normalize the zero vector.');
+        }
+        return this.multiplyScalar(1 / mag);
+    }
+
+    inverse() {
+        const invertedComponents = this.components.map((component) => -component);
+        return new Vector(invertedComponents);
+    }
+
+    angleBetween(otherVector) {
+        const dotProd = this.dotProduct(otherVector);
+        const mag1 = this.magnitude();
+        const mag2 = otherVector.magnitude();
+        return Math.acos(dotProd / (mag1 * mag2));
+    }
+
+    fromAngle(angle, magnitude = 1) {
+        const x = magnitude * Math.cos(angle);
+        const y = magnitude * Math.sin(angle);
+        return new Vector([x, y]);
+    }
 };

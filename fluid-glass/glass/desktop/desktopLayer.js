@@ -557,10 +557,10 @@ export class EditFrame {
         return Main.layoutManager.uiGroup.get_children()
             .filter(actor => dockNames.includes(actor.get_name() ?? '') && actor.visible)
             .map(actor => {
-            const [x, y] = actor.get_transformed_position();
-            const [width, height] = actor.get_transformed_size();
-            return { x, y, width, height };
-        });
+                const [x, y] = actor.get_transformed_position();
+                const [width, height] = actor.get_transformed_size();
+                return { x, y, width, height };
+            });
     }
 
     _hit(x, y) {

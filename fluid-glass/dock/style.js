@@ -3,75 +3,75 @@ import St from 'gi://St';
 import { tempPath } from './utils.js';
 
 export const Style = class {
-  constructor() {
-    this.styles = {};
-    this.style_contents = {};
-  }
-
-  unloadAll() {
-    let ctx = St.ThemeContext.get_for_stage(global.stage);
-    let theme = ctx.get_theme();
-    Object.keys(this.styles).forEach((k) => {
-      let fn = this.styles[k];
-      theme.unload_stylesheet(fn);
-
-      try {
-        fn.delete(null);
-      } catch (err) {
-        console.warn(err);
-      }
-    });
-  }
-
-  build(name, style_array) {
-    let fn = this.styles[name];
-    let ctx = St.ThemeContext.get_for_stage(global.stage);
-    let theme = ctx.get_theme();
-
-    let content = '';
-    style_array.forEach((k) => {
-      content = `${content}\n${k}`;
-    });
-
-    if (this.style_contents[name] === content) {
-      return;
+    constructor() {
+        this.styles = {};
+        this.style_contents = {};
     }
 
-    if (fn) {
-      theme.unload_stylesheet(fn);
-    } else {
-      fn = Gio.File.new_for_path(tempPath(`${name}.css`));
-      this.styles[name] = fn;
+    unloadAll() {
+        let ctx = St.ThemeContext.get_for_stage(global.stage);
+        let theme = ctx.get_theme();
+        Object.keys(this.styles).forEach((k) => {
+            let fn = this.styles[k];
+            theme.unload_stylesheet(fn);
+
+            try {
+                fn.delete(null);
+            } catch (err) {
+                console.warn(err);
+            }
+        });
     }
 
-    this.style_contents[name] = content;
-    fn.replace_contents(
-      content,
-      null,
-      false,
-      Gio.FileCreateFlags.REPLACE_DESTINATION,
-      null
-    );
+    build(name, styleArray) {
+        let fn = this.styles[name];
+        let ctx = St.ThemeContext.get_for_stage(global.stage);
+        let theme = ctx.get_theme();
 
-    theme.load_stylesheet(fn);
+        let content = '';
+        styleArray.forEach((k) => {
+            content = `${content}\n${k}`;
+        });
 
-  }
+        if (this.style_contents[name] === content) {
+            return;
+        }
 
-  rgba(color) {
-    let clr = color || [1, 1, 1, 1];
-    let res = clr.map((r) => Math.floor(255 * r));
-    res[3] = clr[3].toFixed(1);
-    return res.join(',');
-  }
+        if (fn) {
+            theme.unload_stylesheet(fn);
+        } else {
+            fn = Gio.File.new_for_path(tempPath(`${name}.css`));
+            this.styles[name] = fn;
+        }
 
-  hex(color) {
-    let r = Math.floor(color[0] * 255).toString(16);
-    let g = Math.floor(color[1] * 255).toString(16);
-    let b = Math.floor(color[2] * 255).toString(16);
-    if (r.length == 1) r += r;
-    if (g.length == 1) g += g;
-    if (b.length == 1) b += b;
-    let res = `#${r}${g}${b}`;
-    return res;
-  }
+        this.style_contents[name] = content;
+        fn.replace_contents(
+            content,
+            null,
+            false,
+            Gio.FileCreateFlags.REPLACE_DESTINATION,
+            null
+        );
+
+        theme.load_stylesheet(fn);
+
+    }
+
+    rgba(color) {
+        let clr = color || [1, 1, 1, 1];
+        let res = clr.map((r) => Math.floor(255 * r));
+        res[3] = clr[3].toFixed(1);
+        return res.join(',');
+    }
+
+    hex(color) {
+        let r = Math.floor(color[0] * 255).toString(16);
+        let g = Math.floor(color[1] * 255).toString(16);
+        let b = Math.floor(color[2] * 255).toString(16);
+        if (r.length == 1) r += r;
+        if (g.length == 1) g += g;
+        if (b.length == 1) b += b;
+        let res = `#${r}${g}${b}`;
+        return res;
+    }
 };

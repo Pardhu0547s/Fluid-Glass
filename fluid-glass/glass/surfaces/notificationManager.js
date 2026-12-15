@@ -335,19 +335,19 @@ export class NotificationManager {
             this._updateAdaptiveTextColors();
         let bgW = w + this._glassExpand * 2 + SHADER_PADDING * 2;
         const bgH = h + this._glassExpand * 2 + SHADER_PADDING * 2;
-        const bgX_abs = absX - this._glassExpand - SHADER_PADDING;
-        const bgY_abs = absY - this._glassExpand - SHADER_PADDING;
+        const bgXAbs = absX - this._glassExpand - SHADER_PADDING;
+        const bgYAbs = absY - this._glassExpand - SHADER_PADDING;
         const monitor = resolveMonitorGeometry([this.currentBanner, this.tray]);
         let monitorX = monitor?.x ?? 0;
         let monitorY = monitor?.y ?? 0;
         let screenW = Math.max(1, monitor?.width ?? 1);
         let screenH = Math.max(1, monitor?.height ?? 1);
-        let localBgY = bgY_abs - monitorY;
-        const [localBgX, clampedW] = this._fitOnScreen(bgX_abs - monitorX, bgW, screenW);
+        let localBgY = bgYAbs - monitorY;
+        const [localBgX, clampedW] = this._fitOnScreen(bgXAbs - monitorX, bgW, screenW);
         bgW = clampedW;
         this._liveMonitorOrigin = [monitorX, monitorY];
         if (this._lastBgW !== bgW || this._lastBgH !== bgH ||
-            this._lastBgX !== bgX_abs || this._lastBgY !== bgY_abs ||
+            this._lastBgX !== bgXAbs || this._lastBgY !== bgYAbs ||
             this._lastScreenW !== screenW || this._lastScreenH !== screenH) {
             this.glass.remove_transition('size');
             this.glass.remove_transition('position');
@@ -363,8 +363,8 @@ export class NotificationManager {
             this.glass.setGlassGeometry(localBgX, localBgY, bgW, bgH);
             this._lastBgW = bgW;
             this._lastBgH = bgH;
-            this._lastBgX = bgX_abs;
-            this._lastBgY = bgY_abs;
+            this._lastBgX = bgXAbs;
+            this._lastBgY = bgYAbs;
             this._lastScreenW = screenW;
             this._lastScreenH = screenH;
         }
@@ -537,18 +537,18 @@ export class NotificationManager {
             this._adaptiveInFlight = true;
             this._contrastSampler.chooseColorFor(rest, this._adaptiveConfig, this.glass ? [this.glass] : [])
                 .then(color => {
-                if (generation !== this._bannerGeneration || !this.currentBanner)
-                    return;
-                this._isFirstAdaptiveRun = false;
-                if (color)
-                    this._applyAdaptiveColorMap(new Map(targets.map(actor => [actor, color])), true);
-            })
+                    if (generation !== this._bannerGeneration || !this.currentBanner)
+                        return;
+                    this._isFirstAdaptiveRun = false;
+                    if (color)
+                        this._applyAdaptiveColorMap(new Map(targets.map(actor => [actor, color])), true);
+                })
                 .catch(e => {
-                this._logger.error(`[Fluid Glass] Notification adaptive color update failed: ${e}`);
-            })
+                    this._logger.error(`[Fluid Glass] Notification adaptive color update failed: ${e}`);
+                })
                 .finally(() => {
-                this._adaptiveInFlight = false;
-            });
+                    this._adaptiveInFlight = false;
+                });
             return;
         }
         if (this._bannerSliding())
@@ -557,16 +557,16 @@ export class NotificationManager {
         this._contrastSampler
             .chooseColorsForActors(targets, this._adaptiveConfig, this.currentBanner, () => this.glass?.paintCount ?? NaN, () => this.glass ? [this.glass] : [])
             .then(colorMap => {
-            if (generation !== this._bannerGeneration || !this.currentBanner)
-                return;
-            this._applyAdaptiveColorMap(colorMap);
-        })
+                if (generation !== this._bannerGeneration || !this.currentBanner)
+                    return;
+                this._applyAdaptiveColorMap(colorMap);
+            })
             .catch(e => {
-            this._logger.error(`[Fluid Glass] Notification adaptive color update failed: ${e}`);
-        })
+                this._logger.error(`[Fluid Glass] Notification adaptive color update failed: ${e}`);
+            })
             .finally(() => {
-            this._adaptiveInFlight = false;
-        });
+                this._adaptiveInFlight = false;
+            });
     }
 
     _animateActorColor(actor, targetHexColor, durationMs = 380, skipAnimations = false, batchStart) {

@@ -78,26 +78,26 @@ export const PowerProfilesService = GObject.registerClass({
 
 export function powerProfileLabel(profile) {
     switch (profile) {
-    case 'power-saver':
-        return _('Power Saver');
-    case 'balanced':
-        return _('Balanced');
-    case 'performance':
-        return _('High Performance');
-    default:
-        return _('Custom');
+        case 'power-saver':
+            return _('Power Saver');
+        case 'balanced':
+            return _('Balanced');
+        case 'performance':
+            return _('High Performance');
+        default:
+            return _('Custom');
     }
 }
 
 export function powerProfileShortLabel(profile) {
     switch (profile) {
-    case 'power-saver':
-        return pgettext('power profile, short', 'Saver');
-    case 'balanced':
-        return pgettext('power profile, short', 'Balanced');
-    case 'performance':
-        return pgettext('power profile, short', 'Performance');
-    default:
-        return pgettext('power profile, short', 'Custom');
+        case 'power-saver':
+            return pgettext('power profile, short', 'Saver');
+        case 'balanced':
+            return pgettext('power profile, short', 'Balanced');
+        case 'performance':
+            return pgettext('power profile, short', 'Performance');
+        default:
+            return pgettext('power profile, short', 'Custom');
     }
 }

@@ -350,16 +350,16 @@ export class SwiftSpring {
         }
         const omega0 = (2 * Math.PI) / this.response;
         const zeta = this.dampingFraction;
-        let x_t = 0;
-        let v_t = 0;
+        let xT = 0;
+        let vT = 0;
         if (zeta < 0.999) {
             const omegaD = omega0 * Math.sqrt(1.0 - zeta * zeta);
             const alpha = zeta * omega0;
             const exp = Math.exp(-alpha * dt);
             const cos = Math.cos(omegaD * dt);
             const sin = Math.sin(omegaD * dt);
-            x_t = exp * (x0 * cos + ((v0 + alpha * x0) / omegaD) * sin);
-            v_t = exp * (v0 * cos - ((alpha * v0 + omega0 * omega0 * x0) / omegaD) * sin);
+            xT = exp * (x0 * cos + ((v0 + alpha * x0) / omegaD) * sin);
+            vT = exp * (v0 * cos - ((alpha * v0 + omega0 * omega0 * x0) / omegaD) * sin);
         }
         else if (zeta > 1.001) {
             const beta = omega0 * Math.sqrt(zeta * zeta - 1.0);
@@ -369,16 +369,16 @@ export class SwiftSpring {
             const exp2 = Math.exp(gamma2 * dt);
             const c1 = (v0 - gamma2 * x0) / (gamma1 - gamma2);
             const c2 = x0 - c1;
-            x_t = c1 * exp1 + c2 * exp2;
-            v_t = c1 * gamma1 * exp1 + c2 * gamma2 * exp2;
+            xT = c1 * exp1 + c2 * exp2;
+            vT = c1 * gamma1 * exp1 + c2 * gamma2 * exp2;
         }
         else {
             const exp = Math.exp(-omega0 * dt);
-            x_t = exp * (x0 + (v0 + omega0 * x0) * dt);
-            v_t = exp * (v0 - omega0 * (v0 + omega0 * x0) * dt);
+            xT = exp * (x0 + (v0 + omega0 * x0) * dt);
+            vT = exp * (v0 - omega0 * (v0 + omega0 * x0) * dt);
         }
-        this.value = x_t + this.target;
-        this.velocity = v_t;
+        this.value = xT + this.target;
+        this.velocity = vT;
         if (!Number.isFinite(this.value)) {
             this.value = this.target;
             this.velocity = 0;

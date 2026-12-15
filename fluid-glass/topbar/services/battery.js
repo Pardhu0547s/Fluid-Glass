@@ -56,16 +56,16 @@ export const BatteryService = GObject.registerClass({
         const level = Math.min(100,
             10 * Math.floor((proxy.Percentage ?? 0) / 10));
         switch (proxy.State) {
-        case 1:
-            return level === 100
+            case 1:
+                return level === 100
                 ? 'battery-level-100-charged-symbolic'
                 : `battery-level-${level}-charging-symbolic`;
-        case 4:
-            return 'battery-level-100-charged-symbolic';
-        case 5:
-            return `battery-level-${level}-plugged-in-symbolic`;
-        default:
-            return `battery-level-${level}-symbolic`;
+            case 4:
+                return 'battery-level-100-charged-symbolic';
+            case 5:
+                return `battery-level-${level}-plugged-in-symbolic`;
+            default:
+                return `battery-level-${level}-symbolic`;
         }
     }
 
@@ -80,31 +80,31 @@ export const BatteryService = GObject.registerClass({
 
     get statusText() {
         switch (this._proxy?.State ?? 0) {
-        case 1:
-            return _('Charging');
-        case 2:
-            return _('On Battery');
-        case 3:
-            return _('Empty');
-        case 4:
-            return _('Fully Charged');
-        case 5:
-            return _('Not Charging');
-        case 6:
-            return _('On Battery');
-        default:
-            return _('Battery');
+            case 1:
+                return _('Charging');
+            case 2:
+                return _('On Battery');
+            case 3:
+                return _('Empty');
+            case 4:
+                return _('Fully Charged');
+            case 5:
+                return _('Not Charging');
+            case 6:
+                return _('On Battery');
+            default:
+                return _('Battery');
         }
     }
 
     get powerSourceText() {
         switch (this._proxy?.State ?? 0) {
-        case 1:
-        case 4:
-        case 5:
-            return _('Power Adapter');
-        default:
-            return _('Battery');
+            case 1:
+            case 4:
+            case 5:
+                return _('Power Adapter');
+            default:
+                return _('Battery');
         }
     }
 

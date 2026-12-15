@@ -100,9 +100,9 @@ export class MenuManager extends MenuGlass {
     _menuRoot = null;
 
     constructor(extensionPath, settings, logger, panelButton = Main.panel.statusArea.dateMenu, ownsAccentCss = true, _enableKey = 'enable-menu-glass',
-    _keyPrefix = 'menu',
-    _label = 'menu', _ownsSettingsNamespace = true,
-    _motionKey = null) {
+        _keyPrefix = 'menu',
+        _label = 'menu', _ownsSettingsNamespace = true,
+        _motionKey = null) {
         super();
         this._enableKey = _enableKey;
         this._keyPrefix = _keyPrefix;
@@ -1132,39 +1132,39 @@ export class MenuManager extends MenuGlass {
         this._contrastSampler
             .chooseColorsForActors(targets, this._adaptiveConfig, this.menu?.actor, () => this.glass?.paintCount ?? NaN, () => this.glass ? [this.glass] : [])
             .then(colorMap => {
-            for (const actor of gone)
-                colorMap.delete(actor);
-            if (!this._isEffectActive || this._actorDestroyed)
-                return;
-            if (placeholder) {
-                this._sharedColor = colorMap.get(placeholder) ?? null;
-                if (this._sharedColor !== null) {
+                for (const actor of gone)
+                    colorMap.delete(actor);
+                if (!this._isEffectActive || this._actorDestroyed)
+                    return;
+                if (placeholder) {
+                    this._sharedColor = colorMap.get(placeholder) ?? null;
+                    if (this._sharedColor !== null) {
+                        this._awaitingOpenColors = false;
+                        this._syncSurfaceContrastClass(this._sharedColor);
+                        this._colorNewText();
+                    }
+                    return;
+                }
+                this._applyAdaptiveColorMap(colorMap, skipAnimations);
+                if (colorMap.size > 0) {
                     this._awaitingOpenColors = false;
-                    this._syncSurfaceContrastClass(this._sharedColor);
-                    this._colorNewText();
+                    if (!this._adaptiveConfig.samplePerElement) {
+                        this._sharedColor = colorMap.values().next().value ?? null;
+                        this._syncSurfaceContrastClass(this._sharedColor);
+                    }
                 }
-                return;
-            }
-            this._applyAdaptiveColorMap(colorMap, skipAnimations);
-            if (colorMap.size > 0) {
-                this._awaitingOpenColors = false;
-                if (!this._adaptiveConfig.samplePerElement) {
-                    this._sharedColor = colorMap.values().next().value ?? null;
-                    this._syncSurfaceContrastClass(this._sharedColor);
-                }
-            }
-        })
+            })
             .catch(e => {
-            this._logger.error(`[Fluid Glass] Menu adaptive color update failed: ${e}`);
-        })
+                this._logger.error(`[Fluid Glass] Menu adaptive color update failed: ${e}`);
+            })
             .finally(() => {
-            unwatch();
-            this._adaptiveInFlight = false;
-            if (this._newTextPending) {
-                this._newTextPending = false;
-                this._queueNewTextColors();
-            }
-        });
+                unwatch();
+                this._adaptiveInFlight = false;
+                if (this._newTextPending) {
+                    this._newTextPending = false;
+                    this._queueNewTextColors();
+                }
+            });
     }
 
     _animateActorColor(actor, targetHexColor, isInsensitive, durationMs = 380, skipAnimations = false, batchStart) {

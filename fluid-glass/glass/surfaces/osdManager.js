@@ -346,8 +346,8 @@ export class OsdManager {
         let visualY = absY;
         let bgW = visualW + (this._glassExpand * 2) + (SHADER_PADDING * 2);
         let bgH = visualH + (this._glassExpand * 2) + (SHADER_PADDING * 2);
-        let bgX_abs = visualX - this._glassExpand - SHADER_PADDING;
-        let bgY_abs = visualY - this._glassExpand - SHADER_PADDING;
+        let bgXAbs = visualX - this._glassExpand - SHADER_PADDING;
+        let bgYAbs = visualY - this._glassExpand - SHADER_PADDING;
         let monitorIndex = Main.layoutManager.findIndexForActor(state.osdWindow);
         if (monitorIndex < 0)
             monitorIndex = Main.layoutManager.primaryIndex;
@@ -356,10 +356,10 @@ export class OsdManager {
         let monitorY = monitor?.y ?? 0;
         let screenW = Math.max(1, monitor?.width ?? 1);
         let screenH = Math.max(1, monitor?.height ?? 1);
-        let localBgX = bgX_abs - monitorX;
-        let localBgY = bgY_abs - monitorY;
+        let localBgX = bgXAbs - monitorX;
+        let localBgY = bgYAbs - monitorY;
         if (state._lastBgW !== bgW || state._lastBgH !== bgH ||
-            state._lastBgX !== bgX_abs || state._lastBgY !== bgY_abs ||
+            state._lastBgX !== bgXAbs || state._lastBgY !== bgYAbs ||
             state._lastScreenW !== screenW || state._lastScreenH !== screenH) {
             glass.remove_transition('size');
             glass.remove_transition('position');
@@ -375,8 +375,8 @@ export class OsdManager {
             glass.setGlassGeometry(localBgX, localBgY, bgW, bgH);
             state._lastBgW = bgW;
             state._lastBgH = bgH;
-            state._lastBgX = bgX_abs;
-            state._lastBgY = bgY_abs;
+            state._lastBgX = bgXAbs;
+            state._lastBgY = bgYAbs;
             state._lastScreenW = screenW;
             state._lastScreenH = screenH;
         }
@@ -519,14 +519,14 @@ export class OsdManager {
         this._contrastSampler
             .chooseColorsForActors(targets, this._adaptiveConfig, null, () => this._osdStates.reduce((sum, st) => sum + (st.glass?.paintCount ?? NaN), 0), () => this._osdStates.flatMap((st) => st.glass ? [st.glass] : []))
             .then(colorMap => {
-            this._applyAdaptiveColorMap(colorMap, isFirst);
-        })
+                this._applyAdaptiveColorMap(colorMap, isFirst);
+            })
             .catch(e => {
-            this._logger.error(`[Fluid Glass] OSD adaptive color update failed: ${e}`);
-        })
+                this._logger.error(`[Fluid Glass] OSD adaptive color update failed: ${e}`);
+            })
             .finally(() => {
-            this._adaptiveInFlight = false;
-        });
+                this._adaptiveInFlight = false;
+            });
     }
 
     _animateActorColor(actor, targetHexColor, durationMs = 380, skipAnimations = false, batchStart) {

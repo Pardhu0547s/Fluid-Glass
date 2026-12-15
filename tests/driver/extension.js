@@ -88,16 +88,16 @@ function altValue(schemaKey, current) {
     }
     const cur = current.recursiveUnpack();
     switch (type) {
-    case 'b': return new GLib.Variant('b', !cur);
-    case 'i': case 'u': case 'x': case 't': case 'n': case 'q': case 'y':
-        return new GLib.Variant(type, cur === 0 ? 1 : 0);
-    case 'd': return new GLib.Variant('d', cur === 0 ? 0.5 : cur / 2);
-    case 's':
-        if (/^#[0-9a-f]{6,8}$/i.test(cur))
-            return new GLib.Variant('s', '#336699');
-        return null; // free-form strings are often JSON/state; leave them
-    case 'as': return new GLib.Variant('as', []);
-    default: return null;
+        case 'b': return new GLib.Variant('b', !cur);
+        case 'i': case 'u': case 'x': case 't': case 'n': case 'q': case 'y':
+            return new GLib.Variant(type, cur === 0 ? 1 : 0);
+        case 'd': return new GLib.Variant('d', cur === 0 ? 0.5 : cur / 2);
+        case 's':
+            if (/^#[0-9a-f]{6,8}$/i.test(cur))
+                return new GLib.Variant('s', '#336699');
+            return null; // free-form strings are often JSON/state; leave them
+        case 'as': return new GLib.Variant('as', []);
+        default: return null;
     }
 }
 

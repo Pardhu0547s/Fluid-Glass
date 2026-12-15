@@ -2,6 +2,7 @@
 // GNOME Shell provide. Run with `npx eslint fluid-glass tests` (tests/run-all.sh does).
 import js from '@eslint/js';
 import globals from 'globals';
+import stylistic from '@stylistic/eslint-plugin';
 
 const gjs = {
     ARGV: 'readonly',
@@ -31,7 +32,13 @@ export default [
             sourceType: 'module',
             globals: {...globals.es2024, ...gjs},
         },
+        plugins: {'@stylistic': stylistic},
         rules: {
+            // One indentation everywhere (TD-14): 4 spaces, case labels indented.
+            '@stylistic/indent': ['error', 4, {SwitchCase: 1, ignoredNodes: ['ConditionalExpression']}],
+            // camelCase for variables and functions (TD-14); property names stay
+            // free, since many come from GSettings keys or GNOME APIs.
+            camelcase: ['error', {properties: 'never', ignoreDestructuring: false, ignoreImports: false}],
             // Unused parameters are normal (signal handlers); unused variables
             // starting with _ are deliberate.
             'no-unused-vars': ['error', {args: 'none', varsIgnorePattern: '^_', caughtErrors: 'none'}],

@@ -544,7 +544,7 @@ export class IconMaps {
         if (!map) {
             map = this._load(path);
             map.then(textures => this._loaded.set(path, textures),
-            () => this._maps.delete(path));
+                () => this._maps.delete(path));
             this._maps.set(path, map);
         }
         return map;

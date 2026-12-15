@@ -864,27 +864,27 @@ export class FluidGlassNotificationCenter {
     _newWidget(id, size) {
         const close = () => this.close();
         switch (id) {
-        case 'calendar':
-            return new CalendarWidget(size, close);
-        case 'upnext':
-            return new UpNextWidget(size, close);
-        case 'screentime':
-            return new ScreenTimeWidget(size, close);
-        case 'system':
-            return new SystemWidget(size, close);
-        case 'weather':
-            return new WeatherWidget(size, close, {
-                settings: this._settings,
-                openPreferences: () => this._extension?.openPreferences(),
-            });
-        case 'battery':
-            return new BatteryWidget(size, close);
-        case 'media':
-            return new MediaWidget(size);
-        case 'clock':
-            return new ClockWidget(size, close);
-        default:
-            return null;
+            case 'calendar':
+                return new CalendarWidget(size, close);
+            case 'upnext':
+                return new UpNextWidget(size, close);
+            case 'screentime':
+                return new ScreenTimeWidget(size, close);
+            case 'system':
+                return new SystemWidget(size, close);
+            case 'weather':
+                return new WeatherWidget(size, close, {
+                    settings: this._settings,
+                    openPreferences: () => this._extension?.openPreferences(),
+                });
+            case 'battery':
+                return new BatteryWidget(size, close);
+            case 'media':
+                return new MediaWidget(size);
+            case 'clock':
+                return new ClockWidget(size, close);
+            default:
+                return null;
         }
     }
 

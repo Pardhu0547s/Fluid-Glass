@@ -51,8 +51,8 @@ export class TopBarManager {
     _savedQuickSettingsAlignment = 0;
 
     constructor(_path, _settings, _logger,
-    _panel = Main.panel, _panelBox = Main.layoutManager.panelBox,
-    _owner = 'top-bar') {
+        _panel = Main.panel, _panelBox = Main.layoutManager.panelBox,
+        _owner = 'top-bar') {
         this._path = _path;
         this._settings = _settings;
         this._logger = _logger;

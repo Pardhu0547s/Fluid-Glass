@@ -1019,12 +1019,12 @@ export class AdaptiveTextColor {
         const glasses = () => this._glasses().filter(g => g.mapped);
         this._sampler.chooseColorsForActors(targets, this._config, null, () => glasses().reduce((sum, g) => sum + (g.paintCount ?? NaN), 0), glasses)
             .then(colors => {
-            if (!this._active)
-                return;
-            const batch = GLib.get_monotonic_time();
-            for (const [actor, color] of colors)
-                this._apply(actor, color, skip, batch);
-        })
+                if (!this._active)
+                    return;
+                const batch = GLib.get_monotonic_time();
+                for (const [actor, color] of colors)
+                    this._apply(actor, color, skip, batch);
+            })
             .catch(e => this._logger.error(`[Fluid Glass] ${this._label} text color update failed: ${e}`))
             .finally(() => { this._inFlight = false; });
     }
@@ -1035,12 +1035,12 @@ export class AdaptiveTextColor {
         this._pending++;
         this._sampler.chooseColorFor(rect, this._config, this._glasses())
             .then(color => {
-            if (!this._active || !color)
-                return;
-            const batch = GLib.get_monotonic_time();
-            for (const root of this._roots())
-                this._apply(root, color, true, batch);
-        })
+                if (!this._active || !color)
+                    return;
+                const batch = GLib.get_monotonic_time();
+                for (const root of this._roots())
+                    this._apply(root, color, true, batch);
+            })
             .catch(e => this._logger.error(`[Fluid Glass] ${this._label} text color update failed: ${e}`))
             .finally(() => { this._pending--; });
     }
