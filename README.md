@@ -1,11 +1,11 @@
-# Fluid Glass for Linux <img src="screenshots/fluid-glass-icon.png" alt="Fluid Glass" width="32" height="32" align="absmiddle" />
+# Fluid Glass for Linux <img src="docs/screenshots/fluid-glass-icon.png" alt="Fluid Glass" width="32" height="32" align="absmiddle" />
 
 A unified **Liquid Glass** desktop suite for GNOME:
 1. **Fluid Glass Unified Extension (`fluid-glass@pardhu0547s.github.io`)**: Combines a macOS-style Top Bar, floating multi-tile Control Center, Notification Center widgets, floating Applications LaunchWindow, real-time GLSL Liquid Glass Shaders (physical refraction, chromatic dispersion & multi-pass Kawase blur), GDM Login Screen sync, and an animated magnification Dock.
 2. **Fluid Glass GTK, Legacy & Shell Themes**: Translucent glass styling with specular highlights, rim reflections, and soft ambient shadows across GTK4 / Libadwaita, GTK3, GTK2, Flatpak, and GNOME Shell.
 3. **MacTahoe Icon Theme**: Bundled icon theme (`MacTahoe`, `MacTahoe-dark`, `MacTahoe-light`) automatically installed and synced across modern and legacy applications.
 
-![Desktop, Top Bar and Liquid Glass Dock](screenshots/desktop-dock-and-topbar.jpg)
+![Desktop, Top Bar and Liquid Glass Dock](docs/screenshots/desktop-dock-and-topbar.jpg)
 
 ---
 
@@ -15,27 +15,27 @@ A unified **Liquid Glass** desktop suite for GNOME:
 
 | Applications LaunchWindow | Overview App Grid |
 | :---: | :---: |
-| ![Applications LaunchWindow](screenshots/applications-launchwindow.jpg) | ![Overview App Grid](screenshots/overview-app-grid.jpg) |
+| ![Applications LaunchWindow](docs/screenshots/applications-launchwindow.jpg) | ![Overview App Grid](docs/screenshots/overview-app-grid.jpg) |
 
 ### Calendar & Notifications
 
-![Calendar and Notifications](screenshots/calendar-and-notifications.jpg)
+![Calendar and Notifications](docs/screenshots/calendar-and-notifications.jpg)
 
 ### Control Center & Notification Center Widgets
 
 | Control Center | Edit Controls | Notification Center Widgets | Edit Widgets |
 | :---: | :---: | :---: | :---: |
-| ![Control Center](screenshots/control-center.jpg) | ![Control Center Edit Controls](screenshots/control-center-edit-controls.jpg) | ![Notification Center Widgets](screenshots/notification-center-widgets.jpg) | ![Notification Center Edit Widgets](screenshots/notification-center-edit-widgets.jpg) |
+| ![Control Center](docs/screenshots/control-center.jpg) | ![Control Center Edit Controls](docs/screenshots/control-center-edit-controls.jpg) | ![Notification Center Widgets](docs/screenshots/notification-center-widgets.jpg) | ![Notification Center Edit Widgets](docs/screenshots/notification-center-edit-widgets.jpg) |
 
 ### System Menu & Top-Bar Service Menus
 
 | System Menu | Wi-Fi Menu |
 | :---: | :---: |
-| ![System Menu](screenshots/system-menu.jpg) | ![Wi-Fi Menu](screenshots/wifi-menu.jpg) |
+| ![System Menu](docs/screenshots/system-menu.jpg) | ![Wi-Fi Menu](docs/screenshots/wifi-menu.jpg) |
 
 | Bluetooth Menu | Battery & Power Mode Menu |
 | :---: | :---: |
-| ![Bluetooth Menu](screenshots/bluetooth-menu.jpg) | ![Battery Menu](screenshots/battery-menu.jpg) |
+| ![Bluetooth Menu](docs/screenshots/bluetooth-menu.jpg) | ![Battery Menu](docs/screenshots/battery-menu.jpg) |
 
 ---
 
@@ -120,7 +120,7 @@ tests/run-all.sh            # every check, including headless GNOME Shell runs (
 tests/run-all.sh --quick    # without the GNOME Shell runs (what CI runs)
 ```
 
-The full run needs `gnome-shell` 51, `gjs`, `node`, `dbus-run-session` and Python Pillow (`python3-pil`) for the contrast report. CI (`.github/workflows/tests.yml`) runs the quick checks on every push and pull request. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for how the project is put together, and [`CHANGELOG.md`](CHANGELOG.md) for what changed.
+The full run needs `gnome-shell` 51, `gjs`, `node`, `dbus-run-session` and Python Pillow (`python3-pil`) for the contrast report. CI (`.github/workflows/tests.yml`) runs the quick checks on every push and pull request. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for how the project is put together, and [`CHANGELOG.md`](CHANGELOG.md) for what changed.
 
 ---
 
