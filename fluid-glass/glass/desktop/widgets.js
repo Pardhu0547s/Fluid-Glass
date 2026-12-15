@@ -18,6 +18,7 @@ import { ContentLens } from '../rendering/pipelines.js';
 import { SHADER_PADDING } from '../actors.js';
 import { MPRIS_PREFIX, MPRIS_PATH, PLAYER_IFACE } from '../../core/dbusNames.js';
 import { PROJECT_URL, USER_AGENT } from '../../core/identity.js';
+import { reportError } from '../../core/report.js';
 const SHADOW_MARGIN = 40;
 const CLICK_SLOP = 6;
 export const PREFERRED_MIN_CONTRAST = 3;
@@ -847,8 +848,8 @@ export class MediaWidget extends GlassCard {
 let Gst = null;
 try {
     Gst = (await import('gi://Gst?version=1.0')).default;
-}
-catch {
+} catch (e) {
+    reportError('glass/desktop/widgets.js:848', e);
 }
 const RATE = 48000;
 const BANDS = 256;

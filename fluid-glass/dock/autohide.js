@@ -2,6 +2,7 @@ import Meta from 'gi://Meta';
 
 import { DockPosition } from './dock.js';
 import { isInRect, isOverlapRect } from './utils.js';
+import { reportError } from '../core/report.js';
 
 const DEBOUNCE_HIDE_TIMEOUT = 120;
 const PRESSURE_SENSE_DISTANCE = 40;
@@ -160,7 +161,8 @@ export let AutoHide = class {
         window.disconnectObject(this);
         window._tracked = false;
       }
-    } catch (err) {
+    } catch (e) {
+        reportError('dock/autohide.js:158', e);
     }
   }
 

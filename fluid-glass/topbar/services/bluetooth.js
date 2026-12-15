@@ -5,6 +5,7 @@ import GObject from 'gi://GObject';
 
 import {_} from '../i18n.js';
 import { RFKILL_NAME, RFKILL_PATH } from '../../core/dbusNames.js';
+import { reportError } from '../../core/report.js';
 
 const RFKILL_XML = `
 <node><interface name="${RFKILL_NAME}">
@@ -16,7 +17,9 @@ const RfkillProxy = Gio.DBusProxy.makeProxyWrapper(RFKILL_XML);
 
 try {
     Gio._promisify(GnomeBluetooth.Client.prototype, 'connect_service');
-} catch (_e) {}
+} catch (e) {
+    reportError('topbar/services/bluetooth.js:17', e);
+}
 
 export const BluetoothService = GObject.registerClass({
     GTypeName: 'FluidGlass_BluetoothService',
@@ -88,7 +91,9 @@ export const BluetoothService = GObject.registerClass({
             for (const id of ids) {
                 try {
                     device.disconnect(id);
-                } catch (_e) {}
+                } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
             }
             this._deviceSignals.delete(device);
         }
@@ -99,7 +104,9 @@ export const BluetoothService = GObject.registerClass({
             for (const id of ids) {
                 try {
                     device.disconnect(id);
-                } catch (_e) {}
+                } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
             }
         }
         this._deviceSignals.clear();
@@ -208,7 +215,9 @@ export const BluetoothService = GObject.registerClass({
             for (const id of this._clientSignals) {
                 try {
                     this._client.disconnect(id);
-                } catch (_e) {}
+                } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
             }
             this._clientSignals = [];
         }
@@ -216,7 +225,9 @@ export const BluetoothService = GObject.registerClass({
         if (this._rfkill && this._rfkillId) {
             try {
                 this._rfkill.disconnect(this._rfkillId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._rfkillId = 0;
         }
         this._rfkill = null;

@@ -1,6 +1,7 @@
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import { reportError } from '../../core/report.js';
 
 export const Roles = Object.freeze({
     ACTIVITIES: 'activities',
@@ -103,7 +104,8 @@ export const PanelAdapter = {
         try {
             this.dateMenu?.menu?.close({animate: false});
             this.dateMenu?.menu?.actor?.hide();
-        } catch (_e) {
+        } catch (e) {
+            reportError('topbar/compat/panelAdapter.js:103', e);
         }
     },
 
@@ -116,6 +118,7 @@ export const PanelAdapter = {
         try {
             Main.panel?.menuManager?.activeMenu?.close();
         } catch (_e) {
+            // Expected: the object may already be gone.
         }
     },
 
@@ -183,7 +186,8 @@ export const PanelAdapter = {
                 indicator._syncIndicatorsVisible();
             else
                 indicator.visible = indicator.get_children().some(c => c.visible);
-        } catch (_e) {
+        } catch (e) {
+            reportError('topbar/compat/panelAdapter.js:181', e);
         }
     },
 

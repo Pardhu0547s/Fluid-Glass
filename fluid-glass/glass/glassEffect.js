@@ -14,6 +14,7 @@ import {
 } from './actors.js';
 export { SHADER_PADDING } from './actors.js';
 import { SHADER_PADDING } from './actors.js';
+import { reportError } from '../core/report.js';
 
 
 let _defaultExtensionPath = null;
@@ -167,7 +168,9 @@ export class GlassHandle {
             if (source && id) {
                 try {
                     source.disconnect(id);
-                } catch (_e) {}
+                } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
             }
         }
         this._signals = [];
@@ -181,7 +184,9 @@ export class GlassHandle {
                         parent.remove_child(this.glass);
                     this.glass.destroy();
                 }
-            } catch (_e) {}
+            } catch (e) {
+                reportError('glass/glassEffect.js:176', e);
+            }
             this.glass = null;
         }
     }

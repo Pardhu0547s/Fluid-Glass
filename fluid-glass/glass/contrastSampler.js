@@ -10,6 +10,7 @@ import { utilsLog } from './logger.js';
 import { createTarget } from './rendering/backdropGlass.js';
 import { coglContext, paintStageToContent } from './shellVersion.js';
 import { adaptiveColorTweener, hexToRgb, resolveCrossFade } from './animation.js';
+import { reportError } from '../core/report.js';
 
 const DARK_BG_MAX_LUMA = 0.13;
 // Where light (#f5f5f7) and dark (#1d1d1f) text read equally well: below it
@@ -107,7 +108,8 @@ class _ContrastEventHub {
         for (const fn of [...this._listeners]) {
             try {
                 fn(reason);
-            } catch (_e) {
+            } catch (e) {
+                reportError('glass/contrastSampler.js:108', e);
             }
         }
     }
@@ -151,6 +153,7 @@ class _ContrastEventHub {
                 try {
                     this._focusWin.disconnect(id);
                 } catch (_e) {
+                    // Expected: the object may already be gone.
                 }
             }
         }

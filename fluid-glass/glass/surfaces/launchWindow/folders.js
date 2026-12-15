@@ -6,6 +6,7 @@ import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import {APP_FOLDER_CHILD_SCHEMA, listsIntersect, getAppCategories} from './appFolders.js';
+import { reportError } from '../../../core/report.js';
 
 export const FoldersMethods = {
 
@@ -32,7 +33,9 @@ export const FoldersMethods = {
                 const categories = fSettings.get_strv('categories') || [];
                 const excluded = fSettings.get_strv('excluded-apps') || [];
                 result.push({ id, name, rawName: fSettings.get_string('name') || id, translate, settings: fSettings, apps, categories, excluded });
-            } catch (_e) {}
+            } catch (e) {
+                reportError('glass/surfaces/launchWindow/folders.js:19', e);
+            }
         }
         return result;
     },
@@ -302,7 +305,9 @@ export const FoldersMethods = {
             const children = (this._folderSettings.get_strv('folder-children') || [])
                 .filter(id => id !== folder.id);
             this._folderSettings.set_strv('folder-children', children);
-        } catch (_e) {}
+        } catch (e) {
+            reportError('glass/surfaces/launchWindow/folders.js:298', e);
+        }
 
         if (this._activeCategory === folder.id)
             this._activeCategory = '__all__';

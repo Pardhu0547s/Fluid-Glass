@@ -282,7 +282,9 @@ export const DockTooltip = GObject.registerClass(
                 return;
             this._destroyed = true;
             this._shown = false;
-            try { this.remove_all_transitions(); } catch (_e) {}
+            try { this.remove_all_transitions(); } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._adaptive?.destroy();
             this._adaptive = null;
             this._glassHandle?.destroy();

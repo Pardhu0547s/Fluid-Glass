@@ -8,6 +8,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SwipeTracker from 'resource:///org/gnome/shell/ui/swipeTracker.js';
 import { verticalBoxParams } from '../../shellVersion.js';
+import { reportError } from '../../../core/report.js';
 
 const PAGE_EASE_MS = 240;
 
@@ -20,7 +21,9 @@ export const GridMethods = {
         if (this._pageSwipeTracker) {
             try {
                 this._pageSwipeTracker.destroy();
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._pageSwipeTracker = null;
         }
     },
@@ -562,7 +565,9 @@ export const GridMethods = {
         if (this._grab) {
             try {
                 Main.popModal(this._grab);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._grab = null;
         }
 
@@ -581,7 +586,9 @@ export const GridMethods = {
                     app.activate();
                 }
             }
-        } catch (_e) {}
+        } catch (e) {
+            reportError('glass/surfaces/launchWindow/grid.js:569', e);
+        }
 
         this.close();
     },

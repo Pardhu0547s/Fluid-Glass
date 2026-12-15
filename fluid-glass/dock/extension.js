@@ -21,6 +21,7 @@ import {
 } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { schemaId, SettingsKeys } from './settings/keys.js';
+import { reportError } from '../core/report.js';
 
 const SERVICES_UPDATE_INTERVAL = 2500;
 
@@ -164,7 +165,9 @@ export default class FluidGlassDockExt extends Extension {
   _notifyOverviewLayout() {
     try {
       this._getOverviewControlsLayout()?.layout_changed?.();
-    } catch (_e) {}
+    } catch (e) {
+        reportError('dock/extension.js:165', e);
+    }
   }
 
   _patchOverviewLayout() {
@@ -221,7 +224,9 @@ export default class FluidGlassDockExt extends Extension {
         glassExpand =
           (ext.getGlassSettings?.()?.get_int('dock-glass-expand') ?? 0) *
           scaleFactor;
-      } catch (_e) {}
+      } catch (e) {
+          reportError('dock/extension.js:220', e);
+      }
       const restingDockSpan = Math.ceil(
         iconSlot + pad + edgeDist + glassExpand + 10 * scaleFactor
       );
@@ -275,7 +280,9 @@ export default class FluidGlassDockExt extends Extension {
         this._origComputeWorkspacesBox;
       try {
         this._patchedControlsLayout.layout_changed?.();
-      } catch (_e) {}
+      } catch (e) {
+          reportError('dock/extension.js:276', e);
+      }
     }
     this._patchedControlsLayout = null;
     this._origComputeWorkspacesBox = null;
@@ -288,7 +295,9 @@ export default class FluidGlassDockExt extends Extension {
       if (!this.uuid) {
         this._customUuid = GLib.get_user_name();
       }
-    } catch (_e) {}
+    } catch (e) {
+        reportError('dock/extension.js:287', e);
+    }
 
     this._timer = new Timer('loop timer');
     this._timer.initialize(3500);

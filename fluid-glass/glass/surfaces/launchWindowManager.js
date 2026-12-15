@@ -864,7 +864,9 @@ export class LaunchWindow {
         if (this._grab) {
             try {
                 Main.popModal(this._grab);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._grab = null;
         }
 
@@ -903,7 +905,9 @@ export class LaunchWindow {
         if (this._closeSwipeTracker) {
             try {
                 this._closeSwipeTracker.destroy();
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._closeSwipeTracker = null;
         }
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
@@ -913,7 +917,9 @@ export class LaunchWindow {
         if (this._grab) {
             try {
                 Main.popModal(this._grab);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._grab = null;
         }
 
@@ -946,14 +952,18 @@ export class LaunchWindow {
         if (this._appSysId) {
             try {
                 Shell.AppSystem.get_default()?.disconnect(this._appSysId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._appSysId = 0;
         }
 
         if (this._folderSettings && this._folderSettingsId) {
             try {
                 this._folderSettings.disconnect(this._folderSettingsId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._folderSettingsId = 0;
         }
         this._folderSettings = null;
@@ -961,7 +971,9 @@ export class LaunchWindow {
         for (const id of this._settingsIds) {
             try {
                 this._settings.disconnect(id);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         this._settingsIds = [];
 

@@ -15,6 +15,7 @@ import {PanelController} from './topbar/panelController.js';
 import {GlassEngine} from './glass/engine.js';
 import FluidGlassDockExt from './dock/extension.js';
 import {initGlassResources} from './glass/glassEffect.js';
+import {reportError} from './core/report.js';
 import {isGreeterProcess} from './core/distroColors.js';
 import {
     GreeterSyncWatcher,
@@ -63,7 +64,9 @@ function memorySettings(base) {
         for (const key of schema.list_keys() ?? []) {
             try {
                 mem.set_value(key, base.get_value(key));
-            } catch (_e) {}
+            } catch (e) {
+                reportError(`login screen setting ${key}`, e);
+            }
         }
         return mem;
     } catch (_e) {

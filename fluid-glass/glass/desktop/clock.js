@@ -11,6 +11,7 @@ import { connectClicks, PREFERRED_MIN_CONTRAST } from './widgets.js';
 import { FIELD_RANGE, DigitsMaker } from './glassText.js';
 import { coglContext } from '../shellVersion.js';
 import { WorkerProcess } from '../workers/workerProcess.js';
+import { reportError } from '../../core/report.js';
 const SHADOW_REACH = 40;
 const FONT_DELAY_MS = 120;
 const DATE_GAP = 6;
@@ -367,8 +368,8 @@ export class DigitsSource {
             file.delete_async(GLib.PRIORITY_DEFAULT, null, (_f, res) => {
                 try {
                     file.delete_finish(res);
-                }
-                catch {
+                } catch (e) {
+                    reportError('glass/desktop/clock.js:368', e);
                 }
             });
         }

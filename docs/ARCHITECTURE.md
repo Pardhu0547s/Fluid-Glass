@@ -64,6 +64,17 @@ Outside the extension:
 
 Names follow [`NAMING.md`](NAMING.md).
 
+## Errors and logging
+
+| Use | When |
+|---|---|
+| `reportError(where, error)` (`core/report.js`) | A failure that should not happen; logs a warning once per place, so a failing frame loop cannot flood the log |
+| `logError(error, what)` (GJS) | A failure the user should see in the log every time |
+| `Logger` (`glass/logger.js`) | Detailed diagnostics, only when the `output-logs` setting is on |
+| an empty `catch` with a comment | Only cleanup of something that may already be gone; the comment says so |
+
+Nothing else writes to the log during normal use.
+
 ## Tests
 
 ```bash

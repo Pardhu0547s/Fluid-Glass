@@ -7,6 +7,7 @@ import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 
 import {_} from '../i18n.js';
 import {bundledIcon} from '../icons.js';
+import { reportError } from '../../core/report.js';
 
 export const CCTile = GObject.registerClass({
     GTypeName: 'FluidGlass_CCTile',
@@ -261,7 +262,8 @@ class CCMediaCard extends St.BoxLayout {
                     );
                     this._artwork.visible = false;
                     return;
-                } catch (_e) {
+                } catch (e) {
+                    reportError('topbar/widgets/ccTile.js:256', e);
                 }
             }
             this._artBin.set_style(null);

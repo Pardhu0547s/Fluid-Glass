@@ -92,6 +92,7 @@ export const ExtensionAdapters = GObject.registerClass({
             try {
                 Main.extensionManager?.disconnect(this._managerId);
             } catch (_e) {
+                // Expected: the object may already be gone.
             }
             this._managerId = 0;
         }
@@ -197,6 +198,7 @@ export const ExtensionAdapters = GObject.registerClass({
             try {
                 record.settings.disconnect(id);
             } catch (_e) {
+                // Expected: the object may already be gone.
             }
         }
         record.ids = [];

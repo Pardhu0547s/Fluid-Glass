@@ -6,6 +6,7 @@ import {
     isGreeterProcess,
     readGreeterPrefs,
 } from '../core/distroColors.js';
+import { reportError } from '../core/report.js';
 
 const SYSTEM_EXT_DIR = '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io';
 
@@ -46,7 +47,9 @@ function dumpSchemaValues(settings, excluded = null) {
             const val = settings.get_value(key);
             if (val)
                 out[key] = val.print(true);
-        } catch (_e) {}
+        } catch (e) {
+            reportError('login/greeterSync.js:45', e);
+        }
     }
     return out;
 }
@@ -71,7 +74,9 @@ function applySchemaValues(settings, dumped, overrides = null) {
             const cur = settings.get_value(key);
             if (!cur || !cur.equal(parsed))
                 settings.set_value(key, parsed);
-        } catch (_e) {}
+        } catch (e) {
+            reportError('login/greeterSync.js:61', e);
+        }
     }
 }
 
@@ -97,7 +102,9 @@ function collectIconThemeChain(startTheme) {
             const inheritsRaw = kf.get_string('Icon Theme', 'Inherits') || '';
             for (const parent of inheritsRaw.split(','))
                 visit(parent);
-        } catch (_e) {}
+        } catch (e) {
+            reportError('login/greeterSync.js:94', e);
+        }
     };
 
     visit(startTheme);
@@ -174,7 +181,9 @@ function mirrorAssetIfWritable(srcPath, destPrefix, defaultExt) {
             GLib.chmod(destPath, 0o644);
             return destPath;
         }
-    } catch (_e) {}
+    } catch (e) {
+        reportError('login/greeterSync.js:166', e);
+    }
     return null;
 }
 
@@ -184,7 +193,9 @@ function lookupOptionalSettings(schemaId) {
         const schema = source?.lookup(schemaId, true);
         if (schema)
             return new Gio.Settings({settings_schema: schema});
-    } catch (_e) {}
+    } catch (e) {
+        reportError('login/greeterSync.js:182', e);
+    }
     return null;
 }
 
@@ -195,14 +206,18 @@ function readUserShellTheme(iface) {
             const name = (userTheme.get_string('name') || '').trim();
             if (name)
                 return name;
-        } catch (_e) {}
+        } catch (e) {
+            reportError('login/greeterSync.js:194', e);
+        }
     }
     if (iface?.settings_schema?.has_key('gtk-theme')) {
         try {
             const gtk = (iface.get_string('gtk-theme') || '').trim();
             if (gtk.startsWith('Fluid-Glass'))
                 return gtk;
-        } catch (_e) {}
+        } catch (e) {
+            reportError('login/greeterSync.js:201', e);
+        }
     }
     const scheme = iface?.settings_schema?.has_key('color-scheme')
         ? iface.get_string('color-scheme')
@@ -225,7 +240,9 @@ function readUserWallpaperPath(preferDark) {
             const path = resolveLocalFileFromSetting(raw);
             if (path && GLib.file_test(path, GLib.FileTest.EXISTS))
                 return path;
-        } catch (_e) {}
+        } catch (e) {
+            reportError('login/greeterSync.js:223', e);
+        }
     }
     return null;
 }
@@ -281,7 +298,9 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
                 continue;
             try {
                 ifaceDump[key] = iface.get_value(key).print(true);
-            } catch (_e) {}
+            } catch (e) {
+                reportError('login/greeterSync.js:282', e);
+            }
         }
     }
 
@@ -317,7 +336,9 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
             GLib.file_set_contents(path, jsonText);
             GLib.chmod(path, 0o644);
             wroteAny = true;
-        } catch (_e) {}
+        } catch (e) {
+            reportError('login/greeterSync.js:313', e);
+        }
     }
     return wroteAny;
 }
@@ -367,7 +388,9 @@ export function resolveGreeterWallpaperStyle() {
         try {
             const uri = Gio.File.new_for_path(wpPath).get_uri();
             return `background-image: url('${uri}'); background-position: center; background-size: cover;`;
-        } catch (_e) {}
+        } catch (e) {
+            reportError('login/greeterSync.js:367', e);
+        }
     }
 
     try {
@@ -377,7 +400,9 @@ export function resolveGreeterWallpaperStyle() {
         );
         if (info)
             return "background-image: url('resource:///org/gnome/shell/theme/background'); background-position: center; background-size: cover;";
-    } catch (_e) {}
+    } catch (e) {
+        reportError('login/greeterSync.js:373', e);
+    }
     return null;
 }
 
@@ -455,7 +480,9 @@ export function applyGreeterPrefsInGdm({
 
         if (iconThemeChanged && typeof onIconsUpdated === 'function')
             onIconsUpdated();
-    } catch (_e) {}
+    } catch (e) {
+        reportError('login/greeterSync.js:411', e);
+    }
 
     return true;
 }
@@ -530,7 +557,9 @@ export class GreeterSyncWatcher {
         for (const [obj, id] of this._signals) {
             try {
                 obj.disconnect(id);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         this._signals = [];
         this._iface = null;

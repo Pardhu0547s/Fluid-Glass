@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import { reportError } from '../../core/report.js';
 
 const NAME = 'org.gnome.SettingsDaemon.Power';
 const PATH = '/org/gnome/SettingsDaemon/Power';
@@ -57,7 +58,8 @@ export const BrightnessService = GObject.registerClass({
                         'g-properties-changed', () => this.emit('changed'));
                     this.emit('changed');
                 });
-            } catch (_e) {
+            } catch (e) {
+                reportError('topbar/services/brightness.js:49', e);
             }
         }
     }

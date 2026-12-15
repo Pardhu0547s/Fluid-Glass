@@ -1,5 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import { reportError } from './report.js';
 
 const DISTRO_ACCENT_COLORS = {
     'fedora': '#007aff',
@@ -146,7 +147,9 @@ function getHostSystemAccentColor() {
                 }
             }
         }
-    } catch (_e) {}
+    } catch (e) {
+        reportError('core/distroColors.js:132', e);
+    }
 
     try {
         const id = (GLib.get_os_info('ID') || '').toLowerCase();
@@ -160,7 +163,9 @@ function getHostSystemAccentColor() {
             if (liked)
                 return liked;
         }
-    } catch (_e) {}
+    } catch (e) {
+        reportError('core/distroColors.js:151', e);
+    }
 
     return '#007aff';
 }
@@ -207,7 +212,9 @@ export function readGreeterPrefs() {
             const parsed = JSON.parse(new TextDecoder().decode(bytes));
             if (parsed && typeof parsed === 'object')
                 return parsed;
-        } catch (_e) {}
+        } catch (e) {
+            reportError('core/distroColors.js:201', e);
+        }
     }
     return null;
 }
@@ -233,7 +240,9 @@ export function syncGreeterPrefs(updates) {
                 GLib.mkdir_with_parents(parent, 0o755);
             GLib.file_set_contents(path, payload);
             GLib.chmod(path, 0o644);
-        } catch (_e) {}
+        } catch (e) {
+            reportError('core/distroColors.js:228', e);
+        }
     }
 }
 

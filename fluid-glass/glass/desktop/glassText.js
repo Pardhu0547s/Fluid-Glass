@@ -5,6 +5,7 @@ import PangoCairo from 'gi://PangoCairo';
 import Cairo from 'cairo';
 import { TrueTypeFont, traceGlyph, bundledFontFile } from './fonts.js';
 import { decodePng } from '../imaging.js';
+import { reportError } from '../../core/report.js';
 const SUPERSAMPLE = 2;
 
 export function decodePngAlpha(png) {
@@ -933,8 +934,8 @@ async function rasterize(face, text, scale, stretch, tall, margin, cancellable) 
         file.delete_async(GLib.PRIORITY_DEFAULT, null, (_f, res) => {
             try {
                 file.delete_finish(res);
-            }
-            catch {
+            } catch (e) {
+                reportError('glass/desktop/glassText.js:934', e);
             }
         });
     }

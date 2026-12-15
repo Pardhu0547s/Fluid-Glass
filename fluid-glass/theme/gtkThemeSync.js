@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {isGreeterProcess, isIconThemeInstalled} from '../core/distroColors.js';
+import { reportError } from '../core/report.js';
 
 export function findGtkThemeDir(themeName) {
     if (!themeName)
@@ -25,14 +26,18 @@ export function updateGtkIni(path, updates) {
         if (GLib.file_test(path, GLib.FileTest.EXISTS)) {
             try {
                 kf.load_from_file(path, GLib.KeyFileFlags.KEEP_COMMENTS | GLib.KeyFileFlags.KEEP_TRANSLATIONS);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: an unreadable file is rewritten from scratch.
+            }
         }
         let changed = false;
         for (const [k, v] of Object.entries(updates)) {
             let cur = null;
             try {
                 cur = kf.get_string('Settings', k);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the key is not in the file yet.
+            }
             if (cur !== String(v)) {
                 kf.set_string('Settings', k, String(v));
                 changed = true;
@@ -43,7 +48,9 @@ export function updateGtkIni(path, updates) {
         GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
         const [data] = kf.to_data();
         GLib.file_set_contents(path, data);
-    } catch (_e) {}
+    } catch (e) {
+        reportError('theme/gtkThemeSync.js:23', e);
+    }
 }
 
 export function updateGtk2Rc(path, gtkTheme, iconTheme) {
@@ -73,7 +80,9 @@ export function updateGtk2Rc(path, gtkTheme, iconTheme) {
             nextLines.push(`gtk-icon-theme-name="${iconTheme}"`);
         const content = `${nextLines.filter((l, i, arr) => !(i === arr.length - 1 && l === '')).join('\n')}\n`;
         GLib.file_set_contents(path, content);
-    } catch (_e) {}
+    } catch (e) {
+        reportError('theme/gtkThemeSync.js:50', e);
+    }
 }
 
 function syncGtk4CssVariant(themeName) {
@@ -92,7 +101,9 @@ function syncGtk4CssVariant(themeName) {
         const [ok, bytes] = GLib.file_get_contents(srcCss);
         if (ok && bytes)
             GLib.file_set_contents(dstCss, bytes);
-    } catch (_e) {}
+    } catch (e) {
+        reportError('theme/gtkThemeSync.js:80', e);
+    }
 }
 
 export class GtkThemeSync {
@@ -199,7 +210,8 @@ export class GtkThemeSync {
                     iconTheme
                 );
             }
-        } catch (_e) {
+        } catch (e) {
+            reportError('theme/gtkThemeSync.js:139', e);
         } finally {
             this._syncing = false;
         }
@@ -214,7 +226,9 @@ export class GtkThemeSync {
             for (const id of this._signals) {
                 try {
                     this._iface.disconnect(id);
-                } catch (_e) {}
+                } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
             }
         }
         this._signals = [];

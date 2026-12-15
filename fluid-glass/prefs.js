@@ -8,6 +8,7 @@ import {getUserGreeterPrefsPath, resolveAccentColor} from './core/distroColors.j
 import {exportGreeterSnapshot} from './login/greeterSync.js';
 import {PRESETS, applyPreset, setOnAllSurfaces} from './core/presets.js';
 import {getDesktopLook, setDesktopLook, isMacLookInstalled} from './theme/desktopLook.js';
+import { reportError } from './core/report.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
 
@@ -112,7 +113,9 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 const schema = source.lookup(schemaId, true);
                 if (schema)
                     return new Gio.Settings({ settings_schema: schema });
-            } catch (_err) {}
+            } catch (e) {
+                reportError('prefs.js:105', e);
+            }
         }
         return null;
     }
@@ -129,7 +132,9 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 iconTheme.add_search_path(iconsPath);
                 const distrosPath = this.dir.get_child('icons').get_child('distros').get_path();
                 iconTheme.add_search_path(distrosPath);
-            } catch (_e) {}
+            } catch (e) {
+                reportError('prefs.js:126', e);
+            }
             this._installCss(display);
         }
 
@@ -233,7 +238,9 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 provider.load_from_data(css, -1);
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1);
-        } catch (_e) {}
+        } catch (e) {
+            reportError('prefs.js:228', e);
+        }
     }
 
     _hasKey(settings, key) {
@@ -611,7 +618,9 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             window.connect('close-request', () => {
                 try {
                     this.sDock?.disconnect(locChangedId);
-                } catch (_e) {}
+                } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
                 return false;
             });
             groupDock.add(posRow);
@@ -1133,7 +1142,9 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 try {
                     const [, , errOut] = proc.communicate_utf8_finish(res);
                     stderr = (errOut || '').trim();
-                } catch (_e) {}
+                } catch (_e) {
+                    // Expected: the error text is optional; the exit status decides.
+                }
 
                 if (button) {
                     button.sensitive = true;

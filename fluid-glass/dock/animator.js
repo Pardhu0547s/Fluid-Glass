@@ -14,6 +14,7 @@ import {
   QuadraticEaseOut,
 } from './effects/easing.js';
 import { get_distance_sqr } from './utils.js';
+import { reportError } from '../core/report.js';
 
 const ANIM_POSITION_PER_SEC = 550 / 1000;
 const ANIM_SIZE_PER_SEC = 250 / 1000;
@@ -505,7 +506,9 @@ export let Animator = class {
             const theme = dock.extension?.icon_theme ?? new St.IconTheme();
             if (theme.has_icon?.('view-app-grid'))
               gicon = this._mactahoeAppsGicon;
-          } catch (_e) {}
+          } catch (e) {
+              reportError('dock/animator.js:504', e);
+          }
         }
 
         if (dock.extension.icon_map || dock.extension.app_map) {

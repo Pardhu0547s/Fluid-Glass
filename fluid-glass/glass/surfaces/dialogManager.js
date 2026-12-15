@@ -13,6 +13,7 @@ import {attachGlass, attachMultiRegionGlass} from '../glassEffect.js';
 import {AdaptiveClassContrast} from '../contrastSampler.js';
 import {isActorValid} from '../actors.js';
 import {springIn} from '../animation.js';
+import { reportError } from '../../core/report.js';
 
 function findByStyleClass(root, className, out = []) {
     if (!root || !isActorValid(root))
@@ -578,14 +579,20 @@ export class DialogManager {
             if (!actor)
                 continue;
             if (actor instanceof GObject.Object ? isActorValid(actor) : typeof actor.disconnect === 'function')
-                try { actor.disconnect(id); } catch (_e) {}
+                try { actor.disconnect(id); } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
         }
         for (const [actor, classes] of entry.styledActors) {
             if (actor && isActorValid(actor)) {
                 for (const cls of classes)
-                    try { actor.remove_style_class_name?.(cls); } catch (_e) {}
+                    try { actor.remove_style_class_name?.(cls); } catch (_e) {
+                        // Expected: the object may already be gone.
+                    }
                 for (const cls of (entry.adaptiveClasses ?? []))
-                    try { actor.remove_style_class_name?.(cls); } catch (_e) {}
+                    try { actor.remove_style_class_name?.(cls); } catch (_e) {
+                        // Expected: the object may already be gone.
+                    }
             }
         }
         entry.adaptive?.destroy();
@@ -753,7 +760,9 @@ export class DialogManager {
             if (!actor)
                 continue;
             if (actor instanceof GObject.Object ? isActorValid(actor) : typeof actor.disconnect === 'function')
-                try { actor.disconnect(id); } catch (_e) {}
+                try { actor.disconnect(id); } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
         }
         entry.handle?.destroy();
     }
@@ -767,22 +776,32 @@ export class DialogManager {
         if (entry.destroyIds) {
             for (const [target, id] of entry.destroyIds) {
                 if (target && isActorValid(target)) {
-                    try { target.disconnect(id); } catch (_e) {}
+                    try { target.disconnect(id); } catch (_e) {
+                        // Expected: the object may already be gone.
+                    }
                 }
             }
         }
         if (entry.radial && entry.prevRadialEnabled !== null) {
-            try { entry.radial.enabled = entry.prevRadialEnabled; } catch (_e) {}
+            try { entry.radial.enabled = entry.prevRadialEnabled; } catch (e) {
+                reportError('glass/surfaces/dialogManager.js:775', e);
+            }
         }
         if (entry.lightboxAddedClass && entry.lightbox && isActorValid(entry.lightbox)) {
-            try { entry.lightbox.remove_style_class_name?.(entry.lightboxAddedClass); } catch (_e) {}
+            try { entry.lightbox.remove_style_class_name?.(entry.lightboxAddedClass); } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         if (entry.styleClass && isActorValid(actor)) {
-            try { actor.remove_style_class_name?.(entry.styleClass); } catch (_e) {}
+            try { actor.remove_style_class_name?.(entry.styleClass); } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         for (const cls of (entry.adaptiveClasses ?? [])) {
             if (isActorValid(actor))
-                try { actor.remove_style_class_name?.(cls); } catch (_e) {}
+                try { actor.remove_style_class_name?.(cls); } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
         }
         entry.adaptive?.destroy();
         entry.handle?.destroy();
@@ -861,7 +880,9 @@ export class DialogManager {
                 syncingBg = true;
                 try {
                     folderModal.background_color = clearBg;
-                } catch (_e) {}
+                } catch (e) {
+                    reportError('glass/surfaces/dialogManager.js:862', e);
+                }
                 syncingBg = false;
             }
             updateShadeOpacity();
@@ -953,14 +974,20 @@ export class DialogManager {
         this._folderDialogs.delete(folderModal);
         for (const [actor, id] of entry.destroyIds) {
             if (actor && isActorValid(actor))
-                try { actor.disconnect(id); } catch (_e) {}
+                try { actor.disconnect(id); } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
         }
         for (const [actor, classes] of entry.styledActors) {
             if (actor && isActorValid(actor)) {
                 for (const cls of classes)
-                    try { actor.remove_style_class_name?.(cls); } catch (_e) {}
+                    try { actor.remove_style_class_name?.(cls); } catch (_e) {
+                        // Expected: the object may already be gone.
+                    }
                 for (const cls of (entry.adaptiveClasses ?? []))
-                    try { actor.remove_style_class_name?.(cls); } catch (_e) {}
+                    try { actor.remove_style_class_name?.(cls); } catch (_e) {
+                        // Expected: the object may already be gone.
+                    }
             }
         }
         if (isActorValid(folderModal) && folderModal.visible) {
@@ -968,10 +995,14 @@ export class DialogManager {
                 const ColorCtor = Cogl.Color ?? Clutter.Color;
                 const alpha = entry.getLastShadeAlpha?.() || 204;
                 folderModal.background_color = new ColorCtor({red: 0, green: 0, blue: 0, alpha});
-            } catch (_e) {}
+            } catch (e) {
+                reportError('glass/surfaces/dialogManager.js:967', e);
+            }
         }
         if (entry.shade && isActorValid(entry.shade)) {
-            try { entry.shade.destroy(); } catch (_e) {}
+            try { entry.shade.destroy(); } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         entry.adaptive?.destroy();
         entry.handle?.destroy();
@@ -990,19 +1021,25 @@ export class DialogManager {
             unlock._updateBackgroundEffects?.();
         }
         for (const sourceId of this._pendingIdles)
-            try { GLib.Source.remove(sourceId); } catch (_e) {}
+            try { GLib.Source.remove(sourceId); } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         this._pendingIdles.clear();
 
         if (this._settings) {
             for (const id of this._settingsSignals) {
-                try { this._settings.disconnect(id); } catch (_e) {}
+                try { this._settings.disconnect(id); } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
             }
         }
         this._settingsSignals = [];
 
         for (const [source, id] of this._groupSignals) {
             if (source && id) {
-                try { source.disconnect(id); } catch (_e) {}
+                try { source.disconnect(id); } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
             }
         }
         this._groupSignals = [];
@@ -1010,7 +1047,9 @@ export class DialogManager {
         for (const [actor, ids] of this._watchedContainers) {
             if (isActorValid(actor)) {
                 for (const id of ids) {
-                    try { actor.disconnect(id); } catch (_e) {}
+                    try { actor.disconnect(id); } catch (_e) {
+                        // Expected: the object may already be gone.
+                    }
                 }
             }
         }
@@ -1018,7 +1057,9 @@ export class DialogManager {
 
         for (const actor of this._taggedActors) {
             if (isActorValid(actor))
-                try { actor.remove_style_class_name?.('fluid-glass-login-glass'); } catch (_e) {}
+                try { actor.remove_style_class_name?.('fluid-glass-login-glass'); } catch (_e) {
+                    // Expected: the object may already be gone.
+                }
         }
         this._taggedActors.clear();
 

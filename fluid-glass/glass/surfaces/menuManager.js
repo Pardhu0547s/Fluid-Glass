@@ -908,7 +908,9 @@ export class MenuManager extends MenuGlass {
                 for (const id of ids) {
                     try {
                         actor.disconnect(id);
-                    } catch (_e) {}
+                    } catch (_e) {
+                        // Expected: the object may already be gone.
+                    }
                 }
             }
         }

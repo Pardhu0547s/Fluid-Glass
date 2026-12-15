@@ -22,6 +22,7 @@ import { DockTooltip } from './dockTooltip.js';
 import { LaunchWindow } from '../glass/surfaces/launchWindowManager.js';
 import { isInRect, tempPath } from './utils.js';
 import { motionAllowed } from '../glass/animation.js';
+import { reportError } from '../core/report.js';
 
 const Point = Graphene.Point;
 
@@ -324,7 +325,8 @@ export let Dock = GObject.registerClass(
           if (target && target.iconEffect) {
             target.iconEffect.color = color;
           }
-        } catch(err) {
+        } catch (e) {
+            reportError('dock/dock.js:323', e);
         }
       });
     }
@@ -507,7 +509,8 @@ export let Dock = GObject.registerClass(
           if (baseIcon.icon) return baseIcon.icon;
           if (baseIcon._iconBin && baseIcon._iconBin.child) return baseIcon._iconBin.child;
         }
-      } catch (err) {
+      } catch (e) {
+          reportError('dock/dock.js:503', e);
       }
       return null;
     }
@@ -546,7 +549,8 @@ export let Dock = GObject.registerClass(
           c._button = c.child;
           try {
             c.icon.style = 'background-color: transparent !important;';
-          } catch (err) {
+          } catch (e) {
+              reportError('dock/dock.js:547', e);
           }
         }
       }
@@ -778,7 +782,8 @@ export let Dock = GObject.registerClass(
               }
               this._maybeMinimizeOrMaximize(c._appwell.app);
               c._appwell._activate();
-            } catch (err) {
+            } catch (e) {
+                reportError('dock/dock.js:775', e);
             }
           };
         }

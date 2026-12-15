@@ -2,6 +2,7 @@ import Geoclue from 'gi://Geoclue';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import GWeather from 'gi://GWeather';
+import { reportError } from '../../core/report.js';
 
 const DESKTOP_ID = 'org.gnome.Shell';
 const DISTANCE_THRESHOLD_M = 1000;
@@ -9,7 +10,8 @@ const DISTANCE_THRESHOLD_M = 1000;
 function _stopClient(simple) {
     try {
         simple?.get_client()?.call_stop(null, null);
-    } catch (_e) {
+    } catch (e) {
+        reportError('topbar/services/geolocation.js:10', e);
     }
 }
 
@@ -94,7 +96,8 @@ export const GeoLocator = GObject.registerClass({
                 this._simple = simple;
                 try {
                     simple.get_client().distance_threshold = DISTANCE_THRESHOLD_M;
-                } catch (_e) {
+                } catch (e) {
+                    reportError('topbar/services/geolocation.js:95', e);
                 }
                 this._simpleId = simple.connect('notify::location', () => this._sync());
                 this._sync();

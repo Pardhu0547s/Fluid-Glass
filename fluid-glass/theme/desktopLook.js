@@ -7,6 +7,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {isIconThemeInstalled} from '../core/distroColors.js';
 import {findGtkThemeDir, updateGtkIni, updateGtk2Rc} from './gtkThemeSync.js';
+import { reportError } from '../core/report.js';
 
 const GTK4_ITEMS = ['gtk.css', 'gtk-dark.css', 'gtk-light.css', 'assets', 'windows-assets'];
 const MAC_GTK = /^Fluid-Glass-(Dark|Light)$/i;
@@ -32,7 +33,9 @@ function removeTree(file) {
             children.close(null);
         }
         file.delete(null);
-    } catch (_e) {}
+    } catch (e) {
+        reportError('theme/desktopLook.js:26', e);
+    }
 }
 
 function copyTree(src, dst) {

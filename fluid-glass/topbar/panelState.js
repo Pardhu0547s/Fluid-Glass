@@ -1,4 +1,5 @@
 import {PanelAdapter} from './compat/panelAdapter.js';
+import { reportError } from '../core/report.js';
 
 // Reading a property of a disposed GObject in GJS only logs "has already been
 // disposed" and returns undefined; it does not throw. So liveness cannot be
@@ -36,7 +37,9 @@ export class PanelSnapshot {
         for (const [actor, id] of this._destroyIds) {
             try {
                 actor.disconnect(id);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         this._destroyIds.clear();
     }
@@ -102,7 +105,8 @@ export class PanelSnapshot {
         if (this._panelStyleClasses !== null && this._isAlive(panel)) {
             try {
                 panel.set_style_class_name(this._panelStyleClasses);
-            } catch (_e) {
+            } catch (e) {
+                reportError('topbar/panelState.js:103', e);
             }
         }
     }

@@ -1,5 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import { reportError } from '../../core/report.js';
 const MAX_STARTS = 3;
 
 function isCancelled(e) {
@@ -161,8 +162,8 @@ export async function serveRequests(handle, arrived = () => { }) {
             let line = null;
             try {
                 [line] = input.read_line_finish_utf8(res);
-            }
-            catch {
+            } catch (e) {
+                reportError('glass/workers/workerProcess.js:162', e);
             }
             if (line === null) {
                 loop.quit();
@@ -172,8 +173,8 @@ export async function serveRequests(handle, arrived = () => { }) {
             try {
                 message = JSON.parse(line);
                 arrived(message);
-            }
-            catch {
+            } catch (e) {
+                reportError('glass/workers/workerProcess.js:172', e);
             }
             queue = queue.then(async () => {
                 const { id = 0, ...request } = message ?? {};

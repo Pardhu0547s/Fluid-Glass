@@ -32,6 +32,9 @@ if command -v node >/dev/null; then run "syntax" syntax; else echo "SKIP: node n
 step "Imports and runtime assets resolve (source tree)"
 command -v node >/dev/null && run "imports (source)" node "${REPO}/tests/check-imports.mjs" "${EXT}"
 
+step "Names used without being imported"
+run "names imported" python3 "${REPO}/tests/check-names.py" "${EXT}"
+
 step "GSettings schemas"
 run "schemas compile --strict" glib-compile-schemas --strict --targetdir="${TMP}" "${EXT}/schemas"
 

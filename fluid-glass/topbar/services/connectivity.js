@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import NM from 'gi://NM';
 import { RFKILL_NAME, RFKILL_PATH } from '../../core/dbusNames.js';
+import { reportError } from '../../core/report.js';
 
 const NM_NAME = 'org.freedesktop.NetworkManager';
 const NM_PATH = '/org/freedesktop/NetworkManager';
@@ -126,7 +127,9 @@ export const ConnectivityService = GObject.registerClass({
                 const text = NM.utils_ssid_to_utf8(ssid.get_data());
                 if (text)
                     return text;
-            } catch (_e) {}
+            } catch (e) {
+                reportError('topbar/services/connectivity.js:125', e);
+            }
         }
         return '';
     }
@@ -199,7 +202,9 @@ export const ConnectivityService = GObject.registerClass({
                 const cfg = device.get_ip4_config?.();
                 const addrs = cfg?.get_addresses?.() ?? [];
                 ip4 = addrs[0]?.get_address?.() ?? '';
-            } catch (_e) {}
+            } catch (e) {
+                reportError('topbar/services/connectivity.js:198', e);
+            }
             list.push({
                 device,
                 iface,

@@ -6,6 +6,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {PanelAdapter} from '../compat/panelAdapter.js';
+import { reportError } from '../../core/report.js';
 
 const OUR_KEYS = [
     'clock-show-weekday',
@@ -257,7 +258,8 @@ export class FluidGlassClock {
         if (this._nativeLabel) {
             try {
                 this._nativeLabel.show();
-            } catch (_e) {
+            } catch (e) {
+                reportError('topbar/widgets/clock.js:258', e);
             }
             this._nativeLabel = null;
         }

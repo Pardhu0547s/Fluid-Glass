@@ -23,6 +23,7 @@ import {
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
 import {motionAllowed} from '../../glass/animation.js';
+import { reportError } from '../../core/report.js';
 
 const COLUMN_WIDTH = 345;
 const SCREEN_INSET = 15;
@@ -121,7 +122,8 @@ export class FluidGlassNotificationCenter {
             try {
                 this._settingsIds.push(this._settings.connect(
                     `changed::${key}`, () => this._rebuildWidgets()));
-            } catch (_e) {
+            } catch (e) {
+                reportError('topbar/widgets/notificationCenter.js:121', e);
             }
         }
 
@@ -365,7 +367,9 @@ export class FluidGlassNotificationCenter {
         if (this._glassHandle) {
             try {
                 this._glassHandle.destroy();
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._glassHandle = null;
         }
 
@@ -567,7 +571,9 @@ export class FluidGlassNotificationCenter {
             } catch (_e) {
                 try {
                     this._nativeClickGesture.set_enabled(false);
-                } catch (_e2) {}
+                } catch (e) {
+                    reportError('topbar/widgets/notificationCenter.js:568', e);
+                }
             }
         }
 
@@ -591,7 +597,9 @@ export class FluidGlassNotificationCenter {
                 } catch (_e) {
                     try {
                         this._nativeClickGesture.set_enabled(false);
-                    } catch (_e2) {}
+                    } catch (e) {
+                        reportError('topbar/widgets/notificationCenter.js:592', e);
+                    }
                 }
             }
             this._installNativeMenuRedirect();
@@ -616,11 +624,15 @@ export class FluidGlassNotificationCenter {
         try {
             menu.actor?.hide();
             menu.close({animate: false});
-        } catch (_e) {}
+        } catch (e) {
+            reportError('topbar/widgets/notificationCenter.js:616', e);
+        }
 
         try {
             Main.panel?.menuManager?.removeMenu(menu);
-        } catch (_e) {}
+        } catch (_e) {
+            // Expected: the object may already be gone.
+        }
 
         menu.open = params => {
             if (this._enabled) {
@@ -652,7 +664,9 @@ export class FluidGlassNotificationCenter {
             }
             try {
                 Main.panel?.menuManager?.addMenu(this._hookedNativeMenu);
-            } catch (_e) {}
+            } catch (e) {
+                reportError('topbar/widgets/notificationCenter.js:653', e);
+            }
         }
         this._hookedNativeMenu = null;
     }
@@ -665,31 +679,41 @@ export class FluidGlassNotificationCenter {
         if (this._clockKeyId && this._hookedDateMenu) {
             try {
                 this._hookedDateMenu.disconnect(this._clockKeyId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         this._clockKeyId = 0;
 
         if (this._clockMenuSetId && this._hookedDateMenu) {
             try {
                 this._hookedDateMenu.disconnect(this._clockMenuSetId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         this._clockMenuSetId = 0;
 
         if (this._clockClickGesture && this._hookedDateMenu) {
             try {
                 this._hookedDateMenu.remove_action(this._clockClickGesture);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         this._clockClickGesture = null;
 
         if (this._nativeClickGesture && this._hookedDateMenu) {
             try {
                 this._hookedDateMenu.add_action(this._nativeClickGesture);
-            } catch (_e) {}
+            } catch (e) {
+                reportError('topbar/widgets/notificationCenter.js:687', e);
+            }
             try {
                 this._nativeClickGesture.set_enabled(true);
-            } catch (_e) {}
+            } catch (e) {
+                reportError('topbar/widgets/notificationCenter.js:690', e);
+            }
         }
         this._nativeClickGesture = null;
         this._hookedDateMenu = null;
@@ -731,7 +755,9 @@ export class FluidGlassNotificationCenter {
         try {
             if (gs.settings_schema.has_key('notification-enable-adaptive-text-color'))
                 return gs.get_boolean('notification-enable-adaptive-text-color');
-        } catch (_e) {}
+        } catch (e) {
+            reportError('topbar/widgets/notificationCenter.js:731', e);
+        }
         return true;
     }
 
@@ -742,7 +768,9 @@ export class FluidGlassNotificationCenter {
         try {
             if (gs.settings_schema.has_key('notification-adaptive-text-preference'))
                 return gs.get_string('notification-adaptive-text-preference');
-        } catch (_e) {}
+        } catch (e) {
+            reportError('topbar/widgets/notificationCenter.js:742', e);
+        }
         return 'auto';
     }
 
@@ -775,7 +803,8 @@ export class FluidGlassNotificationCenter {
         let order = ['calendar', 'weather', 'battery'];
         try {
             order = this._settings?.get_strv('notification-center-widgets') ?? order;
-        } catch (_e) {
+        } catch (e) {
+            reportError('topbar/widgets/notificationCenter.js:776', e);
         }
         const seen = new Set();
         return order.filter(id => {
@@ -1119,7 +1148,8 @@ export class FluidGlassNotificationCenter {
                 this._bannerBlockedCaptured = true;
             }
             Main.messageTray.bannerBlocked = true;
-        } catch (_e) {
+        } catch (e) {
+            reportError('topbar/widgets/notificationCenter.js:1115', e);
         }
 
         this._root.remove_all_transitions();
@@ -1173,6 +1203,7 @@ export class FluidGlassNotificationCenter {
             try {
                 Main.popModal(this._grab);
             } catch (_e) {
+                // Expected: the object may already be gone.
             }
             this._grab = null;
         }
@@ -1180,7 +1211,8 @@ export class FluidGlassNotificationCenter {
         if (this._bannerBlockedCaptured) {
             try {
                 Main.messageTray.bannerBlocked = this._bannerBlocked;
-            } catch (_e) {
+            } catch (e) {
+                reportError('topbar/widgets/notificationCenter.js:1181', e);
             }
         }
         this._bannerBlockedCaptured = false;
@@ -1254,6 +1286,7 @@ export class FluidGlassNotificationCenter {
                 try {
                     group.disconnect(id);
                 } catch (_e) {
+                    // Expected: the object may already be gone.
                 }
             }
         }
@@ -1263,6 +1296,7 @@ export class FluidGlassNotificationCenter {
                 try {
                     message.disconnect(id);
                 } catch (_e) {
+                    // Expected: the object may already be gone.
                 }
             }
         }
@@ -1276,6 +1310,7 @@ export class FluidGlassNotificationCenter {
                 try {
                     Main.layoutManager.removeChrome(this._root);
                 } catch (_e) {
+                    // Expected: the object may already be gone.
                 }
             }
             this._chromeAdded = false;

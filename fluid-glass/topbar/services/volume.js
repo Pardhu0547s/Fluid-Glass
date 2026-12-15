@@ -159,6 +159,7 @@ export const VolumeService = GObject.registerClass({
         try {
             this._control.close();
         } catch (_e) {
+            // Expected: the object may already be gone.
         }
         this._control = null;
     }

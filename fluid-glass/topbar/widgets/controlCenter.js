@@ -31,6 +31,7 @@ import {bundledIcon} from '../icons.js';
 import {attachGlass, attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
 import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed } from '../../glass/animation.js';
+import { reportError } from '../../core/report.js';
 
 const BACK_GLASS_KEY = 'control-center-back-glass';
 const ORDER_KEY = 'control-center-controls';
@@ -322,7 +323,9 @@ export const ControlCenter = GObject.registerClass({
                 try {
                     this._iface.set_string('color-scheme',
                         this._darkTile.checked ? 'prefer-dark' : 'default');
-                } catch (_e) {}
+                } catch (e) {
+                    reportError('topbar/widgets/controlCenter.js:322', e);
+                }
             });
         this._darkGlassTile = this._tile(
             this._tahoeIcon('tahoe-dark-glass-symbolic.svg', 'weather-clear-night-symbolic'),
@@ -343,7 +346,9 @@ export const ControlCenter = GObject.registerClass({
                 try {
                     this._notif.set_boolean(
                         'show-banners', !this._focusTile.checked);
-                } catch (_e) {}
+                } catch (e) {
+                    reportError('topbar/widgets/controlCenter.js:343', e);
+                }
             });
         this._airplaneTile = this._tile('airplane-mode-symbolic',
             shellText('Airplane Mode'),
@@ -356,7 +361,9 @@ export const ControlCenter = GObject.registerClass({
                 try {
                     this._color?.set_boolean('night-light-enabled',
                         this._nightLightTile.checked);
-                } catch (_e) {}
+                } catch (e) {
+                    reportError('topbar/widgets/controlCenter.js:356', e);
+                }
             });
 
         this._mediaCard = new CCMediaCard();
@@ -1147,7 +1154,9 @@ export const ControlCenter = GObject.registerClass({
                 return gs.get_boolean('panel-menu-enable-adaptive-text-color');
             if (gs.settings_schema.has_key('quick-settings-enable-adaptive-text-color'))
                 return gs.get_boolean('quick-settings-enable-adaptive-text-color');
-        } catch (_e) {}
+        } catch (e) {
+            reportError('topbar/widgets/controlCenter.js:1145', e);
+        }
         return true;
     }
 
@@ -1160,7 +1169,9 @@ export const ControlCenter = GObject.registerClass({
                 return gs.get_string('panel-menu-adaptive-text-preference');
             if (gs.settings_schema.has_key('quick-settings-adaptive-text-preference'))
                 return gs.get_string('quick-settings-adaptive-text-preference');
-        } catch (_e) {}
+        } catch (e) {
+            reportError('topbar/widgets/controlCenter.js:1158', e);
+        }
         return 'auto';
     }
 

@@ -12,6 +12,7 @@ import * as IconGrid from 'resource:///org/gnome/shell/ui/iconGrid.js';
 import * as PageIndicators from 'resource:///org/gnome/shell/ui/pageIndicators.js';
 import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+import { reportError } from '../../core/report.js';
 
 const ICON_SIZES = [256, 224, 208, 192, 176, 160, 144, 128, 112, 96, 80, 64, 48];
 const ITEM_PADDING = 55;
@@ -109,7 +110,9 @@ class AppGridBackgroundController {
         try {
             overviewGroup.set_child_below_sibling(this._bgGroup, Main.overview._overview);
             overviewGroup.set_child_at_index(this._bgGroup, 0);
-        } catch (_e) {}
+        } catch (e) {
+            reportError('glass/surfaces/appGridManager.js:109', e);
+        }
     }
 
     _rebuildMonitors() {
@@ -196,7 +199,9 @@ class AppGridBackgroundController {
                 if (bgm._changedId)
                     bgm.disconnect(bgm._changedId);
                 bgm.destroy();
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         this._bgManagers = [];
     }
@@ -206,7 +211,9 @@ class AppGridBackgroundController {
         if (this._bgGroup) {
             try {
                 this._bgGroup.destroy();
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._bgGroup = null;
         }
     }
@@ -287,7 +294,9 @@ class AppGridBackgroundController {
                 if (changedId)
                     bgm.disconnect(changedId);
                 bgm.destroy();
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         });
     }
 
@@ -296,19 +305,25 @@ class AppGridBackgroundController {
         if (this._monitorsConId) {
             try {
                 Main.layoutManager.disconnect(this._monitorsConId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._monitorsConId = 0;
         }
         if (this._showingConId) {
             try {
                 Main.overview.disconnect(this._showingConId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._showingConId = 0;
         }
         if (this._stateConId) {
             try {
                 Main.overview?._overview?.controls?._stateAdjustment?.disconnect(this._stateConId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._stateConId = 0;
         }
         this._destroyBgGroup();
@@ -376,7 +391,9 @@ export class AppGridManager {
                             f.icon.update?.();
                     });
                 }
-            } catch (_e) {}
+            } catch (e) {
+                reportError('glass/surfaces/appGridManager.js:369', e);
+            }
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -1295,7 +1312,9 @@ export class AppGridManager {
         if (this._tmbStateConId) {
             try {
                 Main.overview?._overview?.controls?._stateAdjustment?.disconnect(this._tmbStateConId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._tmbStateConId = 0;
         }
         const controls = Main.overview?._overview?.controls;
@@ -1313,7 +1332,9 @@ export class AppGridManager {
         if (this._layoutConId && global.settings) {
             try {
                 global.settings.disconnect(this._layoutConId);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
             this._layoutConId = 0;
         }
 
@@ -1392,7 +1413,9 @@ export class AppGridManager {
         for (const id of this._settingsIds) {
             try {
                 this._settings.disconnect(id);
-            } catch (_e) {}
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         this._settingsIds = [];
         this._restore();

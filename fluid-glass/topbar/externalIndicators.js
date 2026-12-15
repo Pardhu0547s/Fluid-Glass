@@ -122,6 +122,7 @@ export class ExternalIndicators {
         try {
             actor.disconnect(id);
         } catch (_e) {
+            // Expected: the object may already be gone.
         }
     }
 

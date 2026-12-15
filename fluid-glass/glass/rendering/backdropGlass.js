@@ -659,7 +659,9 @@ export function untrackViewPaints() {
         global.stage.disconnect(id);
     paintSignalIds = [];
     for (const [obj, id] of sceneSignalPairs) {
-        try { obj.disconnect(id); } catch (_e) {}
+        try { obj.disconnect(id); } catch (_e) {
+            // Expected: the object may already be gone.
+        }
     }
     sceneSignalPairs = [];
     paintingView = null;

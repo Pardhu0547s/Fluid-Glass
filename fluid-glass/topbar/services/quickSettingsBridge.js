@@ -138,6 +138,7 @@ export const QuickSettingsBridge = GObject.registerClass({
         try {
             object.disconnect(id);
         } catch (_e) {
+            // Expected: the object may already be gone.
         }
     }
 

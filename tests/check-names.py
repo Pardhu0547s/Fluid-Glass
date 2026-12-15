@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Finds names a file uses but never imports or defines, when the name is
+exported by one of the extension's own modules (e.g. calling reportError()
+without importing it). Such a mistake only fails when that line runs, which
+tests may never reach, so it is checked statically here."""
+import glob, os, re, sys
+
+ext = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', 'fluid-glass')
+files = glob.glob(os.path.join(ext, '**', '*.js'), recursive=True)
+
+def strip(code):
+    code = re.sub(r'/\*.*?\*/', '', code, flags=re.S)
+    code = re.sub(r'//[^\n]*', '', code)
+    return re.sub(r"'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|`(?:\\.|[^`\\])*`", "''", code, flags=re.S)
+
+exported = set()
+for f in files:
+    for m in re.finditer(r'^export\s+(?:async\s+)?(?:function\*?|class|const|let)\s+(\w+)', open(f).read(), re.M):
+        exported.add(m.group(1))
+
+bad = 0
+for f in files:
+    raw = open(f).read()
+    code = strip(re.sub(r'^(?:import\s[^;]*|export\s*\{[^}]*\}[^;\n]*);', '', raw, flags=re.M | re.S))
+    known = set(re.findall(r'\b(?:const|let|var|function\*?|class)\s+(\w+)', code))
+    for m in re.findall(r'import\s*\{([^}]*)\}', raw):
+        known |= {x.split(' as ')[-1].strip() for x in m.split(',') if x.strip()}
+    known |= set(re.findall(r'import\s+(?:\*\s+as\s+)?(\w+)\s+from', raw))
+    for m in re.findall(r'(?:const|let|var)\s*[\[{]([^\]}=]*)[\]}]\s*=', code):
+        known |= {x.split(':')[-1].split('=')[0].strip().lstrip('.') for x in m.split(',')}
+    params = set(re.findall(r'(\w+)\s*(?:=>|[,)])', code))
+    for name in sorted(exported):
+        if name in known or name in params:
+            continue
+        if re.search(r'(?<![.\w$])' + name + r'\b(?!\s*:)', code):
+            print(f'{os.path.relpath(f, ext)}: uses {name} without importing it')
+            bad += 1
+sys.exit(1 if bad else 0)

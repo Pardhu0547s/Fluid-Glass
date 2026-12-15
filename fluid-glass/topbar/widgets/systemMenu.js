@@ -20,6 +20,7 @@ import {
     readGreeterPrefs,
     syncGreeterPrefs,
 } from '../../core/distroColors.js';
+import { reportError } from '../../core/report.js';
 
 const FALLBACK_LOGO = 'start-here-symbolic';
 
@@ -644,7 +645,9 @@ export const FluidGlassSystemMenu = GObject.registerClass({
                 appInfo.launch([], ctx);
                 return;
             }
-        } catch (_e) {}
+        } catch (e) {
+            reportError('topbar/widgets/systemMenu.js:635', e);
+        }
 
         for (const cmd of ['gnome-software', 'snap-store', 'ubuntu-app-center', 'io.elementary.appcenter', 'plasma-discover']) {
             if (GLib.find_program_in_path(cmd)) {

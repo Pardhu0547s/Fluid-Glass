@@ -6,6 +6,7 @@ import GLib from 'gi://GLib';
 
 import { Clock } from './appIcons/clock.js';
 import { Calendar } from './appIcons/calendar.js';
+import { reportError } from '../core/report.js';
 
 const CANVAS_SIZE = 120;
 const DEBOUNCE_CHECK_TIMEOUT = 750;
@@ -450,7 +451,9 @@ export const Services = class {
             if (this._destroyed || !this.extension) {
               try {
                 enumerator.close_async(GLib.PRIORITY_LOW, null, null);
-              } catch (_e) {}
+              } catch (e) {
+                  reportError('dock/services.js:451', e);
+              }
               resolve([[], 0]);
               return;
             }
@@ -461,14 +464,18 @@ export const Services = class {
               } catch (err) {
                 try {
                   en.close_async(GLib.PRIORITY_LOW, null, null);
-                } catch (_e) {}
+                } catch (e) {
+                    reportError('dock/services.js:462', e);
+                }
                 reject(err);
                 return;
               }
               if (!infos || infos.length === 0) {
                 try {
                   en.close_async(GLib.PRIORITY_LOW, null, null);
-                } catch (_e) {}
+                } catch (e) {
+                    reportError('dock/services.js:469', e);
+                }
                 let downloadFilesLength = downloadFiles.length;
                 downloadFiles.sort((a, b) => (a.date.tv_sec > b.date.tv_sec ? -1 : 1));
                 for (let i = 0; i < downloadFiles.length; i++) {

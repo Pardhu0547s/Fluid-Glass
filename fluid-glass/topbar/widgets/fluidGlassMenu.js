@@ -200,7 +200,9 @@ export const FluidGlassMenu = GObject.registerClass({
             return;
         this._disposed = true;
         for (const [settings, id] of this._settingsIds) {
-            try { settings.disconnect(id); } catch (_e) {}
+            try { settings.disconnect(id); } catch (_e) {
+                // Expected: the object may already be gone.
+            }
         }
         this._settingsIds = [];
         this._presetItems?.clear();
