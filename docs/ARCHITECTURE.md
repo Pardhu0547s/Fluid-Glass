@@ -47,7 +47,7 @@ Outside the extension:
 |---|---|
 | `themes/` | SCSS and assets for the GTK and Shell themes |
 | `scripts/` | `build-themes.sh` (themes into `dist/`), `pack-extension.sh` (extension zip) |
-| `vendor/` | Third-party: the MacTahoe icon theme |
+| `vendor/` | Third-party: the MacTahoe icon theme, kept in the repo on purpose so installing works offline and always gives the same icons (`install.sh --update-icons --icons-ref REF` refreshes it) |
 | `docs/` | This file, the naming guide, README screenshots |
 | `.github/workflows/` | `tests.yml` (checks on every push), `release.yml` (archives on tags) |
 

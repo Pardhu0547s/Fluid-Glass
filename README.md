@@ -104,7 +104,7 @@ gnome-extensions prefs fluid-glass@pardhu0547s.github.io
 
 ## 📦 Requirements
 
-- **Desktop**: GNOME Shell 51 (tested); `metadata.json` also lists 45–50, which are not tested.
+- **Desktop**: GNOME Shell 51. Older versions are not supported (the code uses GNOME 51 APIs).
 - **To install**: `sassc` (the themes are built on install), `glib-compile-schemas`, `dconf`, `gsettings`, `python3`, and `sudo` or `pkexec` for the login screen.
   - Ubuntu / Debian: `sudo apt install sassc libglib2.0-bin dconf-cli python3-gi`
   - Fedora: `sudo dnf install sassc glib2 dconf python3-gobject`
