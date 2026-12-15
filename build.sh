@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SRC_DIR="${REPO_DIR}/src"
+SRC_DIR="${REPO_DIR}/themes"
 
 NAME="Fluid-Glass"
 OUT_DIR="${REPO_DIR}/dist"

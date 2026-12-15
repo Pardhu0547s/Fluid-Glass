@@ -34,7 +34,7 @@ The unified, combined work is distributed under the terms of the **GNU General P
 - **Upstream Author**: vinceliuice
 - **Source**: https://github.com/vinceliuice/MacTahoe-gtk-theme
 - **License**: GNU General Public License v3.0 (GPL-3.0)
-- **Components**: SCSS styling under `src/sass/gtk`, `src/sass/gnome-shell`, `src/main` and icon/asset sets under `src/assets`.
+- **Components**: SCSS styling under `themes/sass/gtk`, `themes/sass/gnome-shell`, `themes/main` and icon/asset sets under `themes/assets`.
 
 ---
 
