@@ -1137,6 +1137,47 @@ async function runSuite() {
         gridSettings.set_boolean('enable-launchwindow', gridBefore[0]);
         gridSettings.set_boolean('enable-custom-app-grid', gridBefore[1]);
         await sleep(1500);
+
+        // Applications window (launchWindow/dragDrop.js, folders.js): drag an
+        // app onto a folder chip, then put the layout back from a backup.
+        const lw = Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.glass?.instance?._launchWindow;
+        if (lw) {
+            const centre = a => {
+                const [x, y] = a.get_transformed_position();
+                const [w, h] = a.get_transformed_size();
+                return [x + w / 2, y + h / 2];
+            };
+            let report = 'no folder chip with an app outside it';
+            let ok = false;
+            try {
+                lw.open();
+                await sleep(1500);
+                lw._saveLayoutBackup();
+                const chip = lw._chipItems.find(c => c.folder && c.actor.mapped);
+                const tile = chip && lw._tiles.find(t => t.actor.mapped && !lw._appBelongsToFolder(t.app, chip.folder));
+                if (chip && tile) {
+                    const folderNow = () => lw._getFoldersList().find(f => f.id === chip.folder.id);
+                    const app = tile.app;
+                    lw._startAppDrag({actor: tile.actor, app, index: tile.index, iconSize: 56}, ...centre(tile.actor));
+                    lw._finishActiveDrag(...centre(chip.actor));
+                    await sleep(500);
+                    const moved = lw._appBelongsToFolder(app, folderNow());
+                    lw._restoreLayoutBackup();
+                    await sleep(500);
+                    const restored = !lw._appBelongsToFolder(app, folderNow());
+                    ok = moved && restored;
+                    report = `${app.get_id()} -> ${chip.folder.id}: moved ${moved}, restored ${restored}`;
+                }
+            } catch (e) {
+                report = `${e}`;
+            }
+            lw.close(true);
+            await sleep(500);
+            if (report.startsWith('no folder chip'))
+                log('INFO', `Applications window drag not checked: ${report}`);
+            else
+                check(ok, `Applications window: drag an app into a folder, then restore the backup (${report})`);
+        }
     }
 
     // Lock screen: only the visual subsystems keep running while locked.
