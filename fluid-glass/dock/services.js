@@ -4,8 +4,8 @@ import { tempPath, execArg } from './utils.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import { Clock } from './apps/clock.js';
-import { Calendar } from './apps/calendar.js';
+import { Clock } from './appIcons/clock.js';
+import { Calendar } from './appIcons/calendar.js';
 
 const CANVAS_SIZE = 120;
 const DEBOUNCE_CHECK_TIMEOUT = 750;
