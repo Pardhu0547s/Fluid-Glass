@@ -17,6 +17,7 @@ import { verticalBoxParams } from '../shellVersion.js';
 import { ContentLens } from '../rendering/pipelines.js';
 import { SHADER_PADDING } from '../actors.js';
 import { MPRIS_PREFIX, MPRIS_PATH, PLAYER_IFACE } from '../../core/dbusNames.js';
+import { PROJECT_URL, USER_AGENT } from '../../core/identity.js';
 const SHADOW_MARGIN = 40;
 const CLICK_SLOP = 6;
 export const PREFERRED_MIN_CONTRAST = 3;
@@ -269,8 +270,6 @@ export class EventsWidget extends GlassCard {
 
 const HOURS = 5;
 const REFRESH_S = 30 * 60;
-const CONTACT = 'https://github.com/ryohsuke1231/liquid-glass';
-const USER_AGENT = `Liquid Glass GNOME Shell extension (${CONTACT})`;
 
 function sanitizeUnit(value) {
     return value === 'celsius' || value === 'fahrenheit' ? value : 'auto';
@@ -522,7 +521,7 @@ export class WeatherWidget extends GlassCard {
 
     _startOwnGWeather(place) {
         const info = new GWeather.Info({
-            application_id: 'org.gnome.Shell', contact_info: CONTACT, enabled_providers: GWeather.Provider.MET_NO,
+            application_id: 'org.gnome.Shell', contact_info: PROJECT_URL, enabled_providers: GWeather.Provider.MET_NO,
         });
         info.set_location(GWeather.Location.new_detached(place.name, null, place.lat, place.lon));
         this._info = info;
