@@ -1,0 +1,4 @@
+# Formatting-only commits for `git blame --ignore-revs-file .git-blame-ignore-revs`
+# (GitHub uses this file automatically).
+# TD-14: 4-space indent and camelCase names, no behaviour change
+3dfff381afd5f5b5543474bef255a4acb863b48f
