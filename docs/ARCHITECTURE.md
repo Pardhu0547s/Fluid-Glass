@@ -33,8 +33,8 @@ extension.js                 enable(): starts three subsystems, each on its own 
 | `fluid-glass/theme/` | Desktop look (macOS ↔ Ubuntu switch), GTK theme sync for older apps |
 | `fluid-glass/login/` | Login screen: settings snapshot (`greeterSync.js`), the root sync script (`sync-gdm.sh`) |
 | `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, contrast sampling |
-| `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings; `launchWindow/` holds the Applications window's grid, folders, drag and drop, and menus |
-| `fluid-glass/glass/desktop/`, `iconStyle/`, `rendering/`, `workers/` | Desktop widgets, icon styling, GPU pipelines, background workers |
+| `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings; `launchWindow/` holds the Applications window's grid, folders, drag and drop, and menus; `appGridBackground.js` and `appGridFolderDialog.js` belong to the custom app grid |
+| `fluid-glass/glass/desktop/`, `iconStyle/`, `rendering/`, `workers/` | Desktop widgets, icon styling (`iconAnalysis.js` finds plates; `shapeFit`, `colorFit`, `colorAreas`, `symbolLayer` do the parts), GPU pipelines, background workers |
 | `fluid-glass/topbar/` | Top bar: `widgets/` (menus, Control Center with `controlCenter/` for its editor and icon, Notification Center with `nc/` for its widgets), `services/` (Wi-Fi, battery, weather, …), `compat/` (GNOME internals), `adapters/` (other extensions) |
 | `fluid-glass/dock/` | The dock: `dock.js` (layout, animation), `dockIcons.js` (finding and inspecting icons), `dockWindows.js` (click and scroll actions on windows), `position.js` (edge and alignment); `settings/` is its settings store, `appIcons/` draws live icons (clock, calendar) |
 | `fluid-glass/schemas/` | Settings (`fluid-glass`, `.topbar`, `.glass`, `.dock`) |
@@ -94,11 +94,19 @@ every surface and checks three things:
 
 ## Known large files (candidates for splitting later)
 
+No file is over 1,400 lines. The largest left:
+
 | File | Lines | Possible split |
 |---|---|---|
-| `topbar/widgets/ncWidgets.js` | ~1700 | one file per widget |
-| `glass/surfaces/quickSettingsManager.js`, `menuManager.js` | ~1450 each | already share `menuGlass.js`; the opening animations could move there too |
-| `topbar/widgets/controlCenter.js` | ~1500 | tiles, edit mode, layout |
+| `glass/contrastSampler.js` | ~1390 | four classes (event hub, stage sampler, `AdaptiveTextColor`, `AdaptiveClassContrast`) could each have a file |
+| `glass/surfaces/menuManager.js`, `quickSettingsManager.js` | ~1350 each | already share `menuGlass.js`; the opening animations could move there too |
+| `topbar/widgets/notificationCenter.js` | ~1330 | the notification list and the widget column |
+
+Split files keep one class: groups of its methods live in a plain object in
+another file and are added with `Object.assign(Class.prototype, …)` (see
+`controlCenter/`, `launchWindow/`, `dock/dockIcons.js`). Such methods cannot
+use `super`. The longest single function is
+`AppGridManager._installOverrides` (~580 lines).
 
 ## Installing
 

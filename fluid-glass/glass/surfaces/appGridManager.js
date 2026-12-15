@@ -1,24 +1,22 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
-import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import * as IconGrid from 'resource:///org/gnome/shell/ui/iconGrid.js';
 import * as PageIndicators from 'resource:///org/gnome/shell/ui/pageIndicators.js';
-import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import { reportError } from '../../core/report.js';
+import { AppGridBackgroundController } from './appGridBackground.js';
+import { FolderDialogMethods } from './appGridFolderDialog.js';
 
 const ICON_SIZES = [256, 224, 208, 192, 176, 160, 144, 128, 112, 96, 80, 64, 48];
 const ITEM_PADDING = 55;
 const TITLE_EXPAND_MS = 200;
 const TITLE_COLLAPSE_MS = 100;
-const BG_GROUP_NAME = 'FluidGlass-AppGrid-Background';
 
 function isFolderGrid(grid) {
     if (!grid)
@@ -53,283 +51,6 @@ const SETTINGS_KEYS = [
     'app-grid-hide-ws-thumbnails',
 ];
 
-class AppGridBackgroundController {
-    constructor(settings) {
-        this._settings = settings;
-        this._bgGroup = null;
-        this._bgManagers = [];
-        this._wsInjection = null;
-        this._monitorsConId = 0;
-        this._showingConId = 0;
-        this._stateConId = 0;
-    }
-
-    enable() {
-        this._enableWorkspaceSwitchBg();
-
-        const overviewGroup = Main.layoutManager?.overviewGroup;
-        const controls = Main.overview?._overview?.controls;
-        if (!overviewGroup || !controls)
-            return;
-
-        this._destroyBgGroup();
-        overviewGroup.add_style_class_name?.('fluid-glass-vgrid-bg-active');
-
-        this._bgGroup = new Meta.BackgroundGroup({
-            name: BG_GROUP_NAME,
-            opacity: Main.layoutManager._startingUp ? 0 : 255,
-        });
-        overviewGroup.add_child(this._bgGroup);
-        this._restack();
-        this._rebuildMonitors();
-
-        if (!this._monitorsConId) {
-            this._monitorsConId = Main.layoutManager.connect('monitors-changed', () => {
-                if (this._bgGroup)
-                    this._rebuildMonitors();
-            });
-        }
-        if (!this._showingConId) {
-            this._showingConId = Main.overview.connect('showing', () => {
-                this._restack();
-                this._syncState();
-            });
-        }
-        if (!this._stateConId && controls._stateAdjustment) {
-            this._stateConId = controls._stateAdjustment.connect('notify::value', () => {
-                this._syncState();
-            });
-        }
-        this._syncState();
-    }
-
-    _restack() {
-        const overviewGroup = Main.layoutManager?.overviewGroup;
-        if (!overviewGroup || !this._bgGroup || !Main.overview?._overview)
-            return;
-        try {
-            overviewGroup.set_child_below_sibling(this._bgGroup, Main.overview._overview);
-            overviewGroup.set_child_at_index(this._bgGroup, 0);
-        } catch (e) {
-            reportError('glass/surfaces/appGridManager.js:109', e);
-        }
-    }
-
-    _rebuildMonitors() {
-        this._destroyManagers();
-        if (!this._bgGroup)
-            return;
-        for (const monitor of Main.layoutManager.monitors) {
-            const bgm = new Background.BackgroundManager({
-                monitorIndex: monitor.index,
-                container: this._bgGroup,
-                vignette: true,
-            });
-            if (bgm.backgroundActor?.content) {
-                bgm.backgroundActor.content.vignette_sharpness = 0;
-            }
-            this._applyBlurAndBrightness(bgm);
-            bgm._changedId = bgm.connect('changed', () => {
-                GLib.idle_add(GLib.PRIORITY_LOW, () => {
-                    if (this._bgGroup)
-                        this._applyBlurAndBrightness(bgm);
-                    return GLib.SOURCE_REMOVE;
-                });
-            });
-            this._bgManagers.push(bgm);
-        }
-    }
-
-    _applyBlurAndBrightness(bgm) {
-        const actor = bgm?.backgroundActor;
-        if (!actor)
-            return;
-        const blur = this._settings.get_int('app-grid-bg-blur');
-        const brightness = this._settings.get_double('app-grid-bg-brightness');
-        if (actor.content)
-            actor.content.brightness = brightness;
-
-        let effect = actor.get_effect('fg-vgrid-blur');
-        if (blur <= 0) {
-            if (effect)
-                actor.remove_effect(effect);
-            return;
-        }
-        if (!effect) {
-            effect = new Shell.BlurEffect({mode: Shell.BlurMode.ACTOR});
-            actor.add_effect_with_name('fg-vgrid-blur', effect);
-        }
-        if ('sigma' in effect)
-            effect.sigma = blur;
-        else if ('radius' in effect)
-            effect.radius = blur * 2;
-        if ('brightness' in effect)
-            effect.brightness = brightness;
-    }
-
-    updateSettings() {
-        for (const bgm of this._bgManagers)
-            this._applyBlurAndBrightness(bgm);
-        this._syncState();
-    }
-
-    _syncState() {
-        if (!this._bgGroup)
-            return;
-        const adj = Main.overview?._overview?.controls?._stateAdjustment;
-        const val = adj ? adj.value : 1;
-        if (val <= 0) {
-            this._bgGroup.visible = false;
-            return;
-        }
-        this._bgGroup.visible = true;
-        const alpha = Math.min(Math.max(val, 0), 1);
-        this._bgGroup.opacity = Math.round(alpha * 255);
-        const targetBrightness = this._settings.get_double('app-grid-bg-brightness');
-        const curBrightness = 1.0 + (targetBrightness - 1.0) * alpha;
-        for (const bgm of this._bgManagers) {
-            if (bgm.backgroundActor?.content)
-                bgm.backgroundActor.content.brightness = curBrightness;
-        }
-    }
-
-    _destroyManagers() {
-        for (const bgm of this._bgManagers) {
-            try {
-                if (bgm._changedId)
-                    bgm.disconnect(bgm._changedId);
-                bgm.destroy();
-            } catch (_e) {
-                // Expected: the object may already be gone.
-            }
-        }
-        this._bgManagers = [];
-    }
-
-    _destroyBgGroup() {
-        this._destroyManagers();
-        if (this._bgGroup) {
-            try {
-                this._bgGroup.destroy();
-            } catch (_e) {
-                // Expected: the object may already be gone.
-            }
-            this._bgGroup = null;
-        }
-    }
-
-    _enableWorkspaceSwitchBg() {
-        if (this._wsInjection)
-            return;
-        this._wsInjection = new InjectionManager();
-        if (!WorkspaceAnimation.MonitorGroup?.prototype?._init)
-            return;
-        const controller = this;
-        this._wsInjection.overrideMethod(WorkspaceAnimation.MonitorGroup.prototype, '_init', original => {
-            return function (...args) {
-                original.apply(this, args);
-                controller._attachWorkspaceSwitchBg(this);
-            };
-        });
-    }
-
-    _disableWorkspaceSwitchBg() {
-        if (!this._wsInjection)
-            return;
-        this._wsInjection.clear();
-        this._wsInjection = null;
-    }
-
-    _applyWorkspaceActorBlur(bgm, monitor) {
-        const actor = bgm?.backgroundActor;
-        if (!actor)
-            return;
-        if (actor.content)
-            actor.content.vignette_sharpness = 0;
-        this._applyBlurAndBrightness(bgm);
-        const blur = this._settings.get_int('app-grid-bg-blur');
-        if (blur > 0 && monitor?.width > 0 && monitor?.height > 0) {
-            const padScale = 1 + (blur * 2.4) / Math.min(monitor.width, monitor.height);
-            actor.set_pivot_point(0.5, 0.5);
-            actor.set_scale(padScale, padScale);
-        } else {
-            actor.set_scale(1, 1);
-        }
-    }
-
-    _attachWorkspaceSwitchBg(monitorGroup) {
-        const monitor = monitorGroup?._monitor;
-        if (!monitor)
-            return;
-        monitorGroup.set_style('background-color: #0b0e14 !important;');
-
-        const bgGroup = new Meta.BackgroundGroup({
-            name: 'FluidGlass-WorkspaceSwitch-Background',
-            reactive: false,
-        });
-        const firstChild = monitorGroup.get_first_child();
-        if (firstChild)
-            monitorGroup.insert_child_below(bgGroup, firstChild);
-        else
-            monitorGroup.add_child(bgGroup);
-
-        const bgm = new Background.BackgroundManager({
-            container: bgGroup,
-            monitorIndex: monitor.index,
-            controlPosition: false,
-            vignette: true,
-        });
-        this._applyWorkspaceActorBlur(bgm, monitor);
-
-        const changedId = bgm.connect('changed', () => {
-            GLib.idle_add(GLib.PRIORITY_LOW, () => {
-                if (bgm.backgroundActor)
-                    this._applyWorkspaceActorBlur(bgm, monitor);
-                return GLib.SOURCE_REMOVE;
-            });
-        });
-
-        monitorGroup.connect('destroy', () => {
-            try {
-                if (changedId)
-                    bgm.disconnect(changedId);
-                bgm.destroy();
-            } catch (_e) {
-                // Expected: the object may already be gone.
-            }
-        });
-    }
-
-    disable() {
-        this._disableWorkspaceSwitchBg();
-        if (this._monitorsConId) {
-            try {
-                Main.layoutManager.disconnect(this._monitorsConId);
-            } catch (_e) {
-                // Expected: the object may already be gone.
-            }
-            this._monitorsConId = 0;
-        }
-        if (this._showingConId) {
-            try {
-                Main.overview.disconnect(this._showingConId);
-            } catch (_e) {
-                // Expected: the object may already be gone.
-            }
-            this._showingConId = 0;
-        }
-        if (this._stateConId) {
-            try {
-                Main.overview?._overview?.controls?._stateAdjustment?.disconnect(this._stateConId);
-            } catch (_e) {
-                // Expected: the object may already be gone.
-            }
-            this._stateConId = 0;
-        }
-        this._destroyBgGroup();
-        Main.layoutManager?.overviewGroup?.remove_style_class_name?.('fluid-glass-vgrid-bg-active');
-    }
-}
 
 export class AppGridManager {
     constructor(path, settings, logger) {
@@ -392,7 +113,7 @@ export class AppGridManager {
                     });
                 }
             } catch (e) {
-                reportError('glass/surfaces/appGridManager.js:369', e);
+                reportError('glass/surfaces/appGridManager.js:116', e);
             }
             return GLib.SOURCE_REMOVE;
         });
@@ -982,172 +703,6 @@ export class AppGridManager {
         }
     }
 
-    _updateFolderDialogSize(dialog) {
-        const view = dialog?._view;
-        const grid = view?._grid;
-        const lm = grid?.layout_manager ?? grid?.layoutManager;
-        if (!view || !grid || !lm)
-            return;
-
-        grid._isFolder = true;
-        grid._view = view;
-        lm._isFolder = true;
-
-        const items = view._orderedItems ?? [];
-        for (const item of items)
-            item?._updateMultiline?.();
-
-        const nItems = Math.max(1, items.length);
-        const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
-        const monIdx = global.display.get_primary_monitor();
-        const mon = global.display.get_monitor_geometry(monIdx);
-        const monW = (mon?.width || 1024) / scaleFactor;
-        const monH = (mon?.height || 640) / scaleFactor;
-
-        const maxDialogW = Math.max(360, Math.min(Math.round(monW * 0.78), monW - 72));
-        const maxDialogH = Math.max(280, Math.min(Math.round(monH * 0.82), monH - 80));
-
-        let cols;
-        let rows;
-        if (nItems === 1) {
-            cols = 1;
-            rows = 1;
-        } else if (nItems === 2) {
-            cols = 2;
-            rows = 1;
-        } else if (nItems === 3) {
-            cols = 3;
-            rows = 1;
-        } else if (nItems === 4) {
-            cols = 2;
-            rows = 2;
-        } else if (nItems <= 6) {
-            cols = 3;
-            rows = 2;
-        } else if (nItems <= 9) {
-            cols = 3;
-            rows = 3;
-        } else {
-            cols = maxDialogW >= 560 ? 4 : 3;
-            rows = 3;
-        }
-
-        const folderSpacing = 16;
-        const padH = 48;
-        const padV = 44;
-        const entryNatH = dialog._entryBox
-            ? dialog._entryBox.get_preferred_height(-1)[1] / scaleFactor
-            : 48;
-        const headerH = Math.max(46, Math.ceil(entryNatH));
-
-        let multiPage = nItems > cols * rows;
-        const hideDotsCfg = this._settings.get_boolean('app-grid-hide-page-indicators');
-        const showArrowsCfg = this._settings.get_boolean('app-grid-show-page-arrows');
-
-        const cfgIconSize = this._settings.get_int('app-grid-icon-size');
-        const maxFolderIcon = cfgIconSize > 0
-            ? Math.min(cfgIconSize, 96)
-            : (monH <= 740 ? 64 : 80);
-        const candidates = [96, 80, 64, 48].filter(s => s <= maxFolderIcon);
-        if (!candidates.length)
-            candidates.push(48);
-
-        const sampleItems = items.slice(0, Math.min(items.length, cols * rows));
-        const measureCellSize = size => {
-            const minTileW = size + 44;
-            const minTileH = size + 48;
-            let maxDim = minTileH;
-            for (const item of sampleItems) {
-                if (!item?.icon?.setIconSize)
-                    continue;
-                item.set_style(`min-width: ${minTileW}px; min-height: ${minTileH}px;`);
-                item.icon.setIconSize(size);
-                const [minW] = item.get_preferred_width(-1);
-                const [minH, natH] = item.get_preferred_height(minTileW * scaleFactor);
-                const w = minW / scaleFactor;
-                const h = Math.max(minH, natH) / scaleFactor;
-                maxDim = Math.max(maxDim, w, h);
-            }
-            return Math.ceil(maxDim);
-        };
-
-        let chosenSize = candidates[candidates.length - 1];
-        let cellSize = measureCellSize(chosenSize);
-
-        for (const size of candidates) {
-            const cSize = measureCellSize(size);
-            const sideInd = multiPage ? (showArrowsCfg ? 44 : 14) : 8;
-            const dotsH = (!hideDotsCfg && multiPage) ? 26 : 0;
-            const reqW = cols * cSize + Math.max(0, cols - 1) * folderSpacing + padH + 2 * sideInd + 16;
-            const reqH = rows * cSize + Math.max(0, rows - 1) * folderSpacing + padV + headerH + dotsH + 16;
-            if (reqW <= maxDialogW && reqH <= maxDialogH) {
-                chosenSize = size;
-                cellSize = cSize;
-                break;
-            }
-        }
-
-        while (rows > 1) {
-            multiPage = nItems > cols * rows;
-            const dotsH = (!hideDotsCfg && multiPage) ? 26 : 0;
-            const reqH = rows * cellSize + Math.max(0, rows - 1) * folderSpacing + padV + headerH + dotsH + 16;
-            if (reqH <= maxDialogH)
-                break;
-            rows -= 1;
-        }
-
-        multiPage = nItems > cols * rows;
-        const sideInd = multiPage ? (showArrowsCfg ? 44 : 14) : 8;
-        const dotsH = (!hideDotsCfg && multiPage) ? 26 : 0;
-
-        const minTileW = chosenSize + 44;
-        for (const item of items) {
-            item?.set_style?.(`min-width: ${minTileW}px; min-height: ${cellSize}px;`);
-            item?.icon?.setIconSize?.(chosenSize);
-        }
-
-        const gridW = cols * cellSize + Math.max(0, cols - 1) * folderSpacing;
-        const gridH = rows * cellSize + Math.max(0, rows - 1) * folderSpacing;
-
-        if (dialog._entry)
-            dialog._entry.set_style('width: 170px; min-width: 0;');
-        const entryMinW = dialog._entryBox
-            ? Math.ceil(dialog._entryBox.get_preferred_width(-1)[0] / scaleFactor) + padH + 12
-            : 340;
-
-        const dialogW = Math.min(maxDialogW, Math.max(340, entryMinW, Math.ceil(gridW + padH + 2 * sideInd + 16)));
-        const dialogH = Math.min(maxDialogH, Math.max(240, Math.ceil(gridH + padV + headerH + dotsH + 16)));
-
-        grid.set_style(
-            `column-spacing: ${folderSpacing}px; ` +
-            `max-column-spacing: ${folderSpacing}px; ` +
-            `row-spacing: ${folderSpacing}px; ` +
-            `max-row-spacing: ${folderSpacing}px;`
-        );
-
-        lm.allow_incomplete_pages = false;
-        lm.columns_per_page = cols;
-        lm.rows_per_page = rows;
-        lm.fixedIconSize = chosenSize;
-        lm._childrenMaxSize = -1;
-        grid._gridModes = [{columns: cols, rows}];
-        grid._currentMode = 0;
-
-        lm.updateIconSize?.();
-        view._redisplay?.();
-
-        const showDots = !hideDotsCfg && multiPage;
-        if (view._pageIndicators) {
-            view._pageIndicators.visible = showDots;
-            view._pageIndicators.opacity = showDots ? 220 : 0;
-        }
-        const arrowScale = (multiPage && showArrowsCfg) ? 1 : 0;
-        view._prevPageArrow?.set_scale(arrowScale, arrowScale);
-        view._nextPageArrow?.set_scale(arrowScale, arrowScale);
-
-        dialog._viewBox?.set_style(`width: ${dialogW}px; height: ${dialogH}px;`);
-    }
-
     _captureOriginals(appDisplay) {
         if (this._savedAppDisplayName === null)
             this._savedAppDisplayName = appDisplay.name ?? '';
@@ -1421,3 +976,5 @@ export class AppGridManager {
         this._restore();
     }
 }
+
+Object.assign(AppGridManager.prototype, FolderDialogMethods);

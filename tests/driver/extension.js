@@ -1102,6 +1102,41 @@ async function runSuite() {
             check(icons > 0 && result === 'ok',
                 `dock finds its icons and window actions run (${icons} icons, ${app?.get_id() ?? 'no app'}: ${result})`);
         }
+
+        // App folders (appGridFolderDialog.js): with the custom app grid on
+        // (Applications launcher off), opening a GNOME app folder sizes its
+        // popup to fit the apps.
+        const gridSettings = settingsFor('org.gnome.shell.extensions.fluid-glass.glass');
+        const gridBefore = ['enable-launchwindow', 'enable-custom-app-grid'].map(k => gridSettings.get_boolean(k));
+        gridSettings.set_boolean('enable-launchwindow', false);
+        gridSettings.set_boolean('enable-custom-app-grid', true);
+        await sleep(1500);
+        const appDisplay = Main.overview._overview?._controls?._appDisplay;
+        const folder = appDisplay?._folderIcons?.find(f => f?.visible) ?? appDisplay?._folderIcons?.[0];
+        if (!folder) {
+            log('INFO', 'no app folder to open; folder popup sizing not checked');
+        } else {
+            let sized = false, why = '';
+            try {
+                Main.overview.show();
+                await sleep(1200);
+                folder.open();
+                await sleep(1200);
+                const style = folder._dialog?._viewBox?.get_style?.() ?? '';
+                sized = /width: \d+px; height: \d+px/.test(style);
+                why = style || `open=${folder._dialog?._isOpen}`;
+                folder._dialog?.popdown?.();
+                await sleep(500);
+            } catch (e) {
+                why = `${e}`;
+            }
+            Main.overview.hide();
+            await sleep(800);
+            check(sized, `app folder popup is sized to its apps (${folder._name ?? folder.id ?? '?'}: ${why})`);
+        }
+        gridSettings.set_boolean('enable-launchwindow', gridBefore[0]);
+        gridSettings.set_boolean('enable-custom-app-grid', gridBefore[1]);
+        await sleep(1500);
     }
 
     // Lock screen: only the visual subsystems keep running while locked.
