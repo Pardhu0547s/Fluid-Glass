@@ -35,8 +35,8 @@ extension.js                 enable(): starts three subsystems, each on its own 
 | `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, contrast sampling |
 | `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings; `launchWindow/` holds the Applications window's grid, folders, drag and drop, and menus |
 | `fluid-glass/glass/desktop/`, `iconStyle/`, `rendering/`, `workers/` | Desktop widgets, icon styling, GPU pipelines, background workers |
-| `fluid-glass/topbar/` | Top bar: `widgets/` (menus, Control Center, Notification Center), `services/` (Wi-Fi, battery, weather, …), `compat/` (GNOME internals), `adapters/` (other extensions) |
-| `fluid-glass/dock/` | The dock; `settings/` is its settings store, `appIcons/` draws live icons (clock, calendar) |
+| `fluid-glass/topbar/` | Top bar: `widgets/` (menus, Control Center with `controlCenter/` for its editor and icon, Notification Center with `nc/` for its widgets), `services/` (Wi-Fi, battery, weather, …), `compat/` (GNOME internals), `adapters/` (other extensions) |
+| `fluid-glass/dock/` | The dock: `dock.js` (layout, animation), `dockIcons.js` (finding and inspecting icons), `dockWindows.js` (click and scroll actions on windows), `position.js` (edge and alignment); `settings/` is its settings store, `appIcons/` draws live icons (clock, calendar) |
 | `fluid-glass/schemas/` | Settings (`fluid-glass`, `.topbar`, `.glass`, `.dock`) |
 | `fluid-glass/presets/` | Optional default settings (`install.sh --with-presets`) |
 | `tests/` | `run-all.sh` and everything it runs |
@@ -59,8 +59,8 @@ Outside the extension:
   `styleStatusMenu()`, so it gets glass tiles and the Separate Tiles switch.
 - **New setting:** add the key to the matching schema, read it where it is
   used, and add it to `prefs.js` if people should change it.
-- **New Control Center tile:** add it in `topbar/widgets/controlCenter.js`
-  (`DEFAULT_ORDER`, `DEFAULT_SIZES`).
+- **New Control Center tile:** build it in `topbar/widgets/controlCenter.js`
+  and list it in `controlCenter/constants.js` (`DEFAULT_ORDER`, `DEFAULT_SIZES`).
 
 Names follow [`NAMING.md`](NAMING.md).
 

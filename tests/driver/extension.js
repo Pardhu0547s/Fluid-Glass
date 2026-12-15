@@ -1078,6 +1078,30 @@ async function runSuite() {
             cc.menu.close(false);
             await sleep(300);
         }
+
+        // Dock: icon discovery and the window actions (dockIcons.js,
+        // dockWindows.js) run on a real app that has no windows open.
+        const dock0 = Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.dock?.instance?.docks?.[0];
+        if (dock0) {
+            const appSys = Shell.AppSystem.get_default();
+            const app = appSys.get_installed().map(i => appSys.lookup_app(i.get_id()))
+                .find(a => a && a.get_n_windows() === 0);
+            let icons = 0, result = 'no app';
+            try {
+                icons = dock0._findIcons().length;
+                if (app) {
+                    const windows = dock0.getAppWindowsFiltered(app);
+                    dock0._maybeMinimizeOrMaximize(app);
+                    dock0._cycleWindows(app, {modifier_state: 0});
+                    result = Array.isArray(windows) && windows.length === 0 ? 'ok' : `windows=${windows}`;
+                }
+            } catch (e) {
+                result = `${e}`;
+            }
+            dock0._lockedCycle = false;
+            check(icons > 0 && result === 'ok',
+                `dock finds its icons and window actions run (${icons} icons, ${app?.get_id() ?? 'no app'}: ${result})`);
+        }
     }
 
     // Lock screen: only the visual subsystems keep running while locked.

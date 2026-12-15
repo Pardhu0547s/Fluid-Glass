@@ -7,7 +7,7 @@ import St from 'gi://St';
 import Graphene from 'gi://Graphene';
 const Point = Graphene.Point;
 
-import { DockPosition } from './dock.js';
+import { DockPosition } from './position.js';
 import { Vector } from './vector.js';
 
 const ANIM_POSITION_PER_SEC = 450 / 1000;

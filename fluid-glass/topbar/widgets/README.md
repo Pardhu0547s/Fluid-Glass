@@ -9,7 +9,7 @@ and GNOME's own indicators keep working.
 |------|-------|---------|
 | `systemMenu.js`    | 3 | Apple-menu analogue (logo → About / Settings / Sleep / Lock / Log Out). Logo is user-configurable, never a bundled Apple asset. |
 | `activeApp.js`     | 4 | Bold name of the focused application, tracked via `global.display.focus_window` with debounce. |
-| `controlCenter.js` | 6 ✅ | Independent Control Center glyph with a custom Liquid Glass Tahoe popup and native Quick Settings compatibility mode. Mirrors third-party Quick Settings toggles as capsules via `services/quickSettingsBridge.js`. |
+| `controlCenter.js` | 6 ✅ | Independent Control Center glyph with a custom Liquid Glass Tahoe popup and native Quick Settings compatibility mode. Mirrors third-party Quick Settings toggles as capsules via `services/quickSettingsBridge.js`. Edit mode, other extensions' tiles, constants and the panel icon live in `controlCenter/`. |
 | `wifiMenu.js`      | 11 ✅ | Standalone Wi-Fi glyph and popup: radio switch, live access points, active-network checkmark and connect/disconnect actions. |
 | `batteryMenu.js`   | 11 ✅ | Standalone battery glyph/percentage and popup: charge details, power source and power-profile selection. |
 | `statusMenu.js`    | 11 ✅ | Shared Tahoe popup presentation for the independent status menus. |

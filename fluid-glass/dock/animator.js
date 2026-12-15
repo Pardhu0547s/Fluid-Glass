@@ -4,7 +4,7 @@ import Gio from 'gi://Gio';
 const Point = Graphene.Point;
 
 import { Dot } from './appIcons/dot.js';
-import { DockPosition } from './dock.js';
+import { DockPosition } from './position.js';
 
 import { DockItemDotsOverlay, DockItemBadgeOverlay } from './dockItems.js';
 import {

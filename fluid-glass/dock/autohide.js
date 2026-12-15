@@ -1,6 +1,6 @@
 import Meta from 'gi://Meta';
 
-import { DockPosition } from './dock.js';
+import { DockPosition } from './position.js';
 import { isInRect, isOverlapRect } from './utils.js';
 import { reportError } from '../core/report.js';
 
