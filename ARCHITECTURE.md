@@ -2,7 +2,7 @@
 
 Fluid Glass has two halves:
 
-- **Themes** (`themes/`, `build.sh`, `vendor/`): GTK and GNOME Shell themes
+- **Themes** (`themes/`, `scripts/build-themes.sh`, `vendor/`): GTK and GNOME Shell themes
   built from SCSS, plus the MacTahoe icon theme.
 - **The extension** (`fluid-glass/`): the glass top bar, menus, Control
   Center, Notification Center, launchers, dock, and the login and lock

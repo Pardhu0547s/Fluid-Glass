@@ -457,7 +457,7 @@ if [[ "${need_build}" == "true" ]]; then
   build_args=(-c all -s "${STYLE}" -o "${SRC_DIST}")
   [[ "${HD}" == "false" ]] && build_args+=(--laptop) || true
   info "Building themes (style: ${STYLE})"
-  "${REPO_DIR}/build.sh" "${build_args[@]}" >/dev/null
+  "${REPO_DIR}/scripts/build-themes.sh" "${build_args[@]}" >/dev/null
 fi
 
 info "Installing GTK/Shell themes to ${DEST}"

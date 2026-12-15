@@ -20,6 +20,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gjs libglib2.0-bin dconf-cli python3-gi rsync sassc
       - name: Build the themes
-        run: ./build.sh -c all -s normal
+        run: scripts/build-themes.sh -c all -s normal
       - name: Run the checks
         run: tests/run-all.sh --quick
