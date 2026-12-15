@@ -1239,7 +1239,8 @@ export class AdaptiveClassContrast {
                 this._idleId = 0;
                 if (!this._active || epoch !== this._epoch)
                     return GLib.SOURCE_REMOVE;
-                this._sampleInitialOrUpdate(epoch);
+                this._sampleInitialOrUpdate(epoch)
+                    .catch(e => reportError('glass/contrastSampler.js:sampleInitial', e));
                 return GLib.SOURCE_REMOVE;
             });
         } else {

@@ -37,4 +37,20 @@ for f in files:
         if re.search(r'(?<![.\w$])' + name + r'\b(?!\s*:)', code):
             print(f'{os.path.relpath(f, ext)}: uses {name} without importing it')
             bad += 1
+# Methods called on `this` that nothing in the extension defines (e.g. a helper
+# deleted while a caller in a shared base class still uses it). Every file
+# counts, because methods are often added from other files (mixins,
+# Object.assign, base classes).
+defined = set()
+for f in files:
+    # Definitions are read with only comments removed: template literals with
+    # ${...} can confuse strip() and hide the code after them.
+    code = re.sub(r'//[^\n]*', '', re.sub(r'/\*.*?\*/', '', open(f).read(), flags=re.S))
+    defined |= set(re.findall(r'^\s+(?:static\s+|async\s+|get\s+|set\s+)*(_\w+)\s*\(', code, re.M))
+    defined |= set(re.findall(r'(_\w+)\s*[:=]', code))
+for f in files:
+    code = strip(open(f).read())
+    for name in sorted(set(re.findall(r'\bthis\.(_\w+)\s*\(', code)) - defined):
+        print(f'{os.path.relpath(f, ext)}: calls this.{name}() but nothing defines it')
+        bad += 1
 sys.exit(1 if bad else 0)
