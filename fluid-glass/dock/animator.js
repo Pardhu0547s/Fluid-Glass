@@ -1,7 +1,5 @@
 import St from 'gi://St';
-import Graphene from 'gi://Graphene';
 import Gio from 'gi://Gio';
-const Point = Graphene.Point;
 
 import { Dot } from './appIcons/dot.js';
 import { DockPosition } from './position.js';
@@ -161,7 +159,6 @@ export let Animator = class {
     let iconSize = dock._iconSizeScaledDown;
     let scaleFactor = dock._scaleFactor;
 
-    let nearestIdx = -1;
     let nearestIcon = null;
     let nearestDistance = -1;
 
@@ -195,7 +192,6 @@ export let Animator = class {
       ) {
         nearestDistance = dst;
         nearestIcon = icon;
-        nearestIdx = idx;
         icon._distance = dst;
       }
 
@@ -242,14 +238,9 @@ export let Animator = class {
       edge_distance = 0;
     }
 
-    let total_scale = 0;
-    let did_scale_count = 0;
-
     let firstIcon = null;
-    let lastIcon = null;
     let iconTable = [];
 
-    let scaleAtMin = 1;
     let scaleAtMax = 1;
     if (magnify != 0) {
       scaleAtMax = 1 + magnify;
@@ -277,7 +268,6 @@ export let Animator = class {
       if (firstIcon == null) {
         firstIcon = icon;
       }
-      lastIcon = null;
 
       let scale = 1;
       let dx = original_pos[0] - px;
@@ -300,19 +290,17 @@ export let Animator = class {
         icon._translateRise = sz * rise;
         didScale = true;
 
-        total_scale += scale;
-        did_scale_count += 1;
       }
 
       icon._scale = scale;
       icon._targetScale = scale;
 
-      if (
+      // Icons drawn from a raster (non-SVG) file are not scaled here.
+      const rasterFile =
         icon._icon.gicon &&
         icon._icon.gicon.file != null &&
-        !icon._icon.gicon.file?.get_path()?.toLowerCase().endsWith('svg')
-      ) {
-      } else {
+        !icon._icon.gicon.file?.get_path()?.toLowerCase().endsWith('svg');
+      if (!rasterFile) {
         icon._icon.set_scale(scale, scale);
       }
 
@@ -323,8 +311,6 @@ export let Animator = class {
 
     let largestIconScale = 1;
 
-    let total_spread_left = 0;
-    let total_spread_right = 0;
     let hoveredIcon = dock._lastHoveredIcon;
     for (let i = 0; i < iconTable.length; i++) {
       if (iconTable.length < 2) break;
@@ -343,12 +329,10 @@ export let Animator = class {
         for (let j = i - 1; j >= 0; j--) {
           let left = iconTable[j];
           left._translate -= offset;
-          total_spread_left += offset;
         }
         for (let j = i + 1; j < iconTable.length; j++) {
           let right = iconTable[j];
           right._translate += offset;
-          total_spread_right += offset;
         }
       }
     }
@@ -1135,7 +1119,7 @@ export let Animator = class {
       {
         _duration: 10,
         _func: (f, s) => {
-          let [container, appwell] = getTarget(app_id);
+          let [, appwell] = getTarget(app_id);
           if (!appwell) return;
           try {
             appwell._bounce = false;

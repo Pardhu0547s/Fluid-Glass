@@ -5,7 +5,6 @@ import St from 'gi://St';
 
 import { getAllocatedSize, resolveMonitorGeometry, placeScreenGlass, applyGlassScale, GLASS_SHADOW_MAX_RADIUS } from '../actors.js';
 export { SHADER_PADDING } from '../actors.js';
-import { SHADER_PADDING } from '../actors.js';
 
 // How many frames to wait for a menu to appear before showing it at rest.
 export const INTRO_WAIT_FRAMES = 30;

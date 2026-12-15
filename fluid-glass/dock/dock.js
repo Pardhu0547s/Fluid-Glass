@@ -335,7 +335,6 @@ export let Dock = GObject.registerClass(
       let dash = new Dash();
 
       dash._adjustIconSize = () => {};
-      let con = console;
       let orig = dash._createAppItem;
       orig = orig.bind(dash);
       dash._createAppItem = function (app) {

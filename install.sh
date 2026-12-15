@@ -33,7 +33,6 @@ MACTAHOE_ICON_SRC="${REPO_DIR}/vendor/MacTahoe-icon-theme"
 MACTAHOE_ICON_REF=""
 EXT_UUID="fluid-glass@pardhu0547s.github.io"
 EXT_DEST="${HOME}/.local/share/gnome-shell/extensions/${EXT_UUID}"
-SYS_EXT_DEST="/usr/share/gnome-shell/extensions/${EXT_UUID}"
 GTK4_ITEMS=(gtk.css gtk-dark.css gtk-light.css assets windows-assets)
 
 usage() {
@@ -412,6 +411,8 @@ restore_gtk4() {
     return 0
   fi
   local legacy
+  # The oldest backup by time; ls -t is the simplest way to sort by it.
+  # shellcheck disable=SC2012
   legacy="$(ls -tr "${GTK4_CONF}"/gtk.css.backup.* 2>/dev/null | head -n1 || true)"
   if [[ -n "${legacy}" ]]; then
     rm -rf "${GTK4_CONF:?}/gtk.css" "${GTK4_CONF:?}/gtk-dark.css" "${GTK4_CONF:?}/gtk-light.css" \
@@ -503,12 +504,10 @@ if [[ -z "${COLOR}" ]]; then
 fi
 
 if [[ "${THEME_NAME}" == *-Dark ]]; then
-  IS_DARK="true"
   PREFER_DARK="1"
   COLOR_SCHEME="prefer-dark"
   ICON_THEME_NAME="MacTahoe-dark"
 else
-  IS_DARK="false"
   PREFER_DARK="0"
   COLOR_SCHEME="prefer-light"
   ICON_THEME_NAME="MacTahoe-light"

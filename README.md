@@ -120,7 +120,7 @@ tests/run-all.sh            # every check, including headless GNOME Shell runs (
 tests/run-all.sh --quick    # without the GNOME Shell runs (what CI runs)
 ```
 
-The quick checks need `gjs` with GdkPixbuf (`gir1.2-gdkpixbuf-2.0` on Ubuntu; any GNOME desktop has it). The full run also needs `gnome-shell` 51, `gjs`, `node`, `dbus-run-session` and Python Pillow (`python3-pil`) for the contrast report. CI (`.github/workflows/tests.yml`) runs the quick checks on every push and pull request. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for how the project is put together, and [`CHANGELOG.md`](CHANGELOG.md) for what changed.
+Linting: run `npm ci` once for ESLint (`npm run lint` runs it alone), and install `shellcheck`; `run-all.sh` skips either if missing. The quick checks need `gjs` with GdkPixbuf (`gir1.2-gdkpixbuf-2.0` on Ubuntu; any GNOME desktop has it). The full run also needs `gnome-shell` 51, `gjs`, `node`, `dbus-run-session` and Python Pillow (`python3-pil`) for the contrast report. CI (`.github/workflows/tests.yml`) runs the quick checks on every push and pull request. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for how the project is put together, and [`CHANGELOG.md`](CHANGELOG.md) for what changed.
 
 ---
 

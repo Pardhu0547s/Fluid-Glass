@@ -82,7 +82,7 @@ elif (( SHELL_VERSION >= 47 )); then WIDGETS="47-0"
 else                                 WIDGETS="46-0"
 fi
 
-SASSC_OPT="-M -t expanded"
+SASSC_OPT=(-M -t expanded)
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 cp -r "${SRC_DIR}/sass" "${SRC_DIR}/main" "${TMP}/"
@@ -161,7 +161,7 @@ for color in "${COLORS[@]}"; do
   mkdir -p "${T}/gnome-shell/assets" "${T}/gtk-3.0" "${T}/gtk-4.0"
 
   echo "==> ${THEME}: gnome-shell"
-  sassc ${SASSC_OPT} "${TMP}/main/gnome-shell/build${color}.scss" "${T}/gnome-shell/gnome-shell.css"
+  sassc "${SASSC_OPT[@]}" "${TMP}/main/gnome-shell/build${color}.scss" "${T}/gnome-shell/gnome-shell.css"
   cp -r "${A}/gnome-shell/icons"                    "${T}/gnome-shell/"
   cp    "${SRC_DIR}/main/gnome-shell/pad-osd.css"   "${T}/gnome-shell/"
   cp -r "${A}/gnome-shell/common-assets/"*          "${T}/gnome-shell/assets/"
@@ -174,13 +174,13 @@ for color in "${COLORS[@]}"; do
   done
 
   echo "==> ${THEME}: gtk-3.0"
-  sassc ${SASSC_OPT} "${TMP}/main/gtk-3.0/build${color}.scss" "${T}/gtk-3.0/gtk.css"
-  sassc ${SASSC_OPT} "${TMP}/main/gtk-3.0/buildDark.scss"     "${T}/gtk-3.0/gtk-dark.css"
+  sassc "${SASSC_OPT[@]}" "${TMP}/main/gtk-3.0/build${color}.scss" "${T}/gtk-3.0/gtk.css"
+  sassc "${SASSC_OPT[@]}" "${TMP}/main/gtk-3.0/buildDark.scss"     "${T}/gtk-3.0/gtk-dark.css"
 
   echo "==> ${THEME}: gtk-4.0"
-  sassc ${SASSC_OPT} "${TMP}/main/gtk-4.0/build${color}.scss" "${T}/gtk-4.0/gtk.css"
-  sassc ${SASSC_OPT} "${TMP}/main/gtk-4.0/buildDark.scss"     "${T}/gtk-4.0/gtk-dark.css"
-  sassc ${SASSC_OPT} "${TMP}/main/gtk-4.0/buildLight.scss"    "${T}/gtk-4.0/gtk-light.css"
+  sassc "${SASSC_OPT[@]}" "${TMP}/main/gtk-4.0/build${color}.scss" "${T}/gtk-4.0/gtk.css"
+  sassc "${SASSC_OPT[@]}" "${TMP}/main/gtk-4.0/buildDark.scss"     "${T}/gtk-4.0/gtk-dark.css"
+  sassc "${SASSC_OPT[@]}" "${TMP}/main/gtk-4.0/buildLight.scss"    "${T}/gtk-4.0/gtk-light.css"
 
   for g in gtk-3.0 gtk-4.0; do
     cp -r "${A}/gtk/common-assets/assets"                 "${T}/${g}/"

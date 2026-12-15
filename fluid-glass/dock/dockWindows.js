@@ -31,8 +31,6 @@ export const WindowMethods = {
       (isCtrlPressed || isMiddleButton);
     if (openNewWindow) return;
 
-    let workspaceManager = global.workspace_manager;
-    let activeWs = workspaceManager.get_active_workspace();
     let focusedWindow = null;
 
     windows.forEach((w) => {
@@ -153,7 +151,6 @@ export const WindowMethods = {
 
   _onScrollEvent(obj, evt) {
     this._lastScrollEvent = evt;
-    let pointer = global.get_pointer();
     let target = this._nearestIcon;
     if (target) {
       if (this._scrollCounter < -2 || this._scrollCounter > 2)

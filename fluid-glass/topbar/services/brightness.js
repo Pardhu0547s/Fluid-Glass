@@ -184,7 +184,8 @@ export const BrightnessService = GObject.registerClass({
                         this._ctlLevel = val;
                         this.emit('changed');
                     }
-                } catch (_e) {
+                } catch (e) {
+                    reportError('topbar/services/brightness.js:brightnessctl', e);
                 }
             });
         } catch (_e) {

@@ -147,7 +147,7 @@ export const DockItemBadgeOverlay = GObject.registerClass(
   class DockItemBadgeOverlay extends DockItemOverlay {
     update(icon, data) {
       let renderer = this.renderer;
-      let { noticesCount, position, vertical, extension, scale } = data;
+      let { noticesCount, extension } = data;
 
       let rw = icon._icon.width;
       let rh = icon._icon.height;
@@ -345,7 +345,6 @@ export const DockBackground = GObject.registerClass(
         iconSize,
         scaleFactor,
         vertical,
-        position,
         panel_mode,
         dock,
       } = params;

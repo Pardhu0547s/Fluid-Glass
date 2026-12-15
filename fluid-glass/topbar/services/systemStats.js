@@ -85,6 +85,7 @@ export function findCpuTemperatureInput() {
                 if (!drivers.has(driver))
                     drivers.set(driver, path);
             } catch (_e) {
+                // Expected: some hwmon entries have no name file.
             }
         }
         enumerator.close(null);

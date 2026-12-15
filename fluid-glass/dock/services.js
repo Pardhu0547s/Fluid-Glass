@@ -198,7 +198,6 @@ export const Services = class {
     }
 
     this.last_mounted = mount;
-    let basename = this._getMountName(mount);
     this.setupMountIcon(mount);
     this.extension.animate();
     return true;
@@ -230,7 +229,7 @@ export const Services = class {
     let trash_action = 'gio trash --empty';
 
     let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=Trash\nExec=${open_app} trash:///\nIcon=user-trash\nStartupWMClass=trash-fluid-glass-dock\nActions=trash\n\n[Desktop Action trash]\nName=Empty Trash\nExec=${trash_action}\nTerminal=false\n`;
-    const [, etag] = fn.replace_contents(
+    fn.replace_contents(
       content,
       null,
       false,
@@ -247,7 +246,7 @@ export const Services = class {
     let open_app = 'nautilus --select';
 
     let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${title}\nExec=${open_app} ${execArg(full_path)}\nIcon=${icon}\nStartupWMClass=${name}-fluid-glass-dock\n`;
-    const [, etag] = fn.replace_contents(
+    fn.replace_contents(
       content,
       null,
       false,
@@ -283,8 +282,6 @@ export const Services = class {
 
   setupMountIcon(mount) {
     let basename = this._getMountName(mount);
-    if (basename.startsWith('/')) {
-    }
     let label = mount.get_name();
     let appname = `mount-${this._toSafeFileName(
       basename
@@ -303,7 +300,7 @@ export const Services = class {
       let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${label}\nExec=xdg-open ${execArg(location.get_uri())}\nIcon=${icon}\nStartupWMClass=mount-${this._toSafeFileName(
         basename
       )}-fluid-glass-dock\nActions=unmount;\n\n[Desktop Action unmount]\nName=Unmount\nExec=${unmount_exec}\n`;
-      const [, etag] = fn.replace_contents(
+      fn.replace_contents(
         content,
         null,
         false,
@@ -411,7 +408,8 @@ export const Services = class {
               if (prev != this.trashFull) {
                 this.extension.animate({ refresh: true });
               }
-            } catch (_e) {
+            } catch (e) {
+              reportError('dock/services.js:trash-check', e);
             }
           });
         } catch (_e) {
@@ -582,7 +580,8 @@ export const Services = class {
       }
     }
 
-    return 'Volume';
+    // Each mount needs its own name: it becomes the dock item's id.
+    return name || 'Volume';
   }
 
   checkMounts() {
@@ -593,20 +592,8 @@ export const Services = class {
     }
 
     let mounts = this._volumeMonitor.get_mounts() || [];
-    let mount_ids = mounts.map((mount) => {
-      let basename = this._getMountName(mount);
-      let appname = `mount-${this._toSafeFileName(
-        basename
-      )}-fluid-glass-dock.desktop`;
-      return appname;
-    });
-
     this.mounts = mounts;
     mounts.forEach((mount) => {
-      let basename = this._getMountName(mount);
-      let appname = `mount-${this._toSafeFileName(
-        basename
-      )}-fluid-glass-dock.desktop`;
       this._deferredMounts.push(mount);
     });
 
@@ -621,7 +608,7 @@ export const Services = class {
       return;
     }
 
-    let { scaleFactor, iconSize, dock } = settings;
+    let { dock } = settings;
 
     if (this.extension.trash_icon && icon.icon_name.startsWith('user-trash')) {
       let new_icon = this.trashFull ? 'user-trash-full' : 'user-trash';

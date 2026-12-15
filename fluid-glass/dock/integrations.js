@@ -76,7 +76,6 @@ export const Integrations = class {
         .forEach((dashElement) => {
           pids = dashElement.child._delegate.app.get_pids();
           if (pids && pids.indexOf(pid) >= 0) {
-            let renderer = dashElement;
             if (dashElement._renderer) {
               dashElement = dashElement._renderer;
             }

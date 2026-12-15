@@ -24,7 +24,8 @@ cp -r "${REPO}/fluid-glass" "${EXT}/${UUID}"
 glib-compile-schemas "${EXT}/${UUID}/schemas"
 cp -r "${REPO}/tests/login-driver" "${EXT}/${DRIVER}"
 # The settings snapshot sync-gdm.sh gives the login screen, with a wallpaper.
-wp="$(ls /usr/share/backgrounds/*.{png,jpg} 2>/dev/null | head -1)"
+wp=""
+for f in /usr/share/backgrounds/*.{png,jpg}; do [[ -e "${f}" ]] && { wp="${f}"; break; }; done
 mkdir -p "${XDG_CONFIG_HOME}/fluid-glass"
 # Dark Glass off and a menu tint, as the user's preset would set them.
 printf '{"wallpaper-path": "%s", "schemas": {"glass": {"glass-dark": "false", "menu-tint-strength": "0.27"}}}\n' "${wp}" > "${XDG_CONFIG_HOME}/fluid-glass/greeter-prefs.json"

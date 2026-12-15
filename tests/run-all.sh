@@ -41,6 +41,23 @@ run "schemas compile --strict" glib-compile-schemas --strict --targetdir="${TMP}
 step "Shell scripts"
 run "bash -n" bash -c "for f in '${REPO}'/*.sh '${REPO}'/scripts/*.sh '${EXT}'/login/*.sh '${REPO}'/tests/*.sh; do bash -n \"\$f\" || exit 1; done"
 
+step "Linters (ESLint, ShellCheck)"
+# ESLint comes from `npm ci` (package.json); ShellCheck from the system.
+# Missing tools are skipped locally; CI sets FG_REQUIRE_LINT=1 to fail instead.
+missing_lint() {
+    if [[ "${FG_REQUIRE_LINT:-}" == "1" ]]; then echo "FAIL: $1 not installed"; failed+=("$1"); else echo "SKIP: $1 not installed ($2)"; fi
+}
+if [[ -x "${REPO}/node_modules/.bin/eslint" ]]; then
+    run "eslint" bash -c "cd '${REPO}' && node_modules/.bin/eslint fluid-glass tests eslint.config.js"
+else
+    missing_lint "eslint" "run npm ci"
+fi
+if command -v shellcheck >/dev/null; then
+    run "shellcheck" bash -c "cd '${REPO}' && shellcheck install.sh scripts/*.sh tests/*.sh fluid-glass/login/*.sh"
+else
+    missing_lint "shellcheck" "install the shellcheck package"
+fi
+
 step "Unit tests"
 run "unit tests" env GSETTINGS_BACKEND=memory gjs -m "${REPO}/tests/unit.js"
 

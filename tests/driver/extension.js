@@ -129,7 +129,7 @@ async function screenshot(path) {
     const file = Gio.File.new_for_path(path);
     const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
     await new Promise(r => new Shell.Screenshot().screenshot(false, stream, (o, res) => {
-        try { o.screenshot_finish(res); } catch (_e) {}
+        try { o.screenshot_finish(res); } catch (_e) { /* the run goes on without this picture */ }
         stream.close(null);
         r();
     }));
@@ -250,7 +250,7 @@ async function measure(name, open, getActor, close) {
     check(seen.size > 0 && opens, `${name}: has glass and opens with its animation (${motion})`);
     try {
         await close?.();
-    } catch (_e) {}
+    } catch (_e) { /* already closed */ }
     await sleep(700);
 }
 
@@ -716,7 +716,7 @@ async function runSuite() {
         {
             const bin = Main.messageTray._bannerBin;
             const describe = a => {
-                const [x, y] = a.get_transformed_position();
+                const [x] = a.get_transformed_position();
                 const node = a.get_theme_node?.();
                 const m = node ? ['left', 'right'].map(sd => node.get_margin(St.Side[sd.toUpperCase()])) : [];
                 return `${a.constructor.name}.${a.style_class ?? ''} x=${Math.round(x)} w=${Math.round(a.width)} margin=${m}`;
@@ -1129,7 +1129,7 @@ async function runSuite() {
                         const file = Gio.File.new_for_path(`${GLib.getenv('FG_TEST_DESKSHOT')}/desktop-widgets.png`);
                         const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
                         new Shell.Screenshot().screenshot(false, stream, (o, res) => {
-                            try { o.screenshot_finish(res); } catch (_e) {}
+                            try { o.screenshot_finish(res); } catch (_e) { /* the run goes on without this picture */ }
                             stream.close(null);
                             resolve();
                         });
@@ -1271,7 +1271,7 @@ async function runSuite() {
                 const file = Gio.File.new_for_path(`${GLib.getenv('FG_TEST_LOCKSHOT')}/lock-screen.png`);
                 const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
                 new Shell.Screenshot().screenshot(false, stream, (o, res) => {
-                    try { o.screenshot_finish(res); } catch (_e) {}
+                    try { o.screenshot_finish(res); } catch (_e) { /* the run goes on without this picture */ }
                     stream.close(null);
                     resolve();
                 });

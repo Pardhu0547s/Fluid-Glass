@@ -1,7 +1,7 @@
 // Icon analysis: the symbol layer, the part of an icon drawn on top of its plates.
 import { apart, fineAreas } from './colorAreas.js';
 import { oklab, plateColor, smoothstep } from './colorFit.js';
-import { radii, shapeDistance } from './shapeFit.js';
+import { shapeDistance } from './shapeFit.js';
 import { BAND, GROUND_NEAR, SYMBOL_LOW } from './tuning.js';
 
 const SYMBOL_HIGH = 0.11;

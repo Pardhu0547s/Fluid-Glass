@@ -3,6 +3,7 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Fav from 'resource:///org/gnome/shell/ui/appFavorites.js';
 
+import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import Shell from 'gi://Shell';
 import Gio from 'gi://Gio';
@@ -55,7 +56,7 @@ export default class FluidGlassDockExt extends Extension {
         let d_monitor = dc['monitor'] ?? {};
         for (let i = 0; i < Main.layoutManager.monitors.length; i++) {
           let m = Main.layoutManager.monitors[i];
-          if (m.x == dc_monitor['x'] && m.y == dc_monitor['y']) {
+          if (m.x == d_monitor['x'] && m.y == d_monitor['y']) {
             index = m.index;
             break;
           }
@@ -683,8 +684,7 @@ export default class FluidGlassDockExt extends Extension {
           this.animate();
           break;
         }
-        case 'shrink-icons':
-        case 'icon-size': {
+        case 'shrink-icons': {
           this._updateShrink();
           this.animate();
           break;
@@ -1050,8 +1050,6 @@ export default class FluidGlassDockExt extends Extension {
       this.scale = 0.8;
     } else {
       this.scale = 1.0;
-    }
-    if (this.animate_icons) {
     }
   }
 

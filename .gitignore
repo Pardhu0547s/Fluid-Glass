@@ -16,3 +16,6 @@ Thumbs.db
 
 # Test output
 /tests/last-run*.log
+
+# Development tools (npm install)
+/node_modules/

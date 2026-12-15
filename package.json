@@ -1,0 +1,14 @@
+{
+  "name": "fluid-glass-dev",
+  "private": true,
+  "description": "Development tools for Fluid Glass (linting); not part of the extension",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint fluid-glass tests"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
+  }
+}
