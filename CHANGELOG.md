@@ -11,10 +11,28 @@ landed on `main`.
 - The login-screen sync checks every value against its setting's type and
   skips bad ones, so one bad value can no longer stop the login screen
   updating (TD-07).
+- The Glass Clock draws its digits again: its bundled fonts had been lost
+  when the extension moved folders (TD-15).
+- Dock: mounted drives each get their own icon (they all shared one);
+  a typo that broke multi-monitor dock settings; a key press in a dock
+  list no longer throws (TD-03).
+- The glass menus measure their first text contrast correctly.
 
 ### Added
 - CI runs the quick checks on every push and pull request (TD-01).
 - README lists build and test requirements and how to run the tests (TD-09).
+- Settings → General → Desktop Widgets: a switch (off by default) and a
+  choice of widgets and position (TD-04).
+- ESLint and ShellCheck in the checks and CI (TD-03).
+
+### Changed
+- Only GNOME Shell 51 is supported (TD-08).
+- One code style everywhere: 4-space indent, camelCase names (TD-14).
+- One logging helper: warnings and errors always reach the log; detailed
+  output only with the "output-logs" setting. A normal session logs nothing
+  (TD-15).
+- The most complex code (icon symbol layer, dock animation, glass placement)
+  is split into named steps; ESLint keeps new functions simple (TD-06).
 
 ## 2026-12-15
 - Other apps' top-bar menus fit their content; Settings → Top Bar → Other
