@@ -1194,14 +1194,29 @@ async function runSuite() {
         const unlock = Main.screenShield._dialog;
         const blurs = (unlock?._backgroundGroup?.get_children() ?? []).map(w => w.get_effect('blur')).filter(Boolean);
         check(blurs.length > 0 && blurs.every(b => !b.enabled), 'lock screen wallpaper is sharp (no GNOME blur)');
+        // GNOME drops the prompt after 2 minutes without input
+        // (unlockDialog.js IDLE_TIMEOUT), and a headless run has none, so
+        // move the pointer first, as a person would.
+        const nudge = global.stage.context.get_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        nudge.notify_relative_motion(GLib.get_monotonic_time(), 5, 5);
+        await sleep(100);
         try {
             unlock?._showPrompt?.();
         } catch (e) {
             log('INFO', `could not show the lock screen password box: ${e.message}`);
         }
-        await sleep(1500);
-        const lockEntry = unlock ? walkTree(unlock).find(a => a.has_style_class_name?.('login-dialog-prompt-entry') && a.mapped) : null;
-        check(Boolean(lockEntry) && lockEntry.has_style_class_name('fluid-glass-login-glass'), 'lock screen password box has glass');
+        // The prompt can take a moment (shaders may still be loading after
+        // the lock), so wait up to 6 s for the glass password box.
+        const findLockEntry = () => (unlock ? walkTree(unlock).find(a => a.has_style_class_name?.('login-dialog-prompt-entry') && a.mapped) : null);
+        let lockEntry = null;
+        for (let waited = 0; waited < 6000; waited += 300) {
+            await sleep(300);
+            lockEntry = findLockEntry();
+            if (lockEntry?.has_style_class_name('fluid-glass-login-glass'))
+                break;
+        }
+        check(Boolean(lockEntry) && lockEntry.has_style_class_name('fluid-glass-login-glass'), `lock screen password box has glass (${lockEntry ? `classes: ${lockEntry.get_style_class_name()}` : `no mapped entry; prompt entries: ${unlock ? walkTree(unlock).filter(a => a.has_style_class_name?.('login-dialog-prompt-entry')).map(a => `mapped=${a.mapped} visible=${a.visible}`).join(', ') || 'none' : 'no unlock dialog'}`})`);
         // FG_TEST_LOCKSHOT=<dir>: save a picture of the lock screen.
         if (GLib.getenv('FG_TEST_LOCKSHOT'))
             await new Promise(resolve => {
