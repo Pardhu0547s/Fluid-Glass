@@ -639,9 +639,9 @@
     </key>
     <key name="glass-text-blur" type="d">
       <range min="0.0" max="1.0"/>
-      <default>0.5</default>
+      <default>0.0</default>
       <summary>Blur text behind the glass</summary>
-      <description>Where the background behind the glass looks like text or other fine, high-contrast detail, blur it more so it does not show through (0 = off; higher = wider, stronger blur). Plain or smoothly shaded backgrounds keep the normal blur.</description>
+      <description>Where the background behind the glass looks like text (a plain background with thin, high-contrast strokes), blur it more so it does not show through (0 = off; higher = stronger). Wallpapers, photos and gradients keep the normal blur. Costs extra GPU work on the glass interior, so it is off by default; the dock is never affected.</description>
     </key>
     <key name="glass-sheen-intensity" type="d">
       <default>0.05</default>
