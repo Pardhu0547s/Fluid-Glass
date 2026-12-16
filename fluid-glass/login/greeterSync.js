@@ -10,7 +10,6 @@ import {
 const SYSTEM_EXT_DIR = '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io';
 
 const GREETER_LOGO_DEST = `${SYSTEM_EXT_DIR}/greeter-custom-logo`;
-const GREETER_WALLPAPER_DEST = `${SYSTEM_EXT_DIR}/greeter-wallpaper`;
 
 const EXCLUDED_GLASS_KEYS = new Set([
     'detected-extra-menus',
@@ -210,26 +209,6 @@ function readUserShellTheme(iface) {
     return scheme === 'prefer-light' ? 'Fluid-Glass-Light' : 'Fluid-Glass-Dark';
 }
 
-function readUserWallpaperPath(preferDark) {
-    const bg = lookupOptionalSettings('org.gnome.desktop.background');
-    if (!bg?.settings_schema)
-        return null;
-    const keys = preferDark
-        ? ['picture-uri-dark', 'picture-uri']
-        : ['picture-uri', 'picture-uri-dark'];
-    for (const key of keys) {
-        if (!bg.settings_schema.has_key(key))
-            continue;
-        try {
-            const raw = bg.get_string(key);
-            const path = resolveLocalFileFromSetting(raw);
-            if (path && GLib.file_test(path, GLib.FileTest.EXISTS))
-                return path;
-        } catch (_e) {}
-    }
-    return null;
-}
-
 export function exportGreeterSnapshot({masterSettings = null, glassSettings = null, topbarSettings = null} = {}) {
     if (isGreeterProcess())
         return false;
@@ -250,11 +229,6 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
         ? masterSettings.get_string('accent-color')
         : (existing['accent-color'] ?? 'auto');
 
-    const colorScheme = iface?.settings_schema?.has_key('color-scheme')
-        ? iface.get_string('color-scheme')
-        : 'prefer-dark';
-    const preferDark = colorScheme !== 'prefer-light';
-
     const userIconTheme = iface?.settings_schema?.has_key('icon-theme')
         ? iface.get_string('icon-theme')
         : (existing['user-icon-theme'] ?? '');
@@ -265,14 +239,6 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
         ? iface.get_string('gtk-theme')
         : (existing['gtk-theme'] ?? '');
     const shellTheme = readUserShellTheme(iface);
-
-    const wallpaperSrc = readUserWallpaperPath(preferDark) ?? existing['user-wallpaper-src'] ?? null;
-    const mirroredWallpaper = wallpaperSrc
-        ? mirrorAssetIfWritable(wallpaperSrc, GREETER_WALLPAPER_DEST, '.jpg')
-        : null;
-    const greeterWallpaper = mirroredWallpaper ?? (existing['wallpaper-path'] && GLib.file_test(existing['wallpaper-path'], GLib.FileTest.EXISTS)
-        ? existing['wallpaper-path']
-        : null);
 
     const ifaceDump = {};
     if (iface?.settings_schema) {
@@ -285,8 +251,11 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
         }
     }
 
+    const cleanedExisting = {...existing};
+    delete cleanedExisting['user-wallpaper-src'];
+    delete cleanedExisting['wallpaper-path'];
     const payloadObj = {
-        ...existing,
+        ...cleanedExisting,
         'accent-color': rawAccent,
         'system-menu-icon': greeterLogo,
         'user-logo-src': logoSrc || '',
@@ -295,8 +264,6 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
         'user-icon-theme': userIconTheme,
         'icon-theme-candidates': collectIconThemeChain(userIconTheme),
         'cursor-theme': userCursorTheme,
-        'user-wallpaper-src': wallpaperSrc || '',
-        'wallpaper-path': greeterWallpaper || '',
         schemas: {
             master: masterSettings ? dumpSchemaValues(masterSettings) : (existing.schemas?.master ?? {}),
             glass: glassSettings ? dumpSchemaValues(glassSettings, EXCLUDED_GLASS_KEYS) : (existing.schemas?.glass ?? {}),
@@ -354,30 +321,6 @@ export function resolveSessionShellStylesheet({inGreeter = false} = {}) {
         if (GLib.file_test(cssPath, GLib.FileTest.EXISTS))
             return cssPath;
     }
-    return null;
-}
-
-export function resolveGreeterWallpaperStyle() {
-    // The user's own wallpaper first (synced from their session), so the
-    // login screen looks like their desktop; GNOME's built-in login
-    // background only when there is none.
-    const prefs = readGreeterPrefs();
-    const wpPath = typeof prefs?.['wallpaper-path'] === 'string' ? prefs['wallpaper-path'].trim() : '';
-    if (wpPath && GLib.file_test(wpPath, GLib.FileTest.EXISTS)) {
-        try {
-            const uri = Gio.File.new_for_path(wpPath).get_uri();
-            return `background-image: url('${uri}'); background-position: center; background-size: cover;`;
-        } catch (_e) {}
-    }
-
-    try {
-        const info = Gio.resources_get_info(
-            '/org/gnome/shell/theme/background',
-            Gio.ResourceLookupFlags.NONE
-        );
-        if (info)
-            return "background-image: url('resource:///org/gnome/shell/theme/background'); background-position: center; background-size: cover;";
-    } catch (_e) {}
     return null;
 }
 
@@ -466,7 +409,6 @@ export class GreeterSyncWatcher {
         this._glass = glassSettings;
         this._topbar = topbarSettings;
         this._iface = null;
-        this._bg = null;
         this._userTheme = null;
         this._signals = [];
         this._debounceId = 0;
@@ -477,7 +419,6 @@ export class GreeterSyncWatcher {
             return;
 
         this._iface = lookupOptionalSettings('org.gnome.desktop.interface');
-        this._bg = lookupOptionalSettings('org.gnome.desktop.background');
         this._userTheme = lookupOptionalSettings('org.gnome.shell.extensions.user-theme');
 
         const schedule = () => this._scheduleSync();
@@ -490,12 +431,6 @@ export class GreeterSyncWatcher {
             for (const key of ['gtk-theme', 'icon-theme', 'cursor-theme', ...INTERFACE_SYNC_KEYS]) {
                 if (this._iface.settings_schema?.has_key(key))
                     this._signals.push([this._iface, this._iface.connect(`changed::${key}`, schedule)]);
-            }
-        }
-        if (this._bg) {
-            for (const key of ['picture-uri', 'picture-uri-dark']) {
-                if (this._bg.settings_schema?.has_key(key))
-                    this._signals.push([this._bg, this._bg.connect(`changed::${key}`, schedule)]);
             }
         }
         if (this._userTheme?.settings_schema?.has_key('name'))
@@ -534,7 +469,6 @@ export class GreeterSyncWatcher {
         }
         this._signals = [];
         this._iface = null;
-        this._bg = null;
         this._userTheme = null;
     }
 }

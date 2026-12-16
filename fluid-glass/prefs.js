@@ -1080,6 +1080,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             '--user-name', userName,
             '--ext-src', extPath,
             '--prefs-json', prefsJson,
+            '--auto-sync',
         ];
         const argv = userName === 'root'
             ? ['bash', ...scriptArgs]

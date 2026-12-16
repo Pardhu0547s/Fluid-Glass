@@ -132,11 +132,10 @@ if [[ -d "${EXT_SRC}" && "${SRC_REAL}" != "${DST_REAL}" ]]; then
       --exclude='*.zip' \
       --exclude='greeter-prefs.json' \
       --exclude='greeter-custom-logo*' \
-      --exclude='greeter-wallpaper*' \
       "${EXT_SRC}/" "${SYS_EXT_DIR}/"
   else
     tmp_keep="$(mktemp -d)"
-    for keep in greeter-prefs.json greeter-custom-logo* greeter-wallpaper*; do
+    for keep in greeter-prefs.json greeter-custom-logo*; do
       if [[ -e "${SYS_EXT_DIR}/${keep}" ]]; then
         cp -a "${SYS_EXT_DIR}/${keep}" "${tmp_keep}/"
       fi
@@ -337,9 +336,13 @@ mirrored_logo = mirror_asset('user-logo-src', 'greeter-custom-logo', '.svg')
 if mirrored_logo:
     prefs['system-menu-icon'] = mirrored_logo
 
-mirrored_wp = mirror_asset('user-wallpaper-src', 'greeter-wallpaper', '.jpg')
-if mirrored_wp:
-    prefs['wallpaper-path'] = mirrored_wp
+prefs.pop('user-wallpaper-src', None)
+prefs.pop('wallpaper-path', None)
+for old_wp in glob.glob(os.path.join(sys_ext_dir, 'greeter-wallpaper*')):
+    try:
+        os.remove(old_wp)
+    except Exception:
+        pass
 
 out_prefs_fs = os.path.join(sys_ext_dir, 'greeter-prefs.json')
 # Replace rather than rewrite in place, so a file left user-owned by older
@@ -485,7 +488,8 @@ PY
 # The greeter trusts these files, so they stay root-owned. Older versions
 # handed them to the user; take them back.
 if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
-  for greeter_file in "${SYS_EXT_DIR}/greeter-prefs.json" "${SYS_EXT_DIR}"/greeter-custom-logo* "${SYS_EXT_DIR}"/greeter-wallpaper*; do
+  rm -f "${SYS_EXT_DIR}"/greeter-wallpaper*
+  for greeter_file in "${SYS_EXT_DIR}/greeter-prefs.json" "${SYS_EXT_DIR}"/greeter-custom-logo*; do
     if [[ -f "${greeter_file}" && ! -L "${greeter_file}" ]]; then
       chown root:root "${greeter_file}" || true
       chmod 0644 "${greeter_file}" || true
@@ -534,6 +538,7 @@ if [[ "${AUTO_SYNC}" == "true" && -n "${USER_NAME}" && -n "${USER_HOME}" ]]; the
   cat > "${SYSTEMD_DIR}/${AUTO_UNIT}.path" <<UNIT
 [Unit]
 Description=Keep the Fluid Glass login screen in step with ${USER_NAME}'s settings
+StartLimitIntervalSec=0
 
 [Path]
 PathChanged=${watched}
@@ -545,8 +550,7 @@ UNIT
   cat > "${SYSTEMD_DIR}/${AUTO_UNIT}.service" <<UNIT
 [Unit]
 Description=Copy ${USER_NAME}'s Fluid Glass settings to the login screen
-StartLimitIntervalSec=60
-StartLimitBurst=20
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
@@ -558,6 +562,7 @@ UNIT
   chmod 0644 "${SYSTEMD_DIR}/${AUTO_UNIT}.path" "${SYSTEMD_DIR}/${AUTO_UNIT}.service"
   if [[ -z "${SYS_ROOT}" ]] && command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl reset-failed "${AUTO_UNIT}.path" "${AUTO_UNIT}.service" >/dev/null 2>&1 || true
     systemctl enable --now "${AUTO_UNIT}.path" >/dev/null 2>&1 || true
   fi
 fi
