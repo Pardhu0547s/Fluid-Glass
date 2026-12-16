@@ -9,7 +9,6 @@ import {TrayIcons} from './trayIcons.js';
 import {FluidGlassSystemMenu} from './widgets/systemMenu.js';
 import {ActiveApp} from './widgets/activeApp.js';
 import {ControlCenter} from './widgets/controlCenter.js';
-import {FluidGlassMenu} from './widgets/fluidGlassMenu.js';
 import {FluidGlassWiredMenu} from './widgets/wiredMenu.js';
 import {FluidGlassWifiMenu} from './widgets/wifiMenu.js';
 import {FluidGlassBluetoothMenu} from './widgets/bluetoothMenu.js';
@@ -29,21 +28,18 @@ const WIFI_ROLE = 'fluid-glass-wifi';
 const WIRED_ROLE = 'fluid-glass-wired';
 const BLUETOOTH_ROLE = 'fluid-glass-bluetooth';
 const BATTERY_ROLE = 'fluid-glass-battery';
-const FLUID_GLASS_ROLE = 'fluid-glass-fluid-glass';
 const CONTROL_CENTER_ROLE = 'fluid-glass-control-center';
 const CLOCK_STYLE_CLASS = 'fluid-glass-clock-button';
 
 const STRUCTURAL_KEYS = new Set([
     'hide-activities',
     'clock-on-right',
-    'notification-position',
     'show-system-menu',
     'system-menu-icon',
     'show-active-app',
     'empty-app-label',
     'control-center-mode',
     'notification-center-enabled',
-    'show-fluid-glass-menu',
 ]);
 
 export class PanelController {
@@ -62,7 +58,6 @@ export class PanelController {
         this._notificationCenter = null;
         this._systemMenu = null;
         this._activeApp = null;
-        this._fluidGlassMenu = null;
         this._wiredMenu = null;
         this._wifiMenu = null;
         this._bluetoothMenu = null;
@@ -213,8 +208,7 @@ export class PanelController {
     // Notification banners: top centre (Ubuntu's default) or top right, under
     // the clock (only when the clock is on the right).
     _applyBannerPosition() {
-        if (this._settingBool('clock-on-right', true) &&
-            this._settingString('notification-position', 'center') === 'right')
+        if (this._settingBool('clock-on-right', true))
             this._notifications.apply();
         else
             this._notifications.restore();
@@ -334,16 +328,6 @@ export class PanelController {
 
         const right = PanelAdapter.rightBox;
         let pos = right ? right.get_n_children() : 0;
-        const allowUserMenus = !Main.sessionMode?.isGreeter && !Main.sessionMode?.isLocked;
-        const showFluidGlass = allowUserMenus && this._settingBool('show-fluid-glass-menu', false);
-        if (showFluidGlass && !this._fluidGlassMenu) {
-            const menu = new FluidGlassMenu(this._extension);
-            PanelAdapter.addToStatusArea(FLUID_GLASS_ROLE, menu, pos++, 'right');
-            this._fluidGlassMenu = menu;
-        } else if (!showFluidGlass && this._fluidGlassMenu) {
-            this._fluidGlassMenu.destroy();
-            this._fluidGlassMenu = null;
-        }
         if (!this._wiredMenu) {
             const menu = new FluidGlassWiredMenu();
             PanelAdapter.addToStatusArea(WIRED_ROLE, menu, pos++, 'right');
@@ -373,7 +357,6 @@ export class PanelController {
 
         const clock = PanelAdapter.containerOf(PanelAdapter.dateMenu);
         const controls = [
-            this._fluidGlassMenu,
             this._wiredMenu,
             this._wifiMenu,
             this._bluetoothMenu,
@@ -395,8 +378,6 @@ export class PanelController {
     }
 
     _removeStatusMenus() {
-        this._fluidGlassMenu?.destroy();
-        this._fluidGlassMenu = null;
         this._wiredMenu?.destroy();
         this._wifiMenu?.destroy();
         this._bluetoothMenu?.destroy();

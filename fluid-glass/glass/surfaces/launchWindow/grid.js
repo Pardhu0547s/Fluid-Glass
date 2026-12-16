@@ -45,7 +45,7 @@ export const GridMethods = {
         const bodyLogicalW = Math.max(320, logicalW - sidePad * 2);
         const bodyLogicalH = Math.max(200, logicalH - headerReserve);
 
-        const viewMode = this._settings.get_string('launchwindow-view-mode') || 'scroll';
+        const viewMode = this._settings.get_string('launchwindow-view-mode') || 'page';
 
         if (apps.length === 0) {
             const emptyBox = new St.BoxLayout({

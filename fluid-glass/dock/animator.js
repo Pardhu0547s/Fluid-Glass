@@ -496,16 +496,16 @@ export let Animator = class {
         if (icon === dock.dash?._showAppsIcon) {
           if (!this._mactahoeAppsGicon) {
             const extPath = dock.extension?.getExtensionPath?.() ?? '';
-            const iconFile = extPath ? Gio.File.new_for_path(`${extPath}/icons/mactahoe-apps.svg`) : null;
+            const lightFile = extPath ? Gio.File.new_for_path(`${extPath}/icons/mactahoe-apps.svg`) : null;
+            const darkFile = extPath ? Gio.File.new_for_path(`${extPath}/icons/mactahoe-apps-dark.svg`) : null;
             this._mactahoeAppsGicon = new Gio.ThemedIcon({ names: ['view-app-grid', 'mactahoe-apps'] });
-            this._mactahoeAppsFallback = iconFile?.query_exists(null) ? new Gio.FileIcon({ file: iconFile }) : null;
+            this._mactahoeAppsLight = lightFile?.query_exists(null) ? new Gio.FileIcon({ file: lightFile }) : null;
+            this._mactahoeAppsDark = darkFile?.query_exists(null) ? new Gio.FileIcon({ file: darkFile }) : null;
           }
-          gicon = this._mactahoeAppsFallback ?? this._mactahoeAppsGicon;
-          try {
-            const theme = dock.extension?.icon_theme ?? new St.IconTheme();
-            if (theme.has_icon?.('view-app-grid'))
-              gicon = this._mactahoeAppsGicon;
-          } catch (_e) {}
+          const isDark = dock.extension?._getPreferredColorScheme?.() === 'dark';
+          gicon = (isDark ? this._mactahoeAppsDark : this._mactahoeAppsLight)
+            ?? this._mactahoeAppsLight
+            ?? this._mactahoeAppsGicon;
         }
 
         if (dock.extension.icon_map || dock.extension.app_map) {

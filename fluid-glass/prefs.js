@@ -539,11 +539,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 this._switchRow(groupTargets, this.sGlass, key, title, subtitle);
         }
 
-        if (this.sTopbar) {
-            this._switchRow(this._topbarLayoutGroup, this.sTopbar, 'show-fluid-glass-menu',
-                _('Fluid Glass Menu'),
-                _('A Fluid Glass icon in the top bar with quick switches and presets'));
-        }
     }
 
     _buildControlCenterPage(window) {
@@ -670,7 +665,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         const curViewIdx = lwModes.indexOf(this.sGlass.get_string('launchwindow-view-mode'));
         lwViewRow.set_selected(curViewIdx >= 0 ? curViewIdx : 0);
         lwViewRow.connect('notify::selected', r => {
-            this.sGlass.set_string('launchwindow-view-mode', lwModes[r.get_selected()] || 'scroll');
+            this.sGlass.set_string('launchwindow-view-mode', lwModes[r.get_selected()] || 'page');
         });
         groupLw.add(lwViewRow);
 
@@ -777,7 +772,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             return;
 
         const groupBar = new Adw.PreferencesGroup({title: _('Layout')});
-        this._topbarLayoutGroup = groupBar;
         this._switchRow(groupBar, this.sTopbar, 'show-system-menu',
             _('System Logo Menu'), _('Logo menu on the far left'));
         this._switchRow(groupBar, this.sTopbar, 'show-active-app',
@@ -791,18 +785,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         page.add(groupClock);
         this._switchRow(groupClock, this.sTopbar, 'clock-on-right',
             _('Clock on Right'), _('On: macOS style, opens the Notification Center. Off: clock in the centre, opens the calendar and notifications, like Ubuntu'));
-        if (this._hasKey(this.sTopbar, 'notification-position')) {
-            const positions = [['center', _('Centre')], ['right', _('Right')]];
-            const positionRow = new Adw.ComboRow({
-                title: _('Notification Position'),
-                subtitle: _('Where notification banners appear at the top of the screen'),
-                model: Gtk.StringList.new(positions.map(p => p[1])),
-            });
-            positionRow.selected = Math.max(0, positions.findIndex(p => p[0] === this.sTopbar.get_string('notification-position')));
-            positionRow.connect('notify::selected', row =>
-                this.sTopbar.set_string('notification-position', positions[row.selected][0]));
-            groupClock.add(positionRow);
-        }
         this._switchRow(groupClock, this.sTopbar, 'clock-show-weekday',
             _('Show Weekday'), null);
         this._switchRow(groupClock, this.sTopbar, 'clock-show-seconds',

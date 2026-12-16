@@ -551,6 +551,7 @@ export default class FluidGlassDockExt extends Extension {
       this._interfaceSettings.connectObject(
         'changed::color-scheme',
         () => {
+          this.animate({ refresh: true });
         },
         this
       );

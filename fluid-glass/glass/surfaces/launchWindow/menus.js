@@ -209,7 +209,7 @@ export const MenusMethods = {
 
         const sortMode = this._settings.get_int('launchwindow-sort-mode');
         const chipSort = this._settings.get_int('launchwindow-folder-sort');
-        const viewMode = this._settings.get_string('launchwindow-view-mode') || 'scroll';
+        const viewMode = this._settings.get_string('launchwindow-view-mode') || 'page';
         const showCats = this._settings.get_boolean('launchwindow-show-categories');
         const folders = this._getVisibleFolders(true);
 
@@ -324,7 +324,7 @@ export const MenusMethods = {
             {
                 label: viewMode === 'list' ? 'Switch to Grid View' : 'Switch to List View',
                 action: () => {
-                    this._settings.set_string('launchwindow-view-mode', viewMode === 'list' ? 'scroll' : 'list');
+                    this._settings.set_string('launchwindow-view-mode', viewMode === 'list' ? 'page' : 'list');
                 },
             },
             { separator: true },

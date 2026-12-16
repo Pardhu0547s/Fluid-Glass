@@ -5329,15 +5329,6 @@
 }
 
 /* Fluid Glass menu: the current preset, shown on the "Preset" row. */
-.fluid-glass-preset-value {
-    color: rgba(255, 255, 255, 0.6);
-    margin-right: 6px;
-}
-
-.fluid-glass-light .fluid-glass-preset-value {
-    color: rgba(0, 0, 0, 0.55);
-}
-
 /* Other apps' tray icons: centred in their highlight like every other icon,
    whatever margin the shell theme gives their box. */
 #panel.fluid-glass .panel-button .appindicator-box,

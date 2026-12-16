@@ -247,9 +247,9 @@ export class GlassRenderer {
         if (!this._followsDark)
             return false;
         try {
-            return this._darkSettings ? this._darkSettings.get_boolean('glass-dark') : true;
+            return this._darkSettings ? this._darkSettings.get_boolean('glass-dark') : false;
         } catch {
-            return true;
+            return false;
         }
     }
 
