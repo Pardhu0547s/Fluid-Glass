@@ -22,6 +22,8 @@ import {
 } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { schemaId, SettingsKeys } from './settings/keys.js';
+import { reactToSetting } from './settingsReactions.js';
+import { keepClearOfDock, restingDockSpan } from './overviewClearance.js';
 import { log, reportError } from '../core/log.js';
 
 const SERVICES_UPDATE_INTERVAL = 2500;
@@ -183,7 +185,6 @@ export default class FluidGlassDockExt extends Extension {
         this._patchedControlsLayout = layout;
         const ext = this;
 
-        // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
         layout._computeWorkspacesBoxForState = function (
             state,
             box,
@@ -214,62 +215,8 @@ export default class FluidGlassDockExt extends Extension {
 
             const scaleFactor =
                 St.ThemeContext.get_for_stage(global.stage).scale_factor || 1;
-            const iconSz = dock._iconSizeScaledDown || 52;
-            const spread = ext.animation_spread ?? 0.75;
-            const iconSlot = (iconSz + 2 + 8 * spread) * scaleFactor;
-            const pad = iconSz * 0.1 * (ext.dock_padding || 0) * scaleFactor;
-            const edgeDist = ext.panel_mode
-        ? 0
-        : (ext.edge_distance || 0) * 20 * scaleFactor;
-            let glassExpand = 0;
-            try {
-                glassExpand =
-                    (ext.getGlassSettings?.()?.get_int('dock-glass-expand') ?? 0) *
-          scaleFactor;
-            } catch (e) {
-                reportError('dock/extension.js:220', e);
-            }
-            const restingDockSpan = Math.ceil(
-                iconSlot + pad + edgeDist + glassExpand + 10 * scaleFactor
-            );
-
-            const pos = dock._position || 'bottom';
-            if (pos === 'bottom') {
-                const captionClearance = Math.round(64 * scaleFactor);
-                const maxBottom = box.y2 - restingDockSpan - captionClearance;
-                if (
-                    workspaceBox.y2 > maxBottom &&
-          maxBottom > workspaceBox.y1 + Math.round(120 * scaleFactor)
-                ) {
-                    workspaceBox.y2 = maxBottom;
-                }
-            } else if (pos === 'top') {
-                const minTop = box.y1 + restingDockSpan + Math.round(20 * scaleFactor);
-                if (
-                    minTop > workspaceBox.y1 &&
-          workspaceBox.y2 > minTop + Math.round(120 * scaleFactor)
-                ) {
-                    workspaceBox.y1 = minTop;
-                }
-            } else if (pos === 'left') {
-                const minLeft = box.x1 + restingDockSpan + Math.round(20 * scaleFactor);
-                if (
-                    workspaceBox.x1 < minLeft &&
-          workspaceBox.x2 > minLeft + Math.round(160 * scaleFactor)
-                ) {
-                    workspaceBox.x1 = minLeft;
-                }
-            } else if (pos === 'right') {
-                const maxRight =
-                    box.x2 - restingDockSpan - Math.round(20 * scaleFactor);
-                if (
-                    workspaceBox.x2 > maxRight &&
-          maxRight > workspaceBox.x1 + Math.round(160 * scaleFactor)
-                ) {
-                    workspaceBox.x2 = maxRight;
-                }
-            }
-
+            keepClearOfDock(workspaceBox, box, dock._position || 'bottom',
+                restingDockSpan(ext, dock, scaleFactor), scaleFactor);
             return workspaceBox;
         };
 
@@ -573,188 +520,11 @@ export default class FluidGlassDockExt extends Extension {
         this._settings = this.getSettings(schemaId);
         this._settingsKeys = SettingsKeys();
 
-        // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
         this._settingsKeys.connectSettings(this._settings, (name, value) => {
             let n = name.replace(/-/g, '_');
             this[n] = value;
 
-            switch (name) {
-                case 'lamp-app-animation': {
-                    this.integrations.hookCompiz();
-                    break;
-                }
-                case 'animation-fps': {
-                    this._updateAnimationFPS();
-                    break;
-                }
-                case 'debug-visual':
-                    this.animate();
-                    break;
-                case 'mounted-icon': {
-                    this.services.checkMounts();
-                    this.services._commitMounts();
-                    this.animate({ refresh: true });
-                    break;
-                }
-                case 'peek-hidden-icons': {
-                    this.animate();
-                    break;
-                }
-                case 'animation-magnify':
-                case 'animation-spread':
-                case 'animation-rise':
-                case 'animation-rise-curve':
-                case 'animation-bounce-height': {
-                    if (this.animate_icons) {
-                        this.animate({ preview: true });
-                    }
-                    break;
-                }
-                case 'notification-badge-size':
-                case 'notification-badge-color':
-                case 'notification-badge-style':
-                case 'running-indicator-size':
-                case 'running-indicator-color':
-                case 'running-indicator-style': {
-                    this.animate();
-                    break;
-                }
-                case 'clock-style':
-                case 'calendar-style':
-                    this._updateWidgetStyle();
-                    break;
-                case 'max-recent-items':
-                    this.services._debounceCheckDownloads();
-                    this.services._debounceCheckRecents();
-                    break;
-                case 'apps-icon':
-                case 'apps-icon-front':
-                case 'calendar-icon':
-                case 'clock-icon':
-                case 'favorites-only': {
-                    this.animate({ refresh: true });
-                    break;
-                }
-                case 'downloads-path':
-                    this.services.setupDownloads();
-                    break;
-                case 'dock-location':
-                    this.recreateAllDocks();
-                    this.animate({ preview: true });
-                    break;
-                case 'icon-resolution': {
-                    this._updateIconResolution();
-                    this._updateStyle();
-                    this._updateLayout();
-                    this._updateIconSpacing();
-                    this.animate();
-                    break;
-                }
-                case 'icon-effect': {
-                    this.docks.forEach((dock) => {
-                        dock._updateIconEffect();
-                    });
-                    break;
-                }
-                case 'icon-effect-color': {
-                    this.docks.forEach((dock) => {
-                        dock._updateIconEffectColor(this.icon_effect_color);
-                    });
-                    this.animate();
-                    break;
-                }
-                case 'icon-spacing': {
-                    this._updateIconSpacing();
-                    break;
-                }
-                case 'multi-monitor-preference':
-                    this._updateMultiMonitorPreference();
-                    break;
-                case 'icon-size':
-                case 'preferred-monitor': {
-                    this._updateLayout();
-                    this.animate({ refresh: true });
-                    break;
-                }
-                case 'autohide-dodge':
-                case 'autohide-dash': {
-                    this._updateAutohide();
-                    break;
-                }
-                case 'dock-padding':
-                case 'edge-distance': {
-                    this.animate();
-                    break;
-                }
-                case 'shrink-icons': {
-                    this._updateShrink();
-                    this.animate();
-                    break;
-                }
-                case 'border-radius':
-                    this._debouncedUpdateStyle();
-                    this.animate();
-                    break;
-                case 'separator-thickness':
-                    this._updateStyle();
-                    this.recreateAllDocks();
-                    this.animate({ preview: true });
-                    break;
-                case 'icon-border-color':
-                case 'icon-border-thickness':
-                case 'icon-border-radius':
-                case 'icon-background-color':
-                case 'separator-color':
-                case 'border-color':
-                case 'border-thickness':
-                case 'customize-topbar':
-                case 'icon-shadow':
-                case 'topbar-border-color':
-                case 'topbar-border-thickness':
-                case 'topbar-background-color':
-                case 'topbar-foreground-color':
-                case 'customize-label':
-                case 'label-border-radius':
-                case 'label-border-color':
-                case 'label-border-thickness':
-                case 'label-background-color':
-                case 'label-foreground-color':
-                case 'panel-mode': {
-                    this._updateStyle();
-                    this._updateLayout();
-                    this.animate();
-                    break;
-                }
-                case 'background-color':
-                case 'blur-resolution':
-                case 'blur-background':
-                    this.integrations.hookBms();
-                    this._updateBlurredBackground();
-                    this._updateStyle();
-                    this._updateLayout();
-                    this.animate();
-                    break;
-                case 'pressure-sense': {
-                    break;
-                }
-                case 'downloads-icon': {
-                    this.services.setupDownloads();
-                    this._updateLayout();
-                    this.animate({ refresh: true });
-                    break;
-                }
-                case 'trash-icon': {
-                    this.services.setupTrash();
-                    this._updateLayout();
-                    this.animate({ refresh: true });
-                    break;
-                }
-                case 'documents-icon': {
-                    this._updateLayout();
-                    this.animate({ refresh: true });
-                    break;
-                }
-            }
+            reactToSetting(this, name);
         });
 
         Object.keys(this._settingsKeys._keys).forEach((k) => {

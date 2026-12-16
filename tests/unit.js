@@ -462,5 +462,100 @@ test('reportFrameLoopError logs at most once per 5 s per tag', () => {
     eq(lines.length, 1, 'lines');
 });
 
+// ------------------------------------------------- dock setting reactions
+print('dock/settingsReactions.js');
+const {reactToSetting, SETTING_REACTIONS} = await load('dock/settingsReactions.js');
+// A stand-in for the dock extension that records every method called on it.
+function reactionsFor(key, flags = {animate_icons: true}) {
+    const calls = [];
+    const recorder = path => new Proxy(function () {}, {
+        get(_, prop) {
+            if (prop === 'docks')
+                return [recorder(`${path}.docks[0]`), recorder(`${path}.docks[1]`)];
+            if (prop in flags)
+                return flags[prop];
+            return recorder(`${path}.${String(prop)}`);
+        },
+        apply(_, __, args) {
+            calls.push(`${path.replace(/^ext\./, '')}(${args.map(a => JSON.stringify(a)).join(', ')})`);
+        },
+    });
+    reactToSetting(recorder('ext'), key);
+    return calls;
+}
+test('every dock setting with a reaction exists in the dock schema', () => {
+    const keys = source.lookup(`${ID}.dock`, false).list_keys();
+    eq([...SETTING_REACTIONS.keys()].filter(k => !keys.includes(k)), [], 'unknown keys');
+    eq(SETTING_REACTIONS.size, 66, 'keys with a reaction');
+});
+test('each kind of dock setting does what it did before (one key per kind)', () => {
+    const expected = {
+        'lamp-app-animation': ['integrations.hookCompiz()'],
+        'animation-fps': ['_updateAnimationFPS()'],
+        'dock-padding': ['animate()'],
+        'animation-magnify': ['animate({"preview":true})'],
+        'favorites-only': ['animate({"refresh":true})'],
+        'mounted-icon': ['services.checkMounts()', 'services._commitMounts()', 'animate({"refresh":true})'],
+        'clock-style': ['_updateWidgetStyle()'],
+        'max-recent-items': ['services._debounceCheckDownloads()', 'services._debounceCheckRecents()'],
+        'downloads-path': ['services.setupDownloads()'],
+        'dock-location': ['recreateAllDocks()', 'animate({"preview":true})'],
+        'icon-resolution': ['_updateIconResolution()', '_updateStyle()', '_updateLayout()', '_updateIconSpacing()', 'animate()'],
+        'icon-effect': ['docks[0]._updateIconEffect()', 'docks[1]._updateIconEffect()'],
+        'icon-effect-color': ['docks[0]._updateIconEffectColor("C")', 'docks[1]._updateIconEffectColor("C")', 'animate()'],
+        'icon-spacing': ['_updateIconSpacing()'],
+        'multi-monitor-preference': ['_updateMultiMonitorPreference()'],
+        'icon-size': ['_updateLayout()', 'animate({"refresh":true})'],
+        'autohide-dash': ['_updateAutohide()'],
+        'shrink-icons': ['_updateShrink()', 'animate()'],
+        'border-radius': ['_debouncedUpdateStyle()', 'animate()'],
+        'separator-thickness': ['_updateStyle()', 'recreateAllDocks()', 'animate({"preview":true})'],
+        'panel-mode': ['_updateStyle()', '_updateLayout()', 'animate()'],
+        'blur-background': ['integrations.hookBms()', '_updateBlurredBackground()', '_updateStyle()', '_updateLayout()', 'animate()'],
+        'downloads-icon': ['services.setupDownloads()', '_updateLayout()', 'animate({"refresh":true})'],
+        'trash-icon': ['services.setupTrash()', '_updateLayout()', 'animate({"refresh":true})'],
+    };
+    for (const [key, calls] of Object.entries(expected))
+        eq(reactionsFor(key, {animate_icons: true, icon_effect_color: 'C'}), calls, key);
+});
+test('animation settings preview only when icons animate; other keys do nothing', () => {
+    eq(reactionsFor('animation-spread', {animate_icons: false}), [], 'animate-icons off');
+    eq(reactionsFor('pressure-sense'), [], 'pressure-sense');
+    eq(reactionsFor('hide-labels'), [], 'hide-labels');
+    eq(reactionsFor('no-such-key'), [], 'unknown key');
+});
+
+// ------------------------------------------------ overview dock clearance
+print('dock/overviewClearance.js');
+const {keepClearOfDock, restingDockSpan} = await load('dock/overviewClearance.js');
+test('resting dock span adds icon slot, padding, edge distance and glass', () => {
+    const glass = {getGlassSettings: () => ({get_int: () => 6})};
+    // (52 + 2 + 8*0.75) + 52*0.1*1 + 0.72*20 + 6 + 10 = 60 + 5.2 + 14.4 + 6 + 10
+    eq(restingDockSpan({dock_padding: 1, edge_distance: 0.72, ...glass}, {_iconSizeScaledDown: 52}, 1), 96);
+    eq(restingDockSpan({dock_padding: 1, edge_distance: 0.72, panel_mode: true, ...glass}, {_iconSizeScaledDown: 52}, 1), 82, 'panel mode');
+    eq(restingDockSpan({}, {}, 2), 140, 'defaults at scale 2');
+});
+test('resting dock span survives glass settings that fail', () => {
+    const quiet = () => {};
+    setLogOutputForTests({log: quiet, info: quiet, warn: quiet, error: quiet, debug: quiet});
+    try {
+        eq(restingDockSpan({getGlassSettings: () => { throw new Error('x'); }}, {}, 1), 70);
+    } finally {
+        setLogOutputForTests(null);
+    }
+});
+test('workspace previews are trimmed on the dock side only when they stay big enough', () => {
+    const screen = {x1: 0, y1: 0, x2: 1920, y2: 1080};
+    const box = () => ({x1: 100, y1: 100, x2: 1800, y2: 1000});
+    eq(keepClearOfDock(box(), screen, 'bottom', 96, 1), {x1: 100, y1: 100, x2: 1800, y2: 920}, 'bottom');
+    eq(keepClearOfDock(box(), screen, 'top', 96, 1), {x1: 100, y1: 116, x2: 1800, y2: 1000}, 'top');
+    eq(keepClearOfDock(box(), screen, 'left', 96, 1), {x1: 116, y1: 100, x2: 1800, y2: 1000}, 'left');
+    eq(keepClearOfDock(box(), screen, 'right', 96, 1), box(), 'right: already clear (1920 - 96 - 20 = 1804)');
+    eq(keepClearOfDock(box(), screen, 'right', 150, 1), {x1: 100, y1: 100, x2: 1750, y2: 1000}, 'right');
+    eq(keepClearOfDock({x1: 100, y1: 850, x2: 1800, y2: 1000}, screen, 'bottom', 96, 1),
+        {x1: 100, y1: 850, x2: 1800, y2: 1000}, 'too small to trim');
+    eq(keepClearOfDock(box(), screen, 'nowhere', 96, 1), box(), 'unknown side');
+});
+
 print(`\n${passes} passed, ${failures} failed`);
 System.exit(failures ? 1 : 0);

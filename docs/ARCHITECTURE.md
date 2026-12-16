@@ -133,7 +133,7 @@ use `super`. The longest single function is
 ESLint fails any function with a cyclomatic complexity over 30. The older
 functions still over it are marked
 `// eslint-disable-next-line complexity -- TD-06 backlog`
-(`grep -rn "TD-06 backlog" fluid-glass` lists them; 14 on 2026-12-16).
+(`grep -rn "TD-06 backlog" fluid-glass` lists them; 12 on 2026-12-16).
 Split one only with a test that shows the behaviour did not change, and
 then remove its marker. Some score high only because they `switch` over
 many setting names (`dock/extension.js` settings handler, 67 keys).
@@ -144,7 +144,10 @@ callback → phases of at most 30, same dock trace) and the glass placement in
 `glassEffect.js` (103 and 42 → helpers; the Control Center region check
 covers it). Later: the login-screen sync (`tests/greeter-snapshot.js`), the
 wttr.in parser (unit tests), the clock's edge field, and the dock's `layout`
-and tooltip (dock trace).
+and tooltip (dock trace), the dock's settings handler (now a table in
+`dock/settingsReactions.js`, unit-tested key by key) and the overview's dock
+clearance (`dock/overviewClearance.js`, compared with the old code on 200,000
+random cases).
 
 ## Installing
 
