@@ -8,10 +8,14 @@ import glob, os, re, sys
 ext = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', 'fluid-glass')
 files = glob.glob(os.path.join(ext, '**', '*.js'), recursive=True)
 
+# Comments and string literals, matched in one left-to-right pass so that
+# `//` inside a string (a URL) is not taken for a comment, nor a quote inside a
+# comment for a string.
+TOKENS = re.compile(r"/\*.*?\*/|//[^\n]*|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|`(?:\\.|[^`\\])*`", re.S)
+
+
 def strip(code):
-    code = re.sub(r'/\*.*?\*/', '', code, flags=re.S)
-    code = re.sub(r'//[^\n]*', '', code)
-    return re.sub(r"'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|`(?:\\.|[^`\\])*`", "''", code, flags=re.S)
+    return TOKENS.sub(lambda m: '' if m.group(0).startswith('/') else "''", code)
 
 exported = set()
 for f in files:

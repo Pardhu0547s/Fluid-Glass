@@ -346,6 +346,53 @@ test('the style map for the icon is built', () => {
         throw new Error(`data ${map.data.length} lens ${map.lens.length} tone ${map.tone.length}`);
 });
 
+// ----------------------------------------------------------------- weather
+print('topbar/services/weatherProviders.js');
+const {parseWttr} = await load('topbar/services/weatherProviders.js');
+// A trimmed wttr.in format=j1 reply: two days, out of order, one bad entry.
+const wttr = {
+    current_condition: [{temp_C: '21', temp_F: '70', weatherCode: '116', lang_fr: [{value: ' Partiellement nuageux '}],
+        weatherDesc: [{value: 'Partly cloudy'}]}],
+    nearest_area: [{areaName: [{value: 'Hyderabad'}]}],
+    weather: [
+        {date: '2026-12-17', astronomy: [{sunrise: '06:30 AM', sunset: '05:45 PM'}],
+            hourly: [{time: '0', tempC: '15', tempF: '59', weatherCode: '113'}]},
+        {date: '2026-12-16', astronomy: [{sunrise: '06:30 AM', sunset: '05:45 PM'}],
+            hourly: [{time: '1200', tempC: '24', tempF: '75', weatherCode: '296'},
+                {time: '1800', tempC: '20', tempF: '68', weatherCode: '113'},
+                {time: '2100', tempC: 'n/a', tempF: 'n/a', weatherCode: '113'}]},
+    ],
+};
+const utc = GLib.TimeZone.new_utc();
+const noon = GLib.DateTime.new(utc, 2026, 12, 16, 12, 0, 0);
+const night = GLib.DateTime.new(utc, 2026, 12, 16, 22, 0, 0);
+test('wttr: current conditions, place and the description in the user language', () => {
+    const f = parseWttr(wttr, utc, 'celsius', 'fr', noon);
+    eq([f.current.temperature, f.current.kind, f.current.isDay, f.current.description, f.locationName],
+        [21, 'partly-cloudy', true, 'Partiellement nuageux', 'Hyderabad']);
+    eq(parseWttr(wttr, utc, 'celsius', 'en', night).current.isDay, false, 'after sunset');
+});
+test('wttr: hourly entries are sorted, typed and skip unreadable ones', () => {
+    const h = parseWttr(wttr, utc, 'celsius', 'en', noon).hourly;
+    eq(h.map(e => [e.temperature, e.kind, e.isDay]), [[24, 'rain', true], [20, 'clear', false], [15, 'clear', false]]);
+    eq(h.map(e => e.unix), [noon.to_unix(), noon.to_unix() + 6 * 3600, noon.to_unix() + 12 * 3600], 'times');
+});
+test('wttr: Fahrenheit, and our own description when the service has none', () => {
+    const f = parseWttr(wttr, utc, 'fahrenheit', 'de', noon);
+    eq([f.current.temperature, f.hourly[0].temperature], [70, 75]);
+    if (!f.current.description)
+        throw new Error('no description');
+});
+test('wttr: a reply without current conditions is an error', () => {
+    let threw = false;
+    try {
+        parseWttr({weather: []}, utc, 'celsius', 'en', noon);
+    } catch {
+        threw = true;
+    }
+    eq(threw, true);
+});
+
 // ------------------------------------------------------------ clock fonts
 print('glass/desktop/fonts.js');
 const {BUNDLED_FAMILIES, bundledFontFile} = await load('glass/desktop/fonts.js');

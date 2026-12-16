@@ -250,7 +250,80 @@ function readUserWallpaperPath(preferDark) {
     return null;
 }
 
-// eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
+// A string key of `settings` when its schema has it, else `fallback`.
+function stringOr(settings, key, fallback) {
+    return settings?.settings_schema?.has_key(key) ? settings.get_string(key) : fallback;
+}
+
+// The top-bar logo for the login screen: a copy beside the system extension
+// when that can be written, else the earlier system copy, else the setting.
+function greeterLogo(topbarSettings, existing) {
+    const rawLogo = stringOr(topbarSettings, 'system-menu-icon', existing['system-menu-icon'] ?? '');
+    const logoSrc = resolveLocalFileFromSetting(rawLogo);
+    const mirroredLogo = logoSrc ? mirrorAssetIfWritable(logoSrc, GREETER_LOGO_DEST, '.svg') : null;
+    const logo = mirroredLogo ?? (logoSrc && existing['system-menu-icon']?.startsWith('/usr/share/')
+        ? existing['system-menu-icon']
+        : rawLogo);
+    return { logoSrc, logo };
+}
+
+// The user's wallpaper for the login screen, copied the same way.
+function greeterWallpaper(preferDark, existing) {
+    const wallpaperSrc = readUserWallpaperPath(preferDark) ?? existing['user-wallpaper-src'] ?? null;
+    const mirroredWallpaper = wallpaperSrc
+        ? mirrorAssetIfWritable(wallpaperSrc, GREETER_WALLPAPER_DEST, '.jpg')
+        : null;
+    const wallpaper = mirroredWallpaper ?? (existing['wallpaper-path'] && GLib.file_test(existing['wallpaper-path'], GLib.FileTest.EXISTS)
+        ? existing['wallpaper-path']
+        : null);
+    return { wallpaperSrc, wallpaper };
+}
+
+function interfaceValues(iface) {
+    const values = {};
+    if (!iface?.settings_schema)
+        return values;
+    for (const key of INTERFACE_SYNC_KEYS) {
+        if (!iface.settings_schema.has_key(key))
+            continue;
+        try {
+            values[key] = iface.get_value(key).print(true);
+        } catch (e) {
+            reportError('login/greeterSync.js:interfaceValues', e);
+        }
+    }
+    return values;
+}
+
+// Each schema's values, or the earlier snapshot's when it is not given.
+function schemaSnapshots({masterSettings, glassSettings, topbarSettings}, ifaceValues, existing) {
+    return {
+        master: masterSettings ? dumpSchemaValues(masterSettings) : (existing.schemas?.master ?? {}),
+        glass: glassSettings ? dumpSchemaValues(glassSettings, EXCLUDED_GLASS_KEYS) : (existing.schemas?.glass ?? {}),
+        topbar: topbarSettings ? dumpSchemaValues(topbarSettings) : (existing.schemas?.topbar ?? {}),
+        interface: Object.keys(ifaceValues).length ? ifaceValues : (existing.schemas?.interface ?? {}),
+    };
+}
+
+// Only the user's own copy is written here; sync-gdm.sh (as root) copies
+// it into the root-owned system extension directory for the greeter.
+function writeUserGreeterPrefs(jsonText) {
+    const path = getUserGreeterPrefsPath();
+    try {
+        const parent = GLib.path_get_dirname(path);
+        if (parent && !GLib.file_test(parent, GLib.FileTest.IS_DIR))
+            GLib.mkdir_with_parents(parent, 0o755);
+        GLib.file_set_contents(path, jsonText);
+        GLib.chmod(path, 0o644);
+        return true;
+    } catch (e) {
+        reportError('login/greeterSync.js:writeUserGreeterPrefs', e);
+        return false;
+    }
+}
+
+// Write the user's look (settings, themes, logo, wallpaper) for the login
+// screen. A schema not given keeps the earlier snapshot's values.
 export function exportGreeterSnapshot({masterSettings = null, glassSettings = null, topbarSettings = null} = {}) {
     if (isGreeterProcess())
         return false;
@@ -258,60 +331,20 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
     const iface = lookupOptionalSettings('org.gnome.desktop.interface');
     const existing = readGreeterPrefs() ?? {};
 
-    const rawLogo = topbarSettings?.settings_schema?.has_key('system-menu-icon')
-        ? topbarSettings.get_string('system-menu-icon')
-        : (existing['system-menu-icon'] ?? '');
-    const logoSrc = resolveLocalFileFromSetting(rawLogo);
-    const mirroredLogo = logoSrc ? mirrorAssetIfWritable(logoSrc, GREETER_LOGO_DEST, '.svg') : null;
-    const greeterLogo = mirroredLogo ?? (logoSrc && existing['system-menu-icon']?.startsWith('/usr/share/')
-        ? existing['system-menu-icon']
-        : rawLogo);
-
-    const rawAccent = masterSettings?.settings_schema?.has_key('accent-color')
-        ? masterSettings.get_string('accent-color')
-        : (existing['accent-color'] ?? 'auto');
-
-    const colorScheme = iface?.settings_schema?.has_key('color-scheme')
-        ? iface.get_string('color-scheme')
-        : 'prefer-dark';
-    const preferDark = colorScheme !== 'prefer-light';
-
-    const userIconTheme = iface?.settings_schema?.has_key('icon-theme')
-        ? iface.get_string('icon-theme')
-        : (existing['user-icon-theme'] ?? '');
-    const userCursorTheme = iface?.settings_schema?.has_key('cursor-theme')
-        ? iface.get_string('cursor-theme')
-        : (existing['cursor-theme'] ?? '');
-    const userGtkTheme = iface?.settings_schema?.has_key('gtk-theme')
-        ? iface.get_string('gtk-theme')
-        : (existing['gtk-theme'] ?? '');
+    const { logoSrc, logo } = greeterLogo(topbarSettings, existing);
+    const rawAccent = stringOr(masterSettings, 'accent-color', existing['accent-color'] ?? 'auto');
+    const preferDark = stringOr(iface, 'color-scheme', 'prefer-dark') !== 'prefer-light';
+    const userIconTheme = stringOr(iface, 'icon-theme', existing['user-icon-theme'] ?? '');
+    const userCursorTheme = stringOr(iface, 'cursor-theme', existing['cursor-theme'] ?? '');
+    const userGtkTheme = stringOr(iface, 'gtk-theme', existing['gtk-theme'] ?? '');
     const shellTheme = readUserShellTheme(iface);
-
-    const wallpaperSrc = readUserWallpaperPath(preferDark) ?? existing['user-wallpaper-src'] ?? null;
-    const mirroredWallpaper = wallpaperSrc
-        ? mirrorAssetIfWritable(wallpaperSrc, GREETER_WALLPAPER_DEST, '.jpg')
-        : null;
-    const greeterWallpaper = mirroredWallpaper ?? (existing['wallpaper-path'] && GLib.file_test(existing['wallpaper-path'], GLib.FileTest.EXISTS)
-        ? existing['wallpaper-path']
-        : null);
-
-    const ifaceDump = {};
-    if (iface?.settings_schema) {
-        for (const key of INTERFACE_SYNC_KEYS) {
-            if (!iface.settings_schema.has_key(key))
-                continue;
-            try {
-                ifaceDump[key] = iface.get_value(key).print(true);
-            } catch (e) {
-                reportError('login/greeterSync.js:282', e);
-            }
-        }
-    }
+    const { wallpaperSrc, wallpaper } = greeterWallpaper(preferDark, existing);
+    const ifaceValues = interfaceValues(iface);
 
     const payloadObj = {
         ...existing,
         'accent-color': rawAccent,
-        'system-menu-icon': greeterLogo,
+        'system-menu-icon': logo,
         'user-logo-src': logoSrc || '',
         'shell-theme': shellTheme,
         'gtk-theme': userGtkTheme,
@@ -319,32 +352,10 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
         'icon-theme-candidates': collectIconThemeChain(userIconTheme),
         'cursor-theme': userCursorTheme,
         'user-wallpaper-src': wallpaperSrc || '',
-        'wallpaper-path': greeterWallpaper || '',
-        schemas: {
-            master: masterSettings ? dumpSchemaValues(masterSettings) : (existing.schemas?.master ?? {}),
-            glass: glassSettings ? dumpSchemaValues(glassSettings, EXCLUDED_GLASS_KEYS) : (existing.schemas?.glass ?? {}),
-            topbar: topbarSettings ? dumpSchemaValues(topbarSettings) : (existing.schemas?.topbar ?? {}),
-            interface: Object.keys(ifaceDump).length ? ifaceDump : (existing.schemas?.interface ?? {}),
-        },
+        'wallpaper-path': wallpaper || '',
+        schemas: schemaSnapshots({masterSettings, glassSettings, topbarSettings}, ifaceValues, existing),
     };
-
-    const jsonText = JSON.stringify(payloadObj, null, 2);
-    let wroteAny = false;
-    // Only the user's own copy is written here; sync-gdm.sh (as root) copies
-    // it into the root-owned system extension directory for the greeter.
-    for (const path of [getUserGreeterPrefsPath()]) {
-        try {
-            const parent = GLib.path_get_dirname(path);
-            if (parent && !GLib.file_test(parent, GLib.FileTest.IS_DIR))
-                GLib.mkdir_with_parents(parent, 0o755);
-            GLib.file_set_contents(path, jsonText);
-            GLib.chmod(path, 0o644);
-            wroteAny = true;
-        } catch (e) {
-            reportError('login/greeterSync.js:313', e);
-        }
-    }
-    return wroteAny;
+    return writeUserGreeterPrefs(JSON.stringify(payloadObj, null, 2));
 }
 
 export function resolveSessionShellStylesheet({inGreeter = false} = {}) {
@@ -410,7 +421,73 @@ export function resolveGreeterWallpaperStyle() {
     return null;
 }
 
-// eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
+// The extension's own settings from the snapshot; the top-bar logo is the
+// login screen's copy of it.
+function applyExtensionSchemas(prefs, {masterSettings, glassSettings, topbarSettings}) {
+    const schemas = prefs.schemas ?? {};
+    if (masterSettings && schemas.master)
+        applySchemaValues(masterSettings, schemas.master);
+    if (glassSettings && schemas.glass)
+        applySchemaValues(glassSettings, schemas.glass);
+    if (topbarSettings && schemas.topbar) {
+        const topbarOverrides = typeof prefs['system-menu-icon'] === 'string'
+            ? {'system-menu-icon': prefs['system-menu-icon']}
+            : null;
+        applySchemaValues(topbarSettings, schemas.topbar, topbarOverrides);
+    }
+}
+
+function applyGtkTheme(iface, prefs) {
+    if (!iface.settings_schema.has_key('gtk-theme') || typeof prefs['gtk-theme'] !== 'string')
+        return;
+    const gtkName = prefs['gtk-theme'].trim();
+    if (isSystemGtkThemeInstalled(gtkName) && iface.get_string('gtk-theme') !== gtkName)
+        iface.set_string('gtk-theme', gtkName);
+}
+
+// The user's icon themes (and the ones they inherit), dark variants first
+// when the scheme is dark.
+function iconThemeChoices(iface, prefs) {
+    const candidates = Array.isArray(prefs['icon-theme-candidates'])
+        ? prefs['icon-theme-candidates']
+        : [];
+    const colorScheme = iface.settings_schema.has_key('color-scheme')
+        ? iface.get_string('color-scheme')
+        : 'prefer-dark';
+    const preferDark = colorScheme !== 'prefer-light';
+    const expanded = [];
+    for (const base of candidates) {
+        if (!base || typeof base !== 'string')
+            continue;
+        if (preferDark && !/[-_](dark|light)$/i.test(base))
+            expanded.push(`${base}-dark`, `${base}-Dark`, base);
+        else
+            expanded.push(base);
+    }
+    return expanded;
+}
+
+// The first of those themes installed system-wide; true when it changed.
+function applyIconTheme(iface, prefs) {
+    if (!iface.settings_schema.has_key('icon-theme'))
+        return false;
+    const chosenIconTheme = iconThemeChoices(iface, prefs).find(c => isSystemIconThemeInstalled(c));
+    if (!chosenIconTheme || iface.get_string('icon-theme') === chosenIconTheme)
+        return false;
+    iface.set_string('icon-theme', chosenIconTheme);
+    return true;
+}
+
+function applyCursorTheme(iface, prefs) {
+    if (!iface.settings_schema.has_key('cursor-theme') || typeof prefs['cursor-theme'] !== 'string')
+        return;
+    const cursorName = prefs['cursor-theme'];
+    if (isSystemCursorThemeInstalled(cursorName) && iface.get_string('cursor-theme') !== cursorName)
+        iface.set_string('cursor-theme', cursorName);
+}
+
+// On the login screen: take on the user's look from the snapshot that
+// sync-gdm.sh copied (extension settings, then GTK, icon and cursor themes).
 export function applyGreeterPrefsInGdm({
     masterSettings = null,
     glassSettings = null,
@@ -426,67 +503,24 @@ export function applyGreeterPrefsInGdm({
     if (!prefs || typeof prefs !== 'object')
         return false;
 
-    const schemas = prefs.schemas ?? {};
-    if (masterSettings && schemas.master)
-        applySchemaValues(masterSettings, schemas.master);
-    if (glassSettings && schemas.glass)
-        applySchemaValues(glassSettings, schemas.glass);
-    if (topbarSettings && schemas.topbar) {
-        const topbarOverrides = typeof prefs['system-menu-icon'] === 'string'
-            ? {'system-menu-icon': prefs['system-menu-icon']}
-            : null;
-        applySchemaValues(topbarSettings, schemas.topbar, topbarOverrides);
-    }
+    applyExtensionSchemas(prefs, {masterSettings, glassSettings, topbarSettings});
 
     try {
         const iface = interfaceSettings ?? (isGreeterProcess()
             ? lookupOptionalSettings('org.gnome.desktop.interface')
             : null);
-        const ifaceSchema = iface?.settings_schema;
-        if (iface && ifaceSchema && schemas.interface)
+        if (!iface?.settings_schema)
+            return true;
+        const schemas = prefs.schemas ?? {};
+        if (schemas.interface)
             applySchemaValues(iface, schemas.interface);
-
-        if (ifaceSchema?.has_key('gtk-theme') && typeof prefs['gtk-theme'] === 'string') {
-            const gtkName = prefs['gtk-theme'].trim();
-            if (isSystemGtkThemeInstalled(gtkName) && iface.get_string('gtk-theme') !== gtkName)
-                iface.set_string('gtk-theme', gtkName);
-        }
-
-        let iconThemeChanged = false;
-        if (ifaceSchema?.has_key('icon-theme')) {
-            const candidates = Array.isArray(prefs['icon-theme-candidates'])
-                ? prefs['icon-theme-candidates']
-                : [];
-            const colorScheme = ifaceSchema.has_key('color-scheme')
-                ? iface.get_string('color-scheme')
-                : 'prefer-dark';
-            const preferDark = colorScheme !== 'prefer-light';
-            const expanded = [];
-            for (const base of candidates) {
-                if (!base || typeof base !== 'string')
-                    continue;
-                if (preferDark && !/[-_](dark|light)$/i.test(base))
-                    expanded.push(`${base}-dark`, `${base}-Dark`, base);
-                else
-                    expanded.push(base);
-            }
-            const chosenIconTheme = expanded.find(c => isSystemIconThemeInstalled(c));
-            if (chosenIconTheme && iface.get_string('icon-theme') !== chosenIconTheme) {
-                iface.set_string('icon-theme', chosenIconTheme);
-                iconThemeChanged = true;
-            }
-        }
-
-        if (ifaceSchema?.has_key('cursor-theme') && typeof prefs['cursor-theme'] === 'string') {
-            const cursorName = prefs['cursor-theme'];
-            if (isSystemCursorThemeInstalled(cursorName) && iface.get_string('cursor-theme') !== cursorName)
-                iface.set_string('cursor-theme', cursorName);
-        }
-
+        applyGtkTheme(iface, prefs);
+        const iconThemeChanged = applyIconTheme(iface, prefs);
+        applyCursorTheme(iface, prefs);
         if (iconThemeChanged && typeof onIconsUpdated === 'function')
             onIconsUpdated();
     } catch (e) {
-        reportError('login/greeterSync.js:411', e);
+        reportError('login/greeterSync.js:applyGreeterPrefsInGdm', e);
     }
 
     return true;

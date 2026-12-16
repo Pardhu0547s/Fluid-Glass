@@ -199,14 +199,8 @@ function _timezone(identifier) {
         GLib.TimeZone.new_local();
 }
 
-// eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
-async function _fetchWttr(session, location, unit, language, cancellable) {
-    const place = _coordinates(location).join(',');
-    const data = await _fetchJson(session,
-        `https://wttr.in/${place}?format=j1&lang=${_escape(language)}`, cancellable);
-
-    const timezone = _timezone(location.timezone);
-    const fahrenheit = unit === 'fahrenheit';
+// wttr.in's hourly entries (every 3 hours, per day), sorted by time.
+function _wttrHourly(data, timezone, fahrenheit) {
     const hourly = [];
     for (const day of data.weather ?? []) {
         const [year, month, date] = (day.date ?? '').split('-').map(Number);
@@ -226,15 +220,26 @@ async function _fetchWttr(session, location, unit, language, cancellable) {
             });
         }
     }
+    return hourly.sort((a, b) => a.unix - b.unix);
+}
+
+// The service's own text in the user's language, else ours, else its English.
+function _wttrDescription(current, kind, language) {
+    return current[`lang_${language}`]?.[0]?.value?.trim() ||
+        _describe(kind, language) ||
+        current.weatherDesc?.[0]?.value?.trim() || '';
+}
+
+// The forecast from wttr.in's JSON (format=j1). `now` is the current time.
+export function parseWttr(data, timezone, unit, language, now = null) {
+    const fahrenheit = unit === 'fahrenheit';
+    const hourly = _wttrHourly(data, timezone, fahrenheit);
 
     const current = data.current_condition?.[0];
     if (!current)
         throw new Error('The weather service returned no current conditions');
     const kind = WWO.get(Number(current.weatherCode)) ?? 'overcast';
-    const now = GLib.DateTime.new_now(timezone);
-    const description = current[`lang_${language}`]?.[0]?.value?.trim() ||
-        _describe(kind, language) ||
-        current.weatherDesc?.[0]?.value?.trim() || '';
+    const time = now ?? GLib.DateTime.new_now(timezone);
 
     return {
         timezone,
@@ -243,12 +248,19 @@ async function _fetchWttr(session, location, unit, language, cancellable) {
             temperature: _requireNumber(
                 Number(fahrenheit ? current.temp_F : current.temp_C), 'temperature'),
             kind,
-            isDay: _isDay(now.get_hour() * 60 + now.get_minute(),
+            isDay: _isDay(time.get_hour() * 60 + time.get_minute(),
                 data.weather?.[0]?.astronomy?.[0]),
-            description,
+            description: _wttrDescription(current, kind, language),
         },
-        hourly: hourly.sort((a, b) => a.unix - b.unix),
+        hourly,
     };
+}
+
+async function _fetchWttr(session, location, unit, language, cancellable) {
+    const place = _coordinates(location).join(',');
+    const data = await _fetchJson(session,
+        `https://wttr.in/${place}?format=j1&lang=${_escape(language)}`, cancellable);
+    return parseWttr(data, _timezone(location.timezone), unit, language);
 }
 
 const PROVIDERS = {

@@ -33,96 +33,125 @@ function edgeOffset(gx, gy, a) {
     return -0.5 * (x + y) + Math.sqrt(2 * x * y * (1 - a));
 }
 
-// eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
-function edgeField(alpha, w, h) {
-    const n = w * h;
-    const cov = new Float32Array(n);
-    for (let i = 0; i < n; i++)
-        cov[i] = alpha[i] / 255;
+// Squared distance from pixel (x, y) to edge segment `e` of the field.
+function squaredDistanceTo(f, x, y, e) {
+    const dx = x - f.ex[e], dy = y - f.ey[e];
+    const across = dx * f.nx[e] + dy * f.ny[e];
+    const along = Math.max(Math.abs(dy * f.nx[e] - dx * f.ny[e]) - f.half[e], 0);
+    return across * across + along * along;
+}
+
+// True when pixel i lies on the outline: partly covered, or next to a pixel
+// of the opposite full coverage.
+function onOutline(cov, w, h, x, y) {
+    const i = y * w + x;
+    const a = cov[i];
+    const other = 1 - a;
+    return (a > 0 && a < 1) || (x > 0 && cov[i - 1] === other) || (x < w - 1 && cov[i + 1] === other) ||
+        (y > 0 && cov[i - w] === other) || (y < h - 1 && cov[i + w] === other);
+}
+
+// Each outline pixel gets a short edge segment (position, normal, half
+// length), found from the coverage gradient.
+function seedEdges(f, cov, w, h) {
     const at = (x, y) => cov[Math.min(Math.max(y, 0), h - 1) * w + Math.min(Math.max(x, 0), w - 1)];
-    const ex = new Float32Array(n);
-    const ey = new Float32Array(n);
-    const nx = new Float32Array(n);
-    const ny = new Float32Array(n);
-    const half = new Float32Array(n);
-    const nearest = new Int32Array(n).fill(-1);
-    const dist2 = new Float32Array(n).fill(INF);
-    const squaredDistanceTo = (x, y, e) => {
-        const dx = x - ex[e], dy = y - ey[e];
-        const across = dx * nx[e] + dy * ny[e];
-        const along = Math.max(Math.abs(dy * nx[e] - dx * ny[e]) - half[e], 0);
-        return across * across + along * along;
-    };
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-            const i = y * w + x;
-            const a = cov[i];
-            const other = 1 - a;
-            const crossed = (a > 0 && a < 1) || (x > 0 && cov[i - 1] === other) || (x < w - 1 && cov[i + 1] === other) ||
-                (y > 0 && cov[i - w] === other) || (y < h - 1 && cov[i + w] === other);
-            if (!crossed)
+            if (!onOutline(cov, w, h, x, y))
                 continue;
+            const i = y * w + x;
             const gx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
             const gy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
             const len = Math.hypot(gx, gy);
             if (len === 0)
                 continue;
-            const off = edgeOffset(gx, gy, a);
-            nx[i] = gx / len;
-            ny[i] = gy / len;
-            ex[i] = x + nx[i] * off;
-            ey[i] = y + ny[i] * off;
-            half[i] = 0.5 / Math.max(Math.abs(nx[i]), Math.abs(ny[i]));
-            nearest[i] = i;
-            dist2[i] = squaredDistanceTo(x, y, i);
+            const off = edgeOffset(gx, gy, cov[i]);
+            f.nx[i] = gx / len;
+            f.ny[i] = gy / len;
+            f.ex[i] = x + f.nx[i] * off;
+            f.ey[i] = y + f.ny[i] * off;
+            f.half[i] = 0.5 / Math.max(Math.abs(f.nx[i]), Math.abs(f.ny[i]));
+            f.nearest[i] = i;
+            f.dist2[i] = squaredDistanceTo(f, x, y, i);
         }
     }
-    const take = (i, x, y, j) => {
-        const e = nearest[j];
-        if (e < 0 || e === nearest[i])
-            return;
-        const d = squaredDistanceTo(x, y, e);
-        if (d < dist2[i]) {
-            dist2[i] = d;
-            nearest[i] = e;
-        }
-    };
+}
+
+// Pixel i takes neighbour j's nearest edge when that one is closer.
+function takeNearer(f, i, x, y, j) {
+    const e = f.nearest[j];
+    if (e < 0 || e === f.nearest[i])
+        return;
+    const d = squaredDistanceTo(f, x, y, e);
+    if (d < f.dist2[i]) {
+        f.dist2[i] = d;
+        f.nearest[i] = e;
+    }
+}
+
+// Two sweeps (down, then up; each row both ways) carry the nearest edge
+// to every pixel.
+function sweepDown(f, w, h) {
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
             const i = y * w + x;
             if (x > 0)
-                take(i, x, y, i - 1);
+                takeNearer(f, i, x, y, i - 1);
             if (y > 0) {
                 if (x > 0)
-                    take(i, x, y, i - w - 1);
-                take(i, x, y, i - w);
+                    takeNearer(f, i, x, y, i - w - 1);
+                takeNearer(f, i, x, y, i - w);
                 if (x < w - 1)
-                    take(i, x, y, i - w + 1);
+                    takeNearer(f, i, x, y, i - w + 1);
             }
         }
         for (let x = w - 2; x >= 0; x--)
-            take(y * w + x, x, y, y * w + x + 1);
+            takeNearer(f, y * w + x, x, y, y * w + x + 1);
     }
+}
+
+function sweepUp(f, w, h) {
     for (let y = h - 1; y >= 0; y--) {
         for (let x = w - 1; x >= 0; x--) {
             const i = y * w + x;
             if (x < w - 1)
-                take(i, x, y, i + 1);
+                takeNearer(f, i, x, y, i + 1);
             if (y < h - 1) {
                 if (x < w - 1)
-                    take(i, x, y, i + w + 1);
-                take(i, x, y, i + w);
+                    takeNearer(f, i, x, y, i + w + 1);
+                takeNearer(f, i, x, y, i + w);
                 if (x > 0)
-                    take(i, x, y, i + w - 1);
+                    takeNearer(f, i, x, y, i + w - 1);
             }
         }
         for (let x = 1; x < w; x++)
-            take(y * w + x, x, y, y * w + x - 1);
+            takeNearer(f, y * w + x, x, y, y * w + x - 1);
     }
+}
+
+// The distance from every pixel to the glyph's outline (negative inside),
+// with each pixel's nearest edge and that edge's normal.
+function edgeField(alpha, w, h) {
+    const n = w * h;
+    const cov = new Float32Array(n);
+    for (let i = 0; i < n; i++)
+        cov[i] = alpha[i] / 255;
+    const f = {
+        ex: new Float32Array(n),
+        ey: new Float32Array(n),
+        nx: new Float32Array(n),
+        ny: new Float32Array(n),
+        half: new Float32Array(n),
+        nearest: new Int32Array(n).fill(-1),
+        dist2: new Float32Array(n).fill(INF),
+    };
+    seedEdges(f, cov, w, h);
+    sweepDown(f, w, h);
+    sweepUp(f, w, h);
     const signed = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++)
-        signed[i] = (alpha[i] >= 128 ? -1 : 1) * Math.sqrt(dist2[i]);
-    return { signed, nearest, nx, ny };
+        signed[i] = (alpha[i] >= 128 ? -1 : 1) * Math.sqrt(f.dist2[i]);
+    return { signed, nearest: f.nearest, nx: f.nx, ny: f.ny };
 }
 
 export function signedDistances(alpha, w, h) {
