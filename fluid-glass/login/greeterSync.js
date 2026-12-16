@@ -281,6 +281,16 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
             const parent = GLib.path_get_dirname(path);
             if (parent && !GLib.file_test(parent, GLib.FileTest.IS_DIR))
                 GLib.mkdir_with_parents(parent, 0o755);
+            // Leave the file alone when nothing changed: every write starts
+            // the root login-sync service (fluid-glass-login-sync.path), and
+            // GSettings can report changes whose values are the same.
+            if (GLib.file_test(path, GLib.FileTest.EXISTS)) {
+                const [ok, bytes] = GLib.file_get_contents(path);
+                if (ok && new TextDecoder().decode(bytes) === jsonText) {
+                    wroteAny = true;
+                    continue;
+                }
+            }
             GLib.file_set_contents(path, jsonText);
             GLib.chmod(path, 0o644);
             wroteAny = true;

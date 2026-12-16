@@ -69,15 +69,34 @@ DCONF_DB_DIR="${SYS_ROOT}/etc/dconf/db"
 DCONF_GDM_DIR="${DCONF_DB_DIR}/gdm.d"
 DCONF_GDM_FILE="${DCONF_GDM_DIR}/99-fluid-glass"
 
+# Rebuild only the login screen's settings database, and only when its
+# sources changed. Never `dconf update`: that rewrites every system database
+# (local, site, distro...), and the user's own session reads those, so every
+# setting in the session looks changed. The User Themes extension then reloads
+# the shell theme and Fluid Glass re-exports its snapshot, which re-triggers
+# this script through fluid-glass-login-sync.path: an endless loop that froze
+# the desktop. The greeter reads the new database the next time it starts.
+gdm_dconf_sources_sum() {
+  { [[ -d "${DCONF_GDM_DIR}" ]] && find "${DCONF_GDM_DIR}" -type f -print0 | sort -z | xargs -0r cat; } 2>/dev/null | sha256sum | cut -d' ' -f1
+}
+
 compile_gdm_dconf() {
-  if [[ -z "${SYS_ROOT}" ]]; then
-    command -v dconf >/dev/null 2>&1 && dconf update
-  elif command -v dconf >/dev/null 2>&1; then
-    if [[ -d "${DCONF_GDM_DIR}" ]] && compgen -G "${DCONF_GDM_DIR}/*" >/dev/null; then
-      dconf compile "${DCONF_DB_DIR}/gdm" "${DCONF_GDM_DIR}"
-    else
-      rm -f "${DCONF_DB_DIR}/gdm"
+  local force="${1:-}"
+  command -v dconf >/dev/null 2>&1 || return 0
+  if [[ -d "${DCONF_GDM_DIR}" ]] && compgen -G "${DCONF_GDM_DIR}/*" >/dev/null; then
+    if [[ "${force}" != "force" && -f "${DCONF_DB_DIR}/gdm" && "$(gdm_dconf_sources_sum)" == "${GDM_SOURCES_BEFORE:-}" ]]; then
+      return 0
     fi
+    local tmp_db
+    tmp_db="$(mktemp "${DCONF_DB_DIR}/.gdm.XXXXXX")"
+    if dconf compile "${tmp_db}" "${DCONF_GDM_DIR}"; then
+      chmod 0644 "${tmp_db}"
+      mv -f "${tmp_db}" "${DCONF_DB_DIR}/gdm"
+    else
+      rm -f "${tmp_db}"
+    fi
+  else
+    rm -f "${DCONF_DB_DIR}/gdm"
   fi
 }
 
@@ -100,7 +119,7 @@ if [[ "${REMOVE}" == "true" ]]; then
   remove_auto_sync
   rm -f "${DCONF_GDM_FILE}"
   rm -rf "${SYS_EXT_DIR}"
-  compile_gdm_dconf
+  compile_gdm_dconf force
   if [[ -z "${SYS_ROOT}" ]] && command -v restorecon >/dev/null 2>&1; then
     restorecon -RF "${DCONF_DB_DIR}" 2>/dev/null || true
   fi
@@ -237,6 +256,8 @@ done
 fi  # PREFS_ONLY
 
 mkdir -p "${DCONF_GDM_DIR}" "${DCONF_PROFILE_DIR}"
+
+GDM_SOURCES_BEFORE="$(gdm_dconf_sources_sum)"
 
 python3 - "${PREFS_JSON}" "${SYS_EXT_DIR}" "${SYS_SHARE}" "${DCONF_GDM_DIR}" "${DCONF_GDM_FILE}" "${EXT_UUID}" "${USER_HOME}" "${USER_NAME}" <<'PY'
 import ast
