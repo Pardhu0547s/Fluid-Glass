@@ -637,6 +637,12 @@
       <summary>Legibility over bright backdrops</summary>
       <description>Tones down bright, busy areas seen through the glass so text stays readable (0 = off). Darker areas are not changed.</description>
     </key>
+    <key name="glass-text-blur" type="d">
+      <range min="0.0" max="1.0"/>
+      <default>0.5</default>
+      <summary>Blur text behind the glass</summary>
+      <description>Where the background behind the glass looks like text or other fine, high-contrast detail, blur it more so it does not show through (0 = off; higher = wider, stronger blur). Plain or smoothly shaded backgrounds keep the normal blur.</description>
+    </key>
     <key name="glass-sheen-intensity" type="d">
       <default>0.05</default>
       <summary>Sheen intensity</summary>

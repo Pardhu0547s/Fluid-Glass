@@ -497,6 +497,13 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 onChange: v => this.sGlass.set_double('glass-legibility', Number(v.toFixed(2))),
             });
             this._scaleRow(groupShaders, {
+                title: _('Blur Text Behind Glass'),
+                subtitle: _('Blur more where text shows through the glass (0 = off)'),
+                min: 0, max: 1, step: 0.05, digits: 2,
+                value: this.sGlass.get_double('glass-text-blur'),
+                onChange: v => this.sGlass.set_double('glass-text-blur', Number(v.toFixed(2))),
+            });
+            this._scaleRow(groupShaders, {
                 title: _('Corner Radius'),
                 subtitle: _('Roundness of glass surfaces (px)'),
                 min: 14, max: 36, step: 1, digits: 0,
