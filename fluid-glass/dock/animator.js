@@ -969,35 +969,46 @@ export let Animator = class {
         }
     }
 
-    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
-    _updateTooltip(dock, tooltipIcon, monitor, dt) {
+    // No tooltip while a menu or list is open, while dragging, while the
+    // dock is hidden or fading in, or when labels are off.
+    _tooltipBlocked(dock, tooltipIcon) {
         const hideLabels = Boolean(dock.extension.hide_labels);
         const menuOpen = Boolean(tooltipIcon?._appwell?._menu?.isOpen || dock._list?.visible);
-        if (
-            !tooltipIcon ||
-      !tooltipIcon._renderer ||
-      hideLabels ||
-      menuOpen ||
-      dock._dragging ||
-      dock._hidden ||
-      dock.opacity < 40 ||
-      !dock._tooltip
-        ) {
-            this._dwellTick = 0;
-            this._dwellIcon = null;
-            dock._tooltip?.hideTooltip();
-            return false;
-        }
+        return !tooltipIcon ||
+            !tooltipIcon._renderer ||
+            hideLabels ||
+            menuOpen ||
+            dock._dragging ||
+            dock._hidden ||
+            dock.opacity < 40 ||
+            !dock._tooltip;
+    }
 
-        const text =
-            tooltipIcon._label?.text ||
-      tooltipIcon._appwell?.app?.get_name?.() ||
-      tooltipIcon.toggleButton?.accessible_name ||
-      '';
+    _tooltipText(icon) {
+        return icon._label?.text ||
+            icon._appwell?.app?.get_name?.() ||
+            icon.toggleButton?.accessible_name ||
+            '';
+    }
+
+    // An actor's on-screen rectangle, or null when it has no real size.
+    _screenRect(actor) {
+        const pos = actor.get_transformed_position();
+        const size = actor.get_transformed_size();
+        const rect = [pos[0], pos[1], size[0], size[1]];
+        if (!rect.every(Number.isFinite) || size[0] <= 0 || size[1] <= 0)
+            return null;
+        return rect;
+    }
+
+    // Show the hovered icon's name after the pointer rests on it for 220 ms
+    // (at once when a tooltip is already showing). True while waiting.
+    _updateTooltip(dock, tooltipIcon, monitor, dt) {
+        const text = this._tooltipBlocked(dock, tooltipIcon) ? '' : this._tooltipText(tooltipIcon);
         if (!text.length) {
             this._dwellTick = 0;
             this._dwellIcon = null;
-            dock._tooltip.hideTooltip();
+            dock._tooltip?.hideTooltip();
             return false;
         }
 
@@ -1014,33 +1025,14 @@ export let Animator = class {
             return true;
         }
 
-        const renderer = tooltipIcon._renderer;
-        const tPos = renderer.get_transformed_position();
-        const tSize = renderer.get_transformed_size();
-        if (
-            ![tPos[0], tPos[1], tSize[0], tSize[1]].every(Number.isFinite) ||
-      tSize[0] <= 0 ||
-      tSize[1] <= 0
-        ) {
+        const iconRect = this._screenRect(tooltipIcon._renderer);
+        if (!iconRect)
             return false;
-        }
-
-        let dockRect = null;
-        if (dock._background?.mapped) {
-            const bPos = dock._background.get_transformed_position();
-            const bSize = dock._background.get_transformed_size();
-            if (
-                [bPos[0], bPos[1], bSize[0], bSize[1]].every(Number.isFinite) &&
-        bSize[0] > 0 &&
-        bSize[1] > 0
-            ) {
-                dockRect = [bPos[0], bPos[1], bSize[0], bSize[1]];
-            }
-        }
+        const dockRect = dock._background?.mapped ? this._screenRect(dock._background) : null;
 
         dock._tooltip.showTooltip(
             text,
-            [tPos[0], tPos[1], tSize[0], tSize[1]],
+            iconRect,
             dock._position,
             monitor,
             dockRect

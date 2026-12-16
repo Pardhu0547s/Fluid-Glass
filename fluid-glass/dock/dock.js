@@ -450,36 +450,14 @@ export let Dock = GObject.registerClass(
             if (child.y !== ty) child.y = ty;
         }
 
-        // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
+        // Size and place the dock for its monitor and position: icon size
+        // (scaled down to fit), spacing, edge distance, orientation, the dock
+        // itself and its dwell strip. False when there is no monitor.
         layout() {
             if (!this.dash || !this.dash.last_child) return;
-            const targetDir = this.extension.apps_icon_front ? 2 : 1;
-            if (this.dash.last_child.text_direction !== targetDir)
-                this.dash.last_child.text_direction = targetDir;
-            if (this.dash._box.text_direction !== 1)
-                this.dash._box.text_direction = 1;
-
-            const locations = [
-                DockPosition.BOTTOM,
-                DockPosition.LEFT,
-                DockPosition.RIGHT,
-                DockPosition.TOP,
-            ];
-            this._position =
-                locations[this.extension.dock_location] || DockPosition.BOTTOM;
-
-            if (this._config) {
-                if (this._config['position']) {
-                    this._position = this._config['position'];
-                }
-            }
-
-            const mountsVersion = this.extension.services?._mountsVersion ?? 0;
-            const extraKey = `${mountsVersion}|${this.extension.downloads_icon ? 1 : 0}|${this.extension.trash_icon ? 1 : 0}`;
-            if (this._icons === null || this._lastExtraKey !== extraKey) {
-                this._lastExtraKey = extraKey;
-                this._updateExtraIcons();
-            }
+            this._syncTextDirection();
+            this._position = this._configuredPosition();
+            this._refreshExtraIcons();
 
             let m = this.getMonitor();
             if (!m) {
@@ -492,6 +470,54 @@ export let Dock = GObject.registerClass(
 
             this._icons = this._findIcons();
 
+            const { iconSize, iconSizeSpaced, iconStyle, scaleDown } = this._iconSizing(m, vertical, scaleFactor);
+            this._edge_distance = this._edgeDistance(iconSize, scaleFactor);
+            this._sizeIcons(Math.floor(iconSizeSpaced * scaleFactor), iconStyle);
+            this._setOrientation(vertical);
+            this._placeDock(m, vertical, iconSize, scaleFactor);
+
+            this._iconSizeScaledDown = iconSize;
+            this._scaledDown = scaleDown;
+
+            this._placeDwell(m, vertical);
+            return true;
+        }
+
+        _syncTextDirection() {
+            const targetDir = this.extension.apps_icon_front ? 2 : 1;
+            if (this.dash.last_child.text_direction !== targetDir)
+                this.dash.last_child.text_direction = targetDir;
+            if (this.dash._box.text_direction !== 1)
+                this.dash._box.text_direction = 1;
+        }
+
+        _configuredPosition() {
+            const locations = [
+                DockPosition.BOTTOM,
+                DockPosition.LEFT,
+                DockPosition.RIGHT,
+                DockPosition.TOP,
+            ];
+            let position = locations[this.extension.dock_location] || DockPosition.BOTTOM;
+            if (this._config && this._config['position']) {
+                position = this._config['position'];
+            }
+            return position;
+        }
+
+        // Mounts, Downloads and Trash icons, rebuilt when any of them changes.
+        _refreshExtraIcons() {
+            const mountsVersion = this.extension.services?._mountsVersion ?? 0;
+            const extraKey = `${mountsVersion}|${this.extension.downloads_icon ? 1 : 0}|${this.extension.trash_icon ? 1 : 0}`;
+            if (this._icons === null || this._lastExtraKey !== extraKey) {
+                this._lastExtraKey = extraKey;
+                this._updateExtraIcons();
+            }
+        }
+
+        // The icon size, scaled down so the dock fits its monitor, and the
+        // spacing style between icons.
+        _iconSizing(m, vertical, scaleFactor) {
             let animationSpread = this.extension.animation_spread;
 
             let iconMargins = 0;
@@ -511,15 +537,15 @@ export let Dock = GObject.registerClass(
 
             let projectedWidth =
                 iconSize +
-        iconSizeSpaced * (this._icons.length > 3 ? this._icons.length : 3);
+                iconSizeSpaced * (this._icons.length > 3 ? this._icons.length : 3);
             projectedWidth += iconMargins;
 
             let scaleDown = 1.0;
             let maxSpan = vertical ? m.height : m.width;
             if (
                 vertical &&
-        m === Main.layoutManager.primaryMonitor &&
-        Main.panel?.visible
+                m === Main.layoutManager.primaryMonitor &&
+                Main.panel?.visible
             ) {
                 const panelClear = Math.max(0, Main.panel.height + 8);
                 maxSpan = Math.max(200, m.height - panelClear * 2);
@@ -540,22 +566,25 @@ export let Dock = GObject.registerClass(
 
             this._projectedWidth = projectedWidth;
             this._margin = iconMargins;
+            return { iconSize, iconSizeSpaced, iconStyle, scaleDown };
+        }
 
+        // How far the icons sit from the screen edge (0 in panel mode).
+        _edgeDistance(iconSize, scaleFactor) {
+            if (this.extension.panel_mode)
+                return 0;
             const bgOverhang =
                 (1.5 * iconSize * 0.1 * (this.extension.dock_padding || 0) + 2) *
-        scaleFactor;
+                scaleFactor;
             const rawEdgeDist =
                 (this.extension.edge_distance ?? 0.72) * 20 * scaleFactor;
-            this._edge_distance = Math.max(
+            return Math.max(
                 bgOverhang + 6 * scaleFactor,
                 rawEdgeDist
             );
+        }
 
-            if (this.extension.panel_mode) {
-                this._edge_distance = 0;
-            }
-
-            const iconDim = Math.floor(iconSizeSpaced * scaleFactor);
+        _sizeIcons(iconDim, iconStyle) {
             for (let i = 0; i < this._icons.length; i++) {
                 const icon = this._icons[i];
                 if (icon.width !== iconDim) icon.width = iconDim;
@@ -564,10 +593,12 @@ export let Dock = GObject.registerClass(
                     icon.style = iconStyle;
                 }
             }
+        }
 
+        _setOrientation(vertical) {
             const orientation = vertical
-        ? Clutter.Orientation.VERTICAL
-        : Clutter.Orientation.HORIZONTAL;
+                ? Clutter.Orientation.VERTICAL
+                : Clutter.Orientation.HORIZONTAL;
             if (this.dash.last_child.layout_manager.orientation !== orientation)
                 this.dash.last_child.layout_manager.orientation = orientation;
             if (this.dash._box.layout_manager.orientation !== orientation)
@@ -575,7 +606,10 @@ export let Dock = GObject.registerClass(
             if (this._extraIcons && this._extraIcons.layout_manager.orientation !== orientation) {
                 this._extraIcons.layout_manager.orientation = orientation;
             }
+        }
 
+        // The dock spans its monitor's edge, deep enough for magnified icons.
+        _placeDock(m, vertical, iconSize, scaleFactor) {
             let magnify = this.extension.animation_magnify * 1.8;
             let fp = iconSize * 2 + iconSize * (0.6 * (1 + magnify));
             const targetW = vertical ? fp * scaleFactor : m.width;
@@ -592,10 +626,10 @@ export let Dock = GObject.registerClass(
             if (this.x !== targetX) this.x = targetX;
             if (this.y !== targetY) this.y = targetY;
             this._snapToContainerEdge(this, this.dash, true);
+        }
 
-            this._iconSizeScaledDown = iconSize;
-            this._scaledDown = scaleDown;
-
+        // A thin strip on the screen edge that reveals a hidden dock.
+        _placeDwell(m, vertical) {
             let dwellHeight = 2;
             let dw, dh, dx, dy;
             if (vertical) {
@@ -613,8 +647,6 @@ export let Dock = GObject.registerClass(
             if (this.dwell.height !== dh) this.dwell.height = dh;
             if (this.dwell.x !== dx) this.dwell.x = dx;
             if (this.dwell.y !== dy) this.dwell.y = dy;
-
-            return true;
         }
 
         _updateTransparenies() {

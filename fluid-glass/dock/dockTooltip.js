@@ -154,7 +154,77 @@ export const DockTooltip = GObject.registerClass(
                 parent.set_child_below_sibling(glass, this);
         }
 
-        // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
+        // Re-measure the box when its text or side changed.
+        _measureBox(force) {
+            if (!force && this._boxW > 0 && this._boxH > 0)
+                return;
+            this.set_size(-1, -1);
+            this.ensure_style();
+            this._label.ensure_style();
+            const [, prefW] = this.get_preferred_width(-1);
+            const [, prefH] = this.get_preferred_height(prefW);
+            this._boxW = Math.max(1, Math.ceil(prefW));
+            this._boxH = Math.max(1, Math.ceil(prefH));
+            this.set_size(this._boxW, this._boxH);
+        }
+
+        // Beside the icon, past the dock's background, on the side away from
+        // the screen edge (side 1 above, 2 below, 3 right, else left).
+        _besideIcon(side, iconRect, dockRect, w, h, gap) {
+            const [ix, iy, iw, ih] = iconRect;
+            const icx = ix + iw * 0.5;
+            const icy = iy + ih * 0.5;
+            if (side === 1.0) {
+                const anchor = dockRect ? Math.min(iy, dockRect[1]) : iy;
+                return [icx - w * 0.5, anchor - gap - h];
+            }
+            if (side === 2.0) {
+                const anchor = dockRect ? Math.max(iy + ih, dockRect[1] + dockRect[3]) : (iy + ih);
+                return [icx - w * 0.5, anchor + gap];
+            }
+            if (side === 3.0) {
+                const anchor = dockRect ? Math.max(ix + iw, dockRect[0] + dockRect[2]) : (ix + iw);
+                return [anchor + gap, icy - h * 0.5];
+            }
+            const anchor = dockRect ? Math.min(ix, dockRect[0]) : ix;
+            return [anchor - gap - w, icy - h * 0.5];
+        }
+
+        _keepOnMonitor(x, y, w, h, monitor, margin) {
+            const minX = monitor.x + margin;
+            const maxX = Math.max(minX, monitor.x + monitor.width - margin - w);
+            const minY = monitor.y + margin;
+            const maxY = Math.max(minY, monitor.y + monitor.height - margin - h);
+            return [
+                Math.round(Math.min(maxX, Math.max(minX, x))),
+                Math.round(Math.min(maxY, Math.max(minY, y))),
+            ];
+        }
+
+        // Fade in the first time; afterwards only re-check the text contrast
+        // when the text changed or the tooltip jumped.
+        _revealTooltip(textChanged, movedFar) {
+            if (!this._shown) {
+                this._shown = true;
+                this._raiseAboveDock();
+                this.show();
+                this._glassHandle?.show?.();
+                this.remove_all_transitions();
+                if (motionAllowed()) {
+                    this.ease({
+                        opacity: 255,
+                        duration: SHOW_FADE_MS,
+                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    });
+                } else {
+                    this.opacity = 255;
+                }
+                this._adaptive?.start(true);
+            } else if (textChanged || movedFar) {
+                this._adaptive?.invalidate();
+            }
+        }
+
         showTooltip(text, iconRect, position, monitor, dockRect = null) {
             if (this._destroyed || !text || !iconRect || !monitor)
                 return;
@@ -166,17 +236,7 @@ export const DockTooltip = GObject.registerClass(
 
             if (textChanged)
                 this._label.text = text;
-
-            if (sideChanged || textChanged || this._boxW <= 0 || this._boxH <= 0) {
-                this.set_size(-1, -1);
-                this.ensure_style();
-                this._label.ensure_style();
-                const [, prefW] = this.get_preferred_width(-1);
-                const [, prefH] = this.get_preferred_height(prefW);
-                this._boxW = Math.max(1, Math.ceil(prefW));
-                this._boxH = Math.max(1, Math.ceil(prefH));
-                this.set_size(this._boxW, this._boxH);
-            }
+            this._measureBox(sideChanged || textChanged);
 
             const w = this._boxW;
             const h = this._boxH;
@@ -185,33 +245,7 @@ export const DockTooltip = GObject.registerClass(
             const [ix, iy, iw, ih] = iconRect;
             const icx = ix + iw * 0.5;
             const icy = iy + ih * 0.5;
-
-            let x;
-            let y;
-            if (cfg.side === 1.0) {
-                const anchor = dockRect ? Math.min(iy, dockRect[1]) : iy;
-                x = icx - w * 0.5;
-                y = anchor - gap - h;
-            } else if (cfg.side === 2.0) {
-                const anchor = dockRect ? Math.max(iy + ih, dockRect[1] + dockRect[3]) : (iy + ih);
-                x = icx - w * 0.5;
-                y = anchor + gap;
-            } else if (cfg.side === 3.0) {
-                const anchor = dockRect ? Math.max(ix + iw, dockRect[0] + dockRect[2]) : (ix + iw);
-                x = anchor + gap;
-                y = icy - h * 0.5;
-            } else {
-                const anchor = dockRect ? Math.min(ix, dockRect[0]) : ix;
-                x = anchor - gap - w;
-                y = icy - h * 0.5;
-            }
-
-            const minX = monitor.x + margin;
-            const maxX = Math.max(minX, monitor.x + monitor.width - margin - w);
-            const minY = monitor.y + margin;
-            const maxY = Math.max(minY, monitor.y + monitor.height - margin - h);
-            x = Math.round(Math.min(maxX, Math.max(minX, x)));
-            y = Math.round(Math.min(maxY, Math.max(minY, y)));
+            const [x, y] = this._keepOnMonitor(...this._besideIcon(cfg.side, iconRect, dockRect, w, h, gap), w, h, monitor, margin);
 
             const prevX = this._boxX;
             const prevY = this._boxY;
@@ -232,25 +266,7 @@ export const DockTooltip = GObject.registerClass(
             );
 
             const movedFar = Math.abs(x - prevX) > 24 || Math.abs(y - prevY) > 24;
-            if (!this._shown) {
-                this._shown = true;
-                this._raiseAboveDock();
-                this.show();
-                this._glassHandle?.show?.();
-                this.remove_all_transitions();
-                if (motionAllowed()) {
-                    this.ease({
-                        opacity: 255,
-                        duration: SHOW_FADE_MS,
-                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    });
-                } else {
-                    this.opacity = 255;
-                }
-                this._adaptive?.start(true);
-            } else if (textChanged || movedFar) {
-                this._adaptive?.invalidate();
-            }
+            this._revealTooltip(textChanged, movedFar);
         }
 
         hideTooltip() {

@@ -1157,27 +1157,57 @@ async function runSuite() {
             const actorState = a => a ? [r(a.x), r(a.y), r(a.width), r(a.height), r(a.scale_x), r(a.scale_y),
                 r(a.translation_x), r(a.translation_y), r(a.opacity), a.visible] : null;
             const frames = [];
-            const icons0 = dock0._icons;
-            const [bx, by] = dock0._background.get_transformed_position();
-            const bw = dock0._background.width, bh = dock0._background.height;
-            const path = [];
-            for (let f = 0; f <= 120; f++)
-                path.push([bx - 40 + (bw + 80) * f / 120, by + bh / 2]);
-            for (let f = 0; f < 40; f++)
-                path.push([bx + bw / 2, by - 400]);
-            for (const p of path) {
-                dock0.simulated_pointer = p;
-                dock0.animator.animate(16);
+            const tip = dock0._tooltip;
+            const frame = () => {
+                const icons0 = dock0._icons ?? [];
                 frames.push(JSON.stringify([
+                    dock0._position, dock0.isVertical(), actorState(dock0), actorState(dock0.dwell),
+                    r(dock0._edge_distance), r(dock0._iconSizeScaledDown), r(dock0._projectedWidth), r(dock0._scaledDown),
                     dock0.opacity, dock0.renderArea.opacity, dock0.animated, r(dock0.dash.translation_x), r(dock0.dash.translation_y),
                     actorState(dock0.struts), icons0.indexOf(dock0._nearestIcon), icons0.indexOf(dock0._hoveredIcon),
                     icons0.map(i => [r(i._targetScale), r(i._scale), r(i._translate), r(i._translateRise), r(i._hoverProgress),
-                        r(i._deltaSize), r(i._px), r(i._py), i._locked ?? null, actorState(i._icon), actorState(i._icon?.get_parent?.()),
-                        actorState(i._renderer), i._renderer?.icon_size ?? null]),
+                        r(i._deltaSize), r(i._px), r(i._py), i._locked ?? null, r(i.width), r(i.height), i.style ?? null,
+                        actorState(i._icon), actorState(i._icon?.get_parent?.()), actorState(i._renderer), i._renderer?.icon_size ?? null]),
                     dock0.animator._badges.map(actorState), dock0.animator._dots.map(actorState),
-                    dock0._separators.map(actorState), Object.values(stubs),
+                    dock0._separators.map(actorState),
+                    tip ? [tip._shown, r(tip._boxX), r(tip._boxY), r(tip._boxW), r(tip._boxH), r(tip._pointerSide),
+                        r(tip._pointerOffset), tip._positionClass, tip._label?.text ?? null] : null,
+                    r(dock0.animator._dwellTick), Object.values(stubs),
                 ]));
+            };
+            // Bottom, then left (with icon spacing), right and top: the
+            // extension's cached settings are set directly, so the dock is
+            // not rebuilt.
+            const saved0 = {loc: ext.dock_location, spacing: ext.icon_spacing};
+            for (const [loc, spacing] of [[0, saved0.spacing], [1, 0.5], [2, saved0.spacing], [3, saved0.spacing]]) {
+                ext.dock_location = loc;
+                ext.icon_spacing = spacing;
+                for (let f = 0; f < 3; f++) {
+                    dock0.simulated_pointer = [0, 0];
+                    dock0.animator.animate(16);
+                    frame();
+                }
+                const [bx, by] = dock0._background.get_transformed_position();
+                const bw = dock0._background.width, bh = dock0._background.height;
+                const vertical = dock0.isVertical();
+                const path = [];
+                for (let f = 0; f <= 120; f++) {
+                    path.push(vertical
+                        ? [bx + bw / 2, by - 40 + (bh + 80) * f / 120]
+                        : [bx - 40 + (bw + 80) * f / 120, by + bh / 2]);
+                }
+                for (let f = 0; f < 40; f++)
+                    path.push(vertical ? [bx + (loc === 1 ? 600 : -600), by + bh / 2] : [bx + bw / 2, by + (loc === 3 ? 400 : -400)]);
+                for (const pt of path) {
+                    dock0.simulated_pointer = pt;
+                    dock0.animator.animate(16);
+                    frame();
+                }
             }
+            ext.dock_location = saved0.loc;
+            ext.icon_spacing = saved0.spacing;
+            dock0.animator.animate(16);
+            const icons0 = dock0._icons;
             dock0.simulated_pointer = null;
             [dock0._beginAnimation, dock0._debounceEndAnimation, dock0._endAnimation, dock0.autohider._debounceCheckHide] = orig;
             for (const [k, v] of Object.entries(saved))

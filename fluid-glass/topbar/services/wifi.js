@@ -236,10 +236,14 @@ export const WifiService = GObject.registerClass({
         }
     }
 
+    // NetworkManager refuses a scan while the device is unavailable or right
+    // after another scan; both are normal, so they are only debug output.
     requestScan() {
         if (!this.enabled)
             return;
         for (const device of this._devices) {
+            if (device.state < NM.DeviceState.DISCONNECTED)
+                continue;
             try {
                 device.request_scan_async(this._cancellable, (source, result) => {
                     if (this._destroyed)
@@ -247,11 +251,11 @@ export const WifiService = GObject.registerClass({
                     try {
                         source.request_scan_finish(result);
                     } catch (e) {
-                        log.error('request Wi-Fi scan:', e);
+                        log.debug('Wi-Fi scan refused:', e.message);
                     }
                 });
             } catch (e) {
-                log.error('request Wi-Fi scan:', e);
+                log.debug('Wi-Fi scan refused:', e.message);
             }
         }
     }
