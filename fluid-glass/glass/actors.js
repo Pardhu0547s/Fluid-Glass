@@ -119,7 +119,7 @@ const STRANDED_FRAMES_BEFORE_RESCUE = 3;
 export function ensureGlassAllocated(actor, framesBeforeRescue = STRANDED_FRAMES_BEFORE_RESCUE) {
     if (!actor)
         return false;
-    if (!actor.visible || !actor.mapped || actor.has_allocation()) {
+    if (!actor.visible || !actor.mapped || !actor.get_stage() || actor.has_allocation()) {
         _strandedFrames.delete(actor);
         return false;
     }

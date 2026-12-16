@@ -151,18 +151,35 @@ export let Dock = GObject.registerClass(
       );
     }
 
+    _silenceDashIcons(actor) {
+      if (!actor) return;
+      if (typeof actor._createIconTexture === 'function') {
+        try {
+          St.TextureCache.get_default().disconnectObject(actor);
+        } catch (_e) {}
+        actor._createIconTexture = () => {};
+        actor.vfunc_style_changed = () => {};
+      }
+      for (const child of actor.get_children?.() ?? [])
+        this._silenceDashIcons(child);
+    }
+
     destroyDash() {
       if (!this.dash) return;
+      const dash = this.dash;
       this._icons = null;
       this._findIcons();
       this._icons.forEach((i) => this._cleanupIcon(i));
       this._icons = null;
-      this.dash.destroy();
       this.dash = null;
       this._extraIcons = null;
       this._trashIcon = null;
       this._recentFilesIcon = null;
       this._downloadsIcon = null;
+      this._silenceDashIcons(dash);
+      if (dash.get_parent() === this)
+        this.remove_child(dash);
+      dash.destroy();
     }
 
     recreateDash() {
