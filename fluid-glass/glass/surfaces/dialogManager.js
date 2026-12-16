@@ -717,8 +717,10 @@ export class DialogManager {
                 item.has_style_class_name?.('cancel-button') ||
                 item.has_style_class_name?.('switch-user-button'))
                 return Math.min(uw, uh) * 0.5;
-            if (item.has_style_class_name?.('login-dialog-prompt-entry') ||
-                item.has_style_class_name?.('unlock-dialog-notification-source') ||
+            // The password field is a full pill, matching its 99px CSS radius.
+            if (item.has_style_class_name?.('login-dialog-prompt-entry'))
+                return Math.min(uw, uh) * 0.5;
+            if (item.has_style_class_name?.('unlock-dialog-notification-source') ||
                 item.has_style_class_name?.('message') ||
                 item.has_style_class_name?.('media-message'))
                 return Math.min(prefR, 22.0, uw * 0.5, uh * 0.5);
