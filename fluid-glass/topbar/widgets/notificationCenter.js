@@ -363,7 +363,6 @@ export class FluidGlassNotificationCenter {
         }
     }
 
-    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _rebuildGlass() {
         if (this._glassHandle) {
             try {
@@ -374,23 +373,11 @@ export class FluidGlassNotificationCenter {
             this._glassHandle = null;
         }
 
-        const masterSettings = this._extension?.getMasterSettings?.();
         const glassSettings = this._extension?.getGlassSettings?.();
-        const shadersEnabled = masterSettings?.get_boolean?.('enable-glass-shaders') ?? true;
-        const ncGlassEnabled = glassSettings?.settings_schema?.has_key?.('enable-notification-glass')
-            ? glassSettings.get_boolean('enable-notification-glass')
-            : true;
-        if (!shadersEnabled || !ncGlassEnabled || !this._column)
+        if (!this._glassWanted(glassSettings) || !this._column)
             return;
 
-        const blurRadius = glassSettings?.get_int('notification-blur-radius') ?? 0;
-        const tintColor = glassSettings?.get_string('notification-tint-color') || '#ffffff';
-        const tintStrength = glassSettings?.get_double('notification-tint-strength') ?? 0.06;
-        const brightness = glassSettings?.get_double('notification-brightness') ?? 1.0;
-        const contrast = glassSettings?.get_double('notification-contrast') ?? 1.0;
-        const saturation = glassSettings?.get_double('notification-saturation') ?? 1.0;
-        const cornerRadius = glassSettings?.get_double('notification-corner-radius') || 24.0;
-
+        const look = this._glassLook(glassSettings);
         try {
             this._glassHandle = attachMultiRegionGlass(
                 this._column,
@@ -400,18 +387,12 @@ export class FluidGlassNotificationCenter {
                     outline: 'notification',
                     extensionPath: this._extension?.path,
                     settings: glassSettings,
-                    cornerRadius,
-                    blurRadius,
-                    tintColor,
-                    tintStrength,
-                    brightness,
-                    contrast,
-                    saturation,
+                    ...look,
                     getCornerRadius: (item, uw, uh) => {
                         if (item.has_style_class_name?.('fluid-glass-nc-edit-button') ||
                             item.has_style_class_name?.('fluid-glass-nc-clear-button'))
                             return Math.min(uw, uh) * 0.5;
-                        return Math.min(cornerRadius, 24.0);
+                        return Math.min(look.cornerRadius, 24.0);
                     },
                 }
             );
@@ -420,6 +401,29 @@ export class FluidGlassNotificationCenter {
         } catch (e) {
             log.error('attachMultiRegionGlass notificationCenter:', e);
         }
+    }
+
+    _glassWanted(glassSettings) {
+        const shadersEnabled = this._extension?.getMasterSettings?.()
+            ?.get_boolean?.('enable-glass-shaders') ?? true;
+        const ncGlassEnabled = glassSettings?.settings_schema?.has_key?.('enable-notification-glass')
+            ? glassSettings.get_boolean('enable-notification-glass')
+            : true;
+        return shadersEnabled && ncGlassEnabled;
+    }
+
+    // The "notification" glass settings, or their defaults without settings.
+    _glassLook(glassSettings) {
+        const double = (key, fallback) => glassSettings?.get_double(`notification-${key}`) ?? fallback;
+        return {
+            cornerRadius: double('corner-radius', 24.0) || 24.0,
+            blurRadius: glassSettings?.get_int('notification-blur-radius') ?? 0,
+            tintColor: glassSettings?.get_string('notification-tint-color') || '#ffffff',
+            tintStrength: double('tint-strength', 0.06),
+            brightness: double('brightness', 1.0),
+            contrast: double('contrast', 1.0),
+            saturation: double('saturation', 1.0),
+        };
     }
 
     _isWithinScrollViewport(actor) {

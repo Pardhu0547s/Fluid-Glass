@@ -26,6 +26,23 @@ function findByStyleClass(root, className, out = []) {
     return out;
 }
 
+// Style classes of menus that already have their own Fluid Glass styling.
+const OWNED_MENU_CLASSES = ['fluid-glass-cc-menu', 'fluid-glass-system-menu', 'fluid-glass-status-menu',
+    'fluid-glass-transparent'];
+const OWNED_MENU_BOX_CLASSES = ['fluid-glass-cc-popup', 'fluid-glass-menu-root',
+    'fluid-glass-system-menu-content', 'fluid-glass-status-menu-content',
+    'fluid-glass-extra-status-menu-content', 'fluid-glass-ui-popup-content'];
+
+function disconnectQuietly(source, id) {
+    if (!source || !id)
+        return;
+    try {
+        source.disconnect(id);
+    } catch (_e) {
+        // Expected: the object may already be gone.
+    }
+}
+
 export class DialogManager {
     constructor(extensionPath, settings, logger) {
         this._extensionPath = extensionPath;
@@ -341,43 +358,27 @@ export class DialogManager {
         return true;
     }
 
-    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
+    // Menus that get their glass elsewhere: top-bar menus, and any already
+    // styled by the Control Center, the menu manager or this class.
     _isOwnedPopupMenu(menu) {
         if (!menu || !menu.actor || !menu.box)
             return true;
+        return this._isTopBarMenu(menu) ||
+            OWNED_MENU_CLASSES.some(cls => menu.actor.has_style_class_name?.(cls)) ||
+            OWNED_MENU_BOX_CLASSES.some(cls => menu.box.has_style_class_name?.(cls));
+    }
 
+    _isTopBarMenu(menu) {
         const statusArea = Main.panel?.statusArea;
         if (menu === statusArea?.dateMenu?.menu ||
             menu === statusArea?.quickSettings?.menu ||
             menu.sourceActor instanceof DateMenu.DateMenuButton)
             return true;
-
-        if (statusArea) {
-            for (const btn of Object.values(statusArea)) {
-                if (!btn)
-                    continue;
-                if (btn.menu === menu || btn.arcMenu === menu || btn.arcMenuContextMenu === menu)
-                    return true;
-            }
-        }
-
-        if (menu.sourceActor && isActorValid(menu.sourceActor) && Main.panel?.contains?.(menu.sourceActor))
+        if (Object.values(statusArea ?? {}).some(btn =>
+            btn && (btn.menu === menu || btn.arcMenu === menu || btn.arcMenuContextMenu === menu)))
             return true;
-
-        const actor = menu.actor;
-        const box = menu.box;
-        return Boolean(
-            actor.has_style_class_name?.('fluid-glass-cc-menu') ||
-            actor.has_style_class_name?.('fluid-glass-system-menu') ||
-            actor.has_style_class_name?.('fluid-glass-status-menu') ||
-            actor.has_style_class_name?.('fluid-glass-transparent') ||
-            box.has_style_class_name?.('fluid-glass-cc-popup') ||
-            box.has_style_class_name?.('fluid-glass-menu-root') ||
-            box.has_style_class_name?.('fluid-glass-system-menu-content') ||
-            box.has_style_class_name?.('fluid-glass-status-menu-content') ||
-            box.has_style_class_name?.('fluid-glass-extra-status-menu-content') ||
-            box.has_style_class_name?.('fluid-glass-ui-popup-content')
-        );
+        return Boolean(menu.sourceActor && isActorValid(menu.sourceActor) &&
+            Main.panel?.contains?.(menu.sourceActor));
     }
 
     _addTempClasses(styledActors, actor, classes) {
@@ -1011,51 +1012,40 @@ export class DialogManager {
         entry.handle?.destroy();
     }
 
-    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
+    // Give the lock screen its own wallpaper blur back.
+    _restoreLockBackground() {
+        const unlock = Main.screenShield?._dialog;
+        if (!unlock?._backgroundGroup)
+            return;
+        for (const widget of unlock._backgroundGroup.get_children())
+            widget.get_effect?.('blur')?.set_enabled(true);
+        unlock._updateBackgroundEffects?.();
+    }
+
     cleanup() {
         for (const stop of this._springs.values())
             stop();
         this._springs.clear();
         this._lockInjection?.clear();
         this._lockInjection = null;
-        const unlock = Main.screenShield?._dialog;
-        if (unlock?._backgroundGroup) {
-            for (const widget of unlock._backgroundGroup.get_children())
-                widget.get_effect?.('blur')?.set_enabled(true);
-            unlock._updateBackgroundEffects?.();
-        }
+        this._restoreLockBackground();
         for (const sourceId of this._pendingIdles)
             try { GLib.Source.remove(sourceId); } catch (_e) {
                 // Expected: the object may already be gone.
             }
         this._pendingIdles.clear();
 
-        if (this._settings) {
-            for (const id of this._settingsSignals) {
-                try { this._settings.disconnect(id); } catch (_e) {
-                    // Expected: the object may already be gone.
-                }
-            }
-        }
+        for (const id of this._settingsSignals)
+            disconnectQuietly(this._settings, id);
         this._settingsSignals = [];
 
-        for (const [source, id] of this._groupSignals) {
-            if (source && id) {
-                try { source.disconnect(id); } catch (_e) {
-                    // Expected: the object may already be gone.
-                }
-            }
-        }
+        for (const [source, id] of this._groupSignals)
+            disconnectQuietly(source, id);
         this._groupSignals = [];
 
         for (const [actor, ids] of this._watchedContainers) {
-            if (isActorValid(actor)) {
-                for (const id of ids) {
-                    try { actor.disconnect(id); } catch (_e) {
-                        // Expected: the object may already be gone.
-                    }
-                }
-            }
+            if (isActorValid(actor))
+                ids.forEach(id => disconnectQuietly(actor, id));
         }
         this._watchedContainers.clear();
 

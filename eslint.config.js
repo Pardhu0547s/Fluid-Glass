@@ -56,8 +56,7 @@ export default [
         ignores: ['fluid-glass/core/log.js'],
         rules: {
             'no-console': 'error',
-            // TD-06: no new function over complexity 30. The older ones over it
-            // carry an `eslint-disable-next-line complexity -- TD-06 backlog`.
+            // TD-06: no function over complexity 30 (docs/ARCHITECTURE.md).
             complexity: ['error', 30],
             'no-restricted-globals': ['error',
                 {name: 'logError', message: 'Use log.error() from core/log.js.'},

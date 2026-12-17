@@ -308,7 +308,6 @@ export class OsdManager {
         });
     }
 
-    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _syncGeometry(state) {
         const glass = state.glass;
         if (!glass || !state.targetBox)
@@ -318,6 +317,21 @@ export class OsdManager {
         if (Number.isNaN(absX) || Number.isNaN(absY))
             return;
         const scale = h > 0 ? scaledH / h : 1;
+        if (!this._syncVisibility(state))
+            return;
+        const visualH = this._osdVisualHeight(state, h) * scale;
+        this._placeGlass(state, {
+            bgW: w + (this._glassExpand * 2) + (SHADER_PADDING * 2),
+            bgH: visualH + (this._glassExpand * 2) + (SHADER_PADDING * 2),
+            bgXAbs: absX - this._glassExpand - SHADER_PADDING,
+            bgYAbs: absY - this._glassExpand - SHADER_PADDING,
+        }, this._monitorRect(state.osdWindow));
+        glass.syncSources();
+    }
+
+    // Follow the popup's visibility and opacity; false while it is hidden.
+    _syncVisibility(state) {
+        const glass = state.glass;
         let osdWindowVisible = state.osdWindow.visible && state.osdWindow.mapped;
         let targetBoxVisible = state.targetBox.visible && state.targetBox.mapped;
         let currentOpacity = (osdWindowVisible && targetBoxVisible)
@@ -336,20 +350,16 @@ export class OsdManager {
         glass.opacity = currentOpacity;
         if (!isVisible) {
             glass.hide();
-            return;
+            return false;
         }
-        else if (!glass.visible) {
+        if (!glass.visible) {
             glass.show();
         }
-        const visualW = w;
-        const visualH = this._osdVisualHeight(state, h) * scale;
-        let visualX = absX;
-        let visualY = absY;
-        let bgW = visualW + (this._glassExpand * 2) + (SHADER_PADDING * 2);
-        let bgH = visualH + (this._glassExpand * 2) + (SHADER_PADDING * 2);
-        let bgXAbs = visualX - this._glassExpand - SHADER_PADDING;
-        let bgYAbs = visualY - this._glassExpand - SHADER_PADDING;
-        let monitorIndex = Main.layoutManager.findIndexForActor(state.osdWindow);
+        return true;
+    }
+
+    _monitorRect(actor) {
+        let monitorIndex = Main.layoutManager.findIndexForActor(actor);
         if (monitorIndex < 0)
             monitorIndex = Main.layoutManager.primaryIndex;
         let monitor = Main.layoutManager.monitors[monitorIndex] || Main.layoutManager.primaryMonitor;
@@ -357,6 +367,13 @@ export class OsdManager {
         let monitorY = monitor?.y ?? 0;
         let screenW = Math.max(1, monitor?.width ?? 1);
         let screenH = Math.max(1, monitor?.height ?? 1);
+        return { monitorX, monitorY, screenW, screenH };
+    }
+
+    // The glass covers the monitor and draws behind the popup's box; it is
+    // only touched when that box or the monitor changed.
+    _placeGlass(state, { bgW, bgH, bgXAbs, bgYAbs }, { monitorX, monitorY, screenW, screenH }) {
+        const glass = state.glass;
         let localBgX = bgXAbs - monitorX;
         let localBgY = bgYAbs - monitorY;
         if (state._lastBgW !== bgW || state._lastBgH !== bgH ||
@@ -381,7 +398,6 @@ export class OsdManager {
             state._lastScreenW = screenW;
             state._lastScreenH = screenH;
         }
-        glass.syncSources();
     }
 
     _osdVisualHeight(state, h) {

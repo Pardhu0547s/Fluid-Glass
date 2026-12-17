@@ -29,6 +29,57 @@ function isFolderGrid(grid) {
     );
 }
 
+// The first visible app in the grid, to measure icon sizes with.
+function sampleGridItem(container) {
+    if (!container?.get_first_child)
+        return null;
+    return container.get_children().find(ch => ch?.visible && ch?.icon?.setIconSize) ?? null;
+}
+
+// Width and height of an app with its name at an icon size.
+function gridItemSize(sample, size, scaleFactor) {
+    if (sample) {
+        sample.icon.setIconSize(size);
+        const [, prefW] = sample.get_preferred_width(-1);
+        const [, prefH] = sample.get_preferred_height(prefW);
+        if (prefW > 0 && prefH > 0)
+            return [Math.max(prefW / scaleFactor, size + 16), Math.max(prefH / scaleFactor, size + 36)];
+    }
+    return [size + 24, size + 44];
+}
+
+// The biggest icon size whose columns and rows fit the page of layout `lm`.
+function fittingIconSize(lm, settings) {
+    const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
+    const nCols = lm.columnsPerPage ?? lm.columns_per_page ?? 6;
+    const nRows = lm.rowsPerPage ?? lm.rows_per_page ?? 4;
+    const spacing = settings.get_int('app-grid-spacing');
+    const width = (lm._fgGridWidth || lm._pageWidth || 0) / scaleFactor;
+    const height = (lm._fgGridHeight || lm._pageHeight || 0) / scaleFactor;
+    const cfgSize = settings.get_int('app-grid-icon-size');
+    if (!width || !height || nCols < 1 || nRows < 1)
+        return cfgSize > 0 ? cfgSize : 80;
+
+    const maxCap = cfgSize > 0 ? cfgSize : 128;
+    const candidates = cfgSize > 0
+        ? [cfgSize, ...ICON_SIZES.filter(s => s < cfgSize)]
+        : ICON_SIZES.filter(s => s <= maxCap);
+
+    const sample = sampleGridItem(lm._container);
+
+    const colSpacing = spacing * Math.max(0, nCols - 1);
+    const rowSpacing = spacing * Math.max(0, nRows - 1);
+
+    for (const size of candidates) {
+        const [itemW, itemH] = gridItemSize(sample, size, scaleFactor);
+        const usedW = itemW * nCols + colSpacing;
+        const usedH = itemH * nRows + rowSpacing;
+        if (usedW <= width && usedH <= height)
+            return size;
+    }
+    return 48;
+}
+
 const SETTINGS_KEYS = [
     'enable-launchwindow',
     'enable-custom-app-grid',
@@ -119,13 +170,36 @@ export class AppGridManager {
         });
     }
 
-    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _installOverrides(appDisplay) {
         if (this._injection)
             return;
         this._injection = new InjectionManager();
-        const mgr = this;
 
+        this._overrideFolderGrids();
+
+        const gridTargets = [IconGrid.IconGrid.prototype];
+        if (appDisplay._grid)
+            gridTargets.push(appDisplay._grid);
+
+        for (const target of gridTargets)
+            this._overrideGridSizing(target);
+
+        const lmTargets = [IconGrid.IconGridLayout.prototype];
+        if (appDisplay._grid?.layout_manager)
+            lmTargets.push(appDisplay._grid.layout_manager);
+
+        for (const lmTarget of lmTargets)
+            this._overrideIconSize(lmTarget);
+
+        this._overrideOverviewLayout();
+        this._overridePageLayout(appDisplay);
+        this._overrideSorting();
+        this._overrideTitles();
+        this._overrideFolderIcons();
+    }
+
+    // Mark folder grids, which keep their own sizing.
+    _overrideFolderGrids() {
         if (AppDisplay.FolderView?.prototype?._createGrid) {
             this._injection.overrideMethod(AppDisplay.FolderView.prototype, '_createGrid', original => {
                 return function (...args) {
@@ -141,167 +215,122 @@ export class AppGridManager {
                 };
             });
         }
+    }
 
-        const gridTargets = [IconGrid.IconGrid.prototype];
-        if (appDisplay._grid)
-            gridTargets.push(appDisplay._grid);
+    // Columns and rows from the settings, or as many as fit.
+    _overrideGridSizing(target) {
+        const mgr = this;
+        if (typeof target._findBestModeForSize === 'function') {
+            this._injection.overrideMethod(target, '_findBestModeForSize', () => {
+                return function (width, height) {
+                    if (isFolderGrid(this))
+                        return;
+                    const lm = this.layout_manager ?? this.layoutManager;
+                    const range = 5;
+                    if (this._currentMode !== -1 &&
+                        Math.abs(width - (this._fgGridForWidth ?? 0)) <= range &&
+                        Math.abs(height - (this._fgGridForHeight ?? 0)) <= range)
+                        return;
 
-        for (const target of gridTargets) {
-            if (typeof target._findBestModeForSize === 'function') {
-                this._injection.overrideMethod(target, '_findBestModeForSize', () => {
-                    return function (width, height) {
-                        if (isFolderGrid(this))
-                            return;
+                    this._fgGridForWidth = width;
+                    this._fgGridForHeight = height;
+
+                    const {pagePadding} = lm;
+                    const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
+                    const padH = pagePadding ? (pagePadding.left + pagePadding.right) : 0;
+                    const padV = pagePadding ? (pagePadding.top + pagePadding.bottom) : 0;
+                    const availW = (width - padH) / scaleFactor;
+                    const availH = (height - padV) / scaleFactor;
+
+                    lm._fgGridWidth = width - padH;
+                    lm._fgGridHeight = height - padV;
+                    lm._fgGridSizeChanged = true;
+
+                    const spacing = mgr._settings.get_int('app-grid-spacing');
+                    const cfgIconSize = mgr._settings.get_int('app-grid-icon-size');
+                    const iconSize = cfgIconSize > 0 ? cfgIconSize : 96;
+                    const itemSize = iconSize + ITEM_PADDING;
+
+                    let columns = mgr._settings.get_int('app-grid-columns');
+                    let rows = mgr._settings.get_int('app-grid-rows');
+
+                    if (!columns) {
+                        columns = Math.max(1, Math.floor(availW / itemSize) + 1);
+                        let unused = -1;
+                        while (unused < 0 && columns > 1) {
+                            columns -= 1;
+                            unused = availW - columns * itemSize - (columns - 1) * spacing;
+                        }
+                    }
+                    if (!rows) {
+                        rows = Math.max(1, Math.floor(availH / itemSize) + 1);
+                        let unused = -1;
+                        while (unused < 0 && rows > 1) {
+                            rows -= 1;
+                            unused = availH - rows * itemSize - (rows - 1) * spacing;
+                        }
+                    }
+
+                    this._gridModes = [{columns, rows}];
+                    this._currentMode = -1;
+                    this._setGridMode(0);
+                    lm.updateIconSize?.();
+                    mgr._scheduleRedisplay();
+                };
+            });
+        }
+
+        if (typeof target._setGridMode === 'function') {
+            this._injection.overrideMethod(target, '_setGridMode', () => {
+                return function (modeIndex) {
+                    if (this._currentMode === modeIndex)
+                        return;
+                    this._currentMode = modeIndex;
+                    if (modeIndex !== -1 && this._gridModes?.[modeIndex]) {
+                        const mode = this._gridModes[modeIndex];
                         const lm = this.layout_manager ?? this.layoutManager;
-                        const range = 5;
-                        if (this._currentMode !== -1 &&
-                            Math.abs(width - (this._fgGridForWidth ?? 0)) <= range &&
-                            Math.abs(height - (this._fgGridForHeight ?? 0)) <= range)
-                            return;
-
-                        this._fgGridForWidth = width;
-                        this._fgGridForHeight = height;
-
-                        const {pagePadding} = lm;
-                        const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
-                        const padH = pagePadding ? (pagePadding.left + pagePadding.right) : 0;
-                        const padV = pagePadding ? (pagePadding.top + pagePadding.bottom) : 0;
-                        const availW = (width - padH) / scaleFactor;
-                        const availH = (height - padV) / scaleFactor;
-
-                        lm._fgGridWidth = width - padH;
-                        lm._fgGridHeight = height - padV;
-                        lm._fgGridSizeChanged = true;
-
-                        const spacing = mgr._settings.get_int('app-grid-spacing');
-                        const cfgIconSize = mgr._settings.get_int('app-grid-icon-size');
-                        const iconSize = cfgIconSize > 0 ? cfgIconSize : 96;
-                        const itemSize = iconSize + ITEM_PADDING;
-
-                        let columns = mgr._settings.get_int('app-grid-columns');
-                        let rows = mgr._settings.get_int('app-grid-rows');
-
-                        if (!columns) {
-                            columns = Math.max(1, Math.floor(availW / itemSize) + 1);
-                            let unused = -1;
-                            while (unused < 0 && columns > 1) {
-                                columns -= 1;
-                                unused = availW - columns * itemSize - (columns - 1) * spacing;
-                            }
+                        if (lm) {
+                            lm.rows_per_page = mode.rows;
+                            lm.columns_per_page = mode.columns;
                         }
-                        if (!rows) {
-                            rows = Math.max(1, Math.floor(availH / itemSize) + 1);
-                            let unused = -1;
-                            while (unused < 0 && rows > 1) {
-                                rows -= 1;
-                                unused = availH - rows * itemSize - (rows - 1) * spacing;
-                            }
-                        }
-
-                        this._gridModes = [{columns, rows}];
-                        this._currentMode = -1;
-                        this._setGridMode(0);
-                        lm.updateIconSize?.();
-                        mgr._scheduleRedisplay();
-                    };
-                });
-            }
-
-            if (typeof target._setGridMode === 'function') {
-                this._injection.overrideMethod(target, '_setGridMode', () => {
-                    return function (modeIndex) {
-                        if (this._currentMode === modeIndex)
-                            return;
-                        this._currentMode = modeIndex;
-                        if (modeIndex !== -1 && this._gridModes?.[modeIndex]) {
-                            const mode = this._gridModes[modeIndex];
-                            const lm = this.layout_manager ?? this.layoutManager;
-                            if (lm) {
-                                lm.rows_per_page = mode.rows;
-                                lm.columns_per_page = mode.columns;
-                            }
-                        }
-                    };
-                });
-            }
-
-            if (typeof target.vfunc_allocate === 'function') {
-                this._injection.overrideMethod(target, 'vfunc_allocate', () => {
-                    return function (box) {
-                        const [width, height] = box.get_size();
-                        this._findBestModeForSize?.(width, height);
-                        (this.layout_manager ?? this.layoutManager)?.adaptToSize?.(width, height);
-                        St.Viewport.prototype.vfunc_allocate.bind(this)(box);
-                    };
-                });
-            }
+                    }
+                };
+            });
         }
 
-        const lmTargets = [IconGrid.IconGridLayout.prototype];
-        if (appDisplay._grid?.layout_manager)
-            lmTargets.push(appDisplay._grid.layout_manager);
-
-        for (const lmTarget of lmTargets) {
-            if (typeof lmTarget._findBestIconSize === 'function') {
-                this._injection.overrideMethod(lmTarget, '_findBestIconSize', original => {
-                    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
-                    return function () {
-                        if (this._isFolder || isFolderGrid(this._container)) {
-                            if (this.fixedIconSize !== -1)
-                                return this.fixedIconSize;
-                            return original.call(this);
-                        }
-                        const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
-                        const nCols = this.columnsPerPage ?? this.columns_per_page ?? 6;
-                        const nRows = this.rowsPerPage ?? this.rows_per_page ?? 4;
-                        const spacing = mgr._settings.get_int('app-grid-spacing');
-                        const width = (this._fgGridWidth || this._pageWidth || 0) / scaleFactor;
-                        const height = (this._fgGridHeight || this._pageHeight || 0) / scaleFactor;
-                        const cfgSize = mgr._settings.get_int('app-grid-icon-size');
-                        if (!width || !height || nCols < 1 || nRows < 1)
-                            return cfgSize > 0 ? cfgSize : 80;
-
-                        const maxCap = cfgSize > 0 ? cfgSize : 128;
-                        const candidates = cfgSize > 0
-                            ? [cfgSize, ...ICON_SIZES.filter(s => s < cfgSize)]
-                            : ICON_SIZES.filter(s => s <= maxCap);
-
-                        let firstItem = null;
-                        if (this._container?.get_first_child) {
-                            for (const ch of this._container.get_children()) {
-                                if (ch?.visible && ch?.icon?.setIconSize) {
-                                    firstItem = ch;
-                                    break;
-                                }
-                            }
-                        }
-
-                        const colSpacing = spacing * Math.max(0, nCols - 1);
-                        const rowSpacing = spacing * Math.max(0, nRows - 1);
-
-                        for (const size of candidates) {
-                            let itemW = size + 24;
-                            let itemH = size + 44;
-                            if (firstItem) {
-                                firstItem.icon.setIconSize(size);
-                                const [, prefW] = firstItem.get_preferred_width(-1);
-                                const [, prefH] = firstItem.get_preferred_height(prefW);
-                                if (prefW > 0 && prefH > 0) {
-                                    itemW = Math.max(prefW / scaleFactor, size + 16);
-                                    itemH = Math.max(prefH / scaleFactor, size + 36);
-                                }
-                            }
-                            const usedW = itemW * nCols + colSpacing;
-                            const usedH = itemH * nRows + rowSpacing;
-                            if (usedW <= width && usedH <= height)
-                                return size;
-                        }
-                        return 48;
-                    };
-                });
-            }
+        if (typeof target.vfunc_allocate === 'function') {
+            this._injection.overrideMethod(target, 'vfunc_allocate', () => {
+                return function (box) {
+                    const [width, height] = box.get_size();
+                    this._findBestModeForSize?.(width, height);
+                    (this.layout_manager ?? this.layoutManager)?.adaptToSize?.(width, height);
+                    St.Viewport.prototype.vfunc_allocate.bind(this)(box);
+                };
+            });
         }
+    }
 
+    // The biggest icon size that fits, up to the one chosen in Settings.
+    _overrideIconSize(lmTarget) {
+        const mgr = this;
+        if (typeof lmTarget._findBestIconSize === 'function') {
+            this._injection.overrideMethod(lmTarget, '_findBestIconSize', original => {
+                return function () {
+                    if (this._isFolder || isFolderGrid(this._container)) {
+                        if (this.fixedIconSize !== -1)
+                            return this.fixedIconSize;
+                        return original.call(this);
+                    }
+                    return fittingIconSize(this, mgr._settings);
+                };
+            });
+        }
+    }
+
+    // Place the app grid between the search entry and the dash, with the
+    // workspace thumbnails above the dash.
+    _overrideOverviewLayout() {
+        const mgr = this;
         const controls = Main.overview?._overview?.controls;
         const controlsLm = controls?.layout_manager;
         if (controlsLm && typeof controlsLm.vfunc_allocate === 'function') {
@@ -386,7 +415,11 @@ export class AppGridManager {
                 };
             });
         }
+    }
 
+    // Page arrows, dots and padding around the grid.
+    _overridePageLayout(appDisplay) {
+        const mgr = this;
         const aglProto = appDisplay._appGridLayout
             ? Object.getPrototypeOf(appDisplay._appGridLayout)
             : null;
@@ -470,7 +503,11 @@ export class AppGridManager {
                 });
             }
         }
+    }
 
+    // The chosen app order.
+    _overrideSorting() {
+        const mgr = this;
         if (AppDisplay.AppDisplay?.prototype?._compareItems) {
             this._injection.overrideMethod(AppDisplay.AppDisplay.prototype, '_compareItems', original => {
                 return function (a, b) {
@@ -494,7 +531,11 @@ export class AppGridManager {
                 };
             });
         }
+    }
 
+    // App names: always, on hover, or wrapped.
+    _overrideTitles() {
+        const mgr = this;
         for (const ItemClass of [AppDisplay.AppIcon, AppDisplay.FolderIcon]) {
             if (ItemClass?.prototype?._init) {
                 this._injection.overrideMethod(ItemClass.prototype, '_init', original => {
@@ -554,7 +595,11 @@ export class AppGridManager {
                 };
             });
         }
+    }
 
+    // Folder icons: a small grid of the folder's apps; and folder popups.
+    _overrideFolderIcons() {
+        const mgr = this;
         if (AppDisplay.FolderView?.prototype?.createFolderIcon) {
             this._injection.overrideMethod(AppDisplay.FolderView.prototype, 'createFolderIcon', () => {
                 return function (size) {
@@ -750,7 +795,6 @@ export class AppGridManager {
         }
     }
 
-    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _apply() {
         const appDisplay = this._appDisplay();
         if (!appDisplay)
@@ -758,16 +802,8 @@ export class AppGridManager {
 
         this._captureOriginals(appDisplay);
 
-        const lwEnabled = this._settings.get_boolean('enable-launchwindow');
-        const customGridEnabled = this._settings.get_boolean('enable-custom-app-grid');
-
-        if (lwEnabled) {
-            this._restoreGridOnly();
-            this._syncOverviewStyling();
-            return;
-        }
-
-        if (!customGridEnabled) {
+        if (this._settings.get_boolean('enable-launchwindow') ||
+            !this._settings.get_boolean('enable-custom-app-grid')) {
             this._restoreGridOnly();
             this._syncOverviewStyling();
             return;
@@ -777,15 +813,23 @@ export class AppGridManager {
         this._applied = true;
 
         appDisplay.name = 'app-display';
+        this._syncOverviewStyling();
+        this._applyGridLayout(appDisplay);
+        this._watchOverviewState();
+        this._applyPaging(appDisplay);
+        this._watchAppOrder();
 
+        for (const item of appDisplay._orderedItems ?? [])
+            item?._updateMultiline?.();
+        for (const folderIcon of appDisplay._folderIcons ?? [])
+            this._applyToFolder(folderIcon);
+
+        this._scheduleRedisplay();
+    }
+
+    _applyGridLayout(appDisplay) {
         const spacing = this._settings.get_int('app-grid-spacing');
         const order = this._settings.get_int('app-grid-order');
-        const hideIndicators = this._settings.get_boolean('app-grid-hide-page-indicators');
-        const showArrows = this._settings.get_boolean('app-grid-show-page-arrows');
-        const appleStyle = this._settings.get_boolean('app-grid-apple-style');
-
-        this._syncOverviewStyling();
-
         const grid = appDisplay._grid;
         const lm = grid?.layout_manager ?? grid?.layoutManager;
         if (lm) {
@@ -807,7 +851,10 @@ export class AppGridManager {
             lm?.updateIconSize?.();
             grid.queue_relayout();
         }
+    }
 
+    // Lay the overview out again while it opens and closes.
+    _watchOverviewState() {
         const controls = Main.overview?._overview?.controls;
         if (controls?._stateAdjustment && !this._tmbStateConId) {
             this._tmbStateConId = controls._stateAdjustment.connect('notify::value', () => {
@@ -815,59 +862,89 @@ export class AppGridManager {
             });
         }
         controls?.queue_relayout?.();
+    }
 
-        const arrowScale = showArrows ? 1 : 0;
-        appDisplay._prevPageArrow?.set_scale(arrowScale, arrowScale);
-        appDisplay._nextPageArrow?.set_scale(arrowScale, arrowScale);
-
-        if (appleStyle)
-            appDisplay.add_style_class_name?.('fluid-glass-vgrid-root');
-        else
-            appDisplay.remove_style_class_name?.('fluid-glass-vgrid-root');
-
-        if (appDisplay._pageIndicators) {
-            appDisplay._pageIndicators.visible = !hideIndicators;
-            appDisplay._pageIndicators.opacity = (!hideIndicators && appDisplay._pageIndicators._nPages > 1) ? 220 : 0;
-        }
-
+    // Follow GNOME's saved app order.
+    _watchAppOrder() {
         if (!this._layoutConId && global.settings) {
             this._layoutConId = global.settings.connect('changed::app-picker-layout', () => {
                 this._scheduleRedisplay();
             });
         }
-
-        for (const item of appDisplay._orderedItems ?? []) {
-            item?._updateMultiline?.();
-        }
-
-        for (const folderIcon of appDisplay._folderIcons ?? []) {
-            const fView = folderIcon?.view;
-            const fGrid = fView?._grid;
-            const fLm = fGrid?.layout_manager ?? fGrid?.layoutManager;
-            if (fGrid) {
-                fGrid._isFolder = true;
-                fGrid._view = fView;
-            }
-            if (fLm)
-                fLm._isFolder = true;
-            for (const fItem of fView?._orderedItems ?? [])
-                fItem?._updateMultiline?.();
-            if (folderIcon?.icon?.iconSize > 0)
-                folderIcon.icon.update?.();
-            const dlg = folderIcon?._dialog ?? fView?._dialog;
-            if (dlg?._isOpen)
-                this._updateFolderDialogSize(dlg);
-        }
-
-        this._scheduleRedisplay();
     }
 
-    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
+    // Page arrows and dots, and the Apple style class.
+    _applyPaging(appDisplay) {
+        const hideIndicators = this._settings.get_boolean('app-grid-hide-page-indicators');
+        const arrowScale = this._settings.get_boolean('app-grid-show-page-arrows') ? 1 : 0;
+        appDisplay._prevPageArrow?.set_scale(arrowScale, arrowScale);
+        appDisplay._nextPageArrow?.set_scale(arrowScale, arrowScale);
+
+        if (this._settings.get_boolean('app-grid-apple-style'))
+            appDisplay.add_style_class_name?.('fluid-glass-vgrid-root');
+        else
+            appDisplay.remove_style_class_name?.('fluid-glass-vgrid-root');
+
+        const indicators = appDisplay._pageIndicators;
+        if (indicators) {
+            indicators.visible = !hideIndicators;
+            indicators.opacity = (!hideIndicators && indicators._nPages > 1) ? 220 : 0;
+        }
+    }
+
+    _applyToFolder(folderIcon) {
+        const fView = folderIcon?.view;
+        const fGrid = fView?._grid;
+        const fLm = fGrid?.layout_manager ?? fGrid?.layoutManager;
+        if (fGrid) {
+            fGrid._isFolder = true;
+            fGrid._view = fView;
+        }
+        if (fLm)
+            fLm._isFolder = true;
+        for (const fItem of fView?._orderedItems ?? [])
+            fItem?._updateMultiline?.();
+        if (folderIcon?.icon?.iconSize > 0)
+            folderIcon.icon.update?.();
+        const dlg = folderIcon?._dialog ?? fView?._dialog;
+        if (dlg?._isOpen)
+            this._updateFolderDialogSize(dlg);
+    }
+
+    // Put GNOME's own app grid back.
     _restoreGridOnly() {
         if (!this._applied)
             return;
         this._applied = false;
 
+        this._restoreOverviewControls();
+
+        if (this._layoutConId && global.settings) {
+            try {
+                global.settings.disconnect(this._layoutConId);
+            } catch (_e) {
+                // Expected: the object may already be gone.
+            }
+            this._layoutConId = 0;
+        }
+
+        if (this._injection) {
+            this._injection.clear();
+            this._injection = null;
+        }
+
+        const appDisplay = this._appDisplay();
+        if (!appDisplay)
+            return;
+        appDisplay.name = this._savedAppDisplayName || null;
+        this._restoreGridLayout(appDisplay);
+        for (const folderIcon of appDisplay._folderIcons ?? [])
+            this._restoreFolder(folderIcon);
+        this._restorePaging(appDisplay);
+        this._scheduleRedisplay();
+    }
+
+    _restoreOverviewControls() {
         if (this._tmbStateConId) {
             try {
                 Main.overview?._overview?.controls?._stateAdjustment?.disconnect(this._tmbStateConId);
@@ -887,71 +964,58 @@ export class AppGridManager {
             if ((controls._stateAdjustment?.value ?? 0) > 0)
                 controls._workspacesDisplay.visible = true;
         }
+    }
 
-        if (this._layoutConId && global.settings) {
-            try {
-                global.settings.disconnect(this._layoutConId);
-            } catch (_e) {
-                // Expected: the object may already be gone.
-            }
-            this._layoutConId = 0;
+    _restoreGridLayout(appDisplay) {
+        const grid = appDisplay._grid;
+        const lm = grid?.layout_manager ?? grid?.layoutManager;
+        if (lm) {
+            lm.fixedIconSize = -1;
+            lm.allow_incomplete_pages = true;
         }
-
-        if (this._injection) {
-            this._injection.clear();
-            this._injection = null;
+        if (grid) {
+            delete grid._fgGridForWidth;
+            delete grid._fgGridForHeight;
+            grid._currentMode = -1;
+            grid.set_style('');
+            grid.setGridModes?.();
+            grid.queue_relayout();
         }
+    }
 
-        const appDisplay = this._appDisplay();
-        if (appDisplay) {
-            appDisplay.name = this._savedAppDisplayName || null;
-            const grid = appDisplay._grid;
-            const lm = grid?.layout_manager ?? grid?.layoutManager;
-            if (lm) {
-                lm.fixedIconSize = -1;
-                lm.allow_incomplete_pages = true;
-            }
-            if (grid) {
-                delete grid._fgGridForWidth;
-                delete grid._fgGridForHeight;
-                grid._currentMode = -1;
-                grid.set_style('');
-                grid.setGridModes?.();
-                grid.queue_relayout();
-            }
-            for (const folderIcon of appDisplay._folderIcons ?? []) {
-                const fView = folderIcon?.view;
-                const fGrid = fView?._grid;
-                const fLm = fGrid?.layout_manager ?? fGrid?.layoutManager;
-                if (fGrid) {
-                    delete fGrid._isFolder;
-                    fGrid.set_style('');
-                    fGrid.setGridModes?.([{rows: 3, columns: 3}]);
-                }
-                if (fLm) {
-                    delete fLm._isFolder;
-                    fLm.fixedIconSize = -1;
-                    fLm.columns_per_page = 3;
-                    fLm.rows_per_page = 3;
-                    fLm._childrenMaxSize = -1;
-                }
-                for (const fItem of fView?._orderedItems ?? [])
-                    fItem?.set_style?.('');
-                fView?._prevPageArrow?.set_scale(1, 1);
-                fView?._nextPageArrow?.set_scale(1, 1);
-                const dlg = folderIcon?._dialog ?? fView?._dialog;
-                dlg?._viewBox?.set_style('');
-                dlg?._viewBox?.remove_style_class_name?.('app-folder-dialog-translucent');
-            }
-            appDisplay._prevPageArrow?.set_scale(1, 1);
-            appDisplay._nextPageArrow?.set_scale(1, 1);
-            appDisplay.remove_style_class_name?.('fluid-glass-vgrid-root');
-            if (appDisplay._pageIndicators) {
-                if (this._savedPageIndicatorsVisible !== null)
-                    appDisplay._pageIndicators.visible = this._savedPageIndicatorsVisible;
-                appDisplay._pageIndicators.opacity = 255;
-            }
-            this._scheduleRedisplay();
+    _restoreFolder(folderIcon) {
+        const fView = folderIcon?.view;
+        const fGrid = fView?._grid;
+        const fLm = fGrid?.layout_manager ?? fGrid?.layoutManager;
+        if (fGrid) {
+            delete fGrid._isFolder;
+            fGrid.set_style('');
+            fGrid.setGridModes?.([{rows: 3, columns: 3}]);
+        }
+        if (fLm) {
+            delete fLm._isFolder;
+            fLm.fixedIconSize = -1;
+            fLm.columns_per_page = 3;
+            fLm.rows_per_page = 3;
+            fLm._childrenMaxSize = -1;
+        }
+        for (const fItem of fView?._orderedItems ?? [])
+            fItem?.set_style?.('');
+        fView?._prevPageArrow?.set_scale(1, 1);
+        fView?._nextPageArrow?.set_scale(1, 1);
+        const dlg = folderIcon?._dialog ?? fView?._dialog;
+        dlg?._viewBox?.set_style('');
+        dlg?._viewBox?.remove_style_class_name?.('app-folder-dialog-translucent');
+    }
+
+    _restorePaging(appDisplay) {
+        appDisplay._prevPageArrow?.set_scale(1, 1);
+        appDisplay._nextPageArrow?.set_scale(1, 1);
+        appDisplay.remove_style_class_name?.('fluid-glass-vgrid-root');
+        if (appDisplay._pageIndicators) {
+            if (this._savedPageIndicatorsVisible !== null)
+                appDisplay._pageIndicators.visible = this._savedPageIndicatorsVisible;
+            appDisplay._pageIndicators.opacity = 255;
         }
     }
 

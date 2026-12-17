@@ -125,18 +125,13 @@ No file is over 1,400 lines. The largest left:
 Split files keep one class: groups of its methods live in a plain object in
 another file and are added with `Object.assign(Class.prototype, …)` (see
 `controlCenter/`, `launchWindow/`, `dock/dockIcons.js`). Such methods cannot
-use `super`. The longest single function is
-`AppGridManager._installOverrides` (~530 lines).
+use `super`.
 
 ## Function complexity (TD-06)
 
-ESLint fails any function with a cyclomatic complexity over 30. The older
-functions still over it are marked
-`// eslint-disable-next-line complexity -- TD-06 backlog`
-(`grep -rn "TD-06 backlog" fluid-glass` lists them; 12 on 2026-12-16).
-Split one only with a test that shows the behaviour did not change, and
-then remove its marker. Some score high only because they `switch` over
-many setting names (`dock/extension.js` settings handler, 67 keys).
+ESLint fails any function with a cyclomatic complexity over 30. The backlog
+of older functions over it is empty since 2026-12-17; do not add exceptions.
+Split a function only with a check that its behaviour did not change.
 
 Already split, with no change in output: `symbolLayer` (162 → at most 28,
 same result on 212 icons), the dock's `animate` (83, plus a 105 inner
@@ -147,7 +142,9 @@ wttr.in parser (unit tests), the clock's edge field, and the dock's `layout`
 and tooltip (dock trace), the dock's settings handler (now a table in
 `dock/settingsReactions.js`, unit-tested key by key) and the overview's dock
 clearance (`dock/overviewClearance.js`, compared with the old code on 200,000
-random cases).
+random cases). The last twelve (Applications window, app grid, folder popup,
+dialogs, notifications, OSD): old and new code run on the same random fake
+objects, comparing every call, value and result (4,000 to 20,000 cases each).
 
 ## Installing
 

@@ -156,7 +156,6 @@ export const DragDropMethods = {
             this._dragState.hoveredTile = null;
         }
     },
-    // eslint-disable-next-line complexity -- TD-06 backlog (docs/ARCHITECTURE.md)
     _updateActiveDrag(stageX, stageY) {
         const st = this._dragState;
         if (!st || !this._root)
@@ -172,73 +171,89 @@ export const DragDropMethods = {
         this._clearDragHighlights();
 
         if (st.kind === 'chip') {
-            for (const ci of this._chipItems) {
-                if (ci.chipIndex >= 0 && this._actorContainsStagePoint(ci.actor, stageX, stageY)) {
-                    st.targetChipIndex = ci.chipIndex;
-                    if (ci.chipIndex !== st.fromChipIndex) {
-                        ci.actor.add_style_class_name('lw-chip-drop-target');
-                        st.hoveredChip = ci;
-                    }
-                    break;
-                }
-            }
+            this._highlightChipTarget(st, stageX, stageY);
             return;
         }
+        if (this._highlightCategory(st, stageX, stageY))
+            return;
+        this._highlightTile(st, stageX, stageY);
 
-        for (const ci of this._chipItems) {
-            if (this._actorContainsStagePoint(ci.actor, stageX, stageY)) {
-                if (ci.catId !== this._activeCategory) {
-                    ci.actor.add_style_class_name('lw-chip-drop-target');
-                    st.hoveredChip = ci;
-                }
-                return;
-            }
+        if (this._scrollView && this._bodyBin)
+            this._scrollNearEdge(stageY);
+        else if (this._pageScroll && this._nPages > 1 && this._bodyBin)
+            this._turnPageNearEdge(stageX);
+    },
+
+    // Reordering categories: the chip under the pointer is the new place.
+    _highlightChipTarget(st, stageX, stageY) {
+        const ci = this._chipItems.find(c =>
+            c.chipIndex >= 0 && this._actorContainsStagePoint(c.actor, stageX, stageY));
+        if (!ci)
+            return;
+        st.targetChipIndex = ci.chipIndex;
+        if (ci.chipIndex !== st.fromChipIndex) {
+            ci.actor.add_style_class_name('lw-chip-drop-target');
+            st.hoveredChip = ci;
         }
+    },
 
-        for (const t of this._tiles) {
-            if (t.page !== undefined && t.page !== this._currentPage)
-                continue;
-            if (this._actorContainsStagePoint(t.actor, stageX, stageY)) {
-                if (t.index !== st.fromIndex) {
-                    t.actor.add_style_class_name('lw-app-tile-drop-target');
-                    st.hoveredTile = t;
-                }
-                break;
-            }
+    // Dragging an app over a category; true while the pointer is on one.
+    _highlightCategory(st, stageX, stageY) {
+        const ci = this._chipItems.find(c => this._actorContainsStagePoint(c.actor, stageX, stageY));
+        if (!ci)
+            return false;
+        if (ci.catId !== this._activeCategory) {
+            ci.actor.add_style_class_name('lw-chip-drop-target');
+            st.hoveredChip = ci;
         }
+        return true;
+    },
 
-        if (this._scrollView && this._bodyBin) {
-            const bodyExt = this._bodyBin.get_transformed_extents();
-            const topY = bodyExt.get_y();
-            const botY = topY + bodyExt.get_height();
-            const vadj = this._scrollView.vadjustment;
-            if (vadj) {
-                if (stageY < topY + 42)
-                    vadj.value = Math.max(0, vadj.value - 12);
-                else if (stageY > botY - 42)
-                    vadj.value = Math.min(Math.max(0, vadj.upper - vadj.page_size), vadj.value + 12);
-            }
-        } else if (this._pageScroll && this._nPages > 1 && this._bodyBin) {
-            const bodyExt = this._bodyBin.get_transformed_extents();
-            const leftX = bodyExt.get_x();
-            const rightX = leftX + bodyExt.get_width();
-            let edgeDir = 0;
-            if (stageX < leftX + 38 && this._currentPage > 0)
-                edgeDir = -1;
-            else if (stageX > rightX - 38 && this._currentPage < this._nPages - 1)
-                edgeDir = 1;
+    // Dragging an app over another on the same page.
+    _highlightTile(st, stageX, stageY) {
+        const tile = this._tiles.find(t =>
+            (t.page === undefined || t.page === this._currentPage) &&
+            this._actorContainsStagePoint(t.actor, stageX, stageY));
+        if (tile && tile.index !== st.fromIndex) {
+            tile.actor.add_style_class_name('lw-app-tile-drop-target');
+            st.hoveredTile = tile;
+        }
+    },
 
-            if (edgeDir !== 0 && !this._dragEdgeTimerId) {
-                this._dragEdgeTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 420, () => {
-                    this._dragEdgeTimerId = 0;
-                    if (this._dragState)
-                        this._goToPage(this._currentPage + edgeDir, true);
-                    return GLib.SOURCE_REMOVE;
-                });
-            } else if (edgeDir === 0 && this._dragEdgeTimerId) {
-                GLib.Source.remove(this._dragEdgeTimerId);
+    _scrollNearEdge(stageY) {
+        const bodyExt = this._bodyBin.get_transformed_extents();
+        const topY = bodyExt.get_y();
+        const botY = topY + bodyExt.get_height();
+        const vadj = this._scrollView.vadjustment;
+        if (vadj) {
+            if (stageY < topY + 42)
+                vadj.value = Math.max(0, vadj.value - 12);
+            else if (stageY > botY - 42)
+                vadj.value = Math.min(Math.max(0, vadj.upper - vadj.page_size), vadj.value + 12);
+        }
+    },
+
+    // Holding the pointer at a side for 420 ms turns the page.
+    _turnPageNearEdge(stageX) {
+        const bodyExt = this._bodyBin.get_transformed_extents();
+        const leftX = bodyExt.get_x();
+        const rightX = leftX + bodyExt.get_width();
+        let edgeDir = 0;
+        if (stageX < leftX + 38 && this._currentPage > 0)
+            edgeDir = -1;
+        else if (stageX > rightX - 38 && this._currentPage < this._nPages - 1)
+            edgeDir = 1;
+
+        if (edgeDir !== 0 && !this._dragEdgeTimerId) {
+            this._dragEdgeTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 420, () => {
                 this._dragEdgeTimerId = 0;
-            }
+                if (this._dragState)
+                    this._goToPage(this._currentPage + edgeDir, true);
+                return GLib.SOURCE_REMOVE;
+            });
+        } else if (edgeDir === 0 && this._dragEdgeTimerId) {
+            GLib.Source.remove(this._dragEdgeTimerId);
+            this._dragEdgeTimerId = 0;
         }
     },
     _cancelActiveDrag() {
