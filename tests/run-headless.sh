@@ -3,6 +3,8 @@
 # test-driver extension) enabled, then report every JS error it logged.
 #
 #   tests/run-headless.sh [seconds]          (default: 60)
+#   FG_TEST_PART=stress|ui tests/run-headless.sh  half the suite (its log is
+#                                            last-run-<part>.log)
 #   FG_TEST_CONTROL=1 tests/run-headless.sh  same suite without Fluid Glass,
 #                                            to see the shell's own noise
 #
@@ -73,7 +75,7 @@ dbus-run-session -- bash -c "
 " > "${LOG}" 2>&1 || true
 
 # Our own output, plus anything that looks like a JS error from any source.
-OUT="${REPO}/tests/last-run${FG_TEST_CONTROL:+-control}.log"
+OUT="${REPO}/tests/last-run${FG_TEST_CONTROL:+-control}${FG_TEST_PART:+-${FG_TEST_PART}}${FG_TEST_AUDIT:+-audit}.log"
 cp "${LOG}" "${OUT}"
 echo "== Driver results"
 grep -E '\[FG-TEST\]' "${LOG}" || echo "(driver produced no output)"

@@ -19,6 +19,23 @@ run() {
     if "$@"; then echo "PASS: ${name}"; else echo "FAIL: ${name}"; failed+=("${name}"); fi
 }
 
+# The headless shells are separate sandboxes that mostly wait, so they run side
+# by side with the other checks (one after another on machines under 6 cores);
+# their results are printed at the end.
+declare -A shell_pid=()
+start_shell() {
+    local job="$1"; shift
+    "$@" >"${TMP}/${job}.out" 2>&1 &
+    shell_pid[${job}]=$!
+    (( $(nproc) >= 6 )) || wait "${shell_pid[${job}]}"
+}
+if ! ${QUICK}; then
+    start_shell stress env FG_TEST_PART=stress "${REPO}/tests/run-headless.sh" 30
+    start_shell ui env FG_TEST_PART=ui "${REPO}/tests/run-headless.sh" 30
+    start_shell audit env FG_TEST_AUDIT=1 FG_TEST_UBUNTU=1 "${REPO}/tests/run-headless.sh" 200
+    start_shell login "${REPO}/tests/run-login-screen.sh"
+fi
+
 step "JavaScript syntax"
 syntax() {
     local bad=0 f
@@ -85,14 +102,24 @@ else
 fi
 
 if ! ${QUICK}; then
-    step "Headless GNOME Shell end-to-end run"
-    run "headless shell" bash -c "'${REPO}/tests/run-headless.sh' 60 >'${TMP}/headless.out' 2>&1; rc=\$?; '${REPO}/tests/summarize.sh'; exit \$rc"
-
-    step "Glass and open animation on every surface"
-    run "glass audit" bash -c "FG_TEST_AUDIT=1 FG_TEST_UBUNTU=1 '${REPO}/tests/run-headless.sh' 200 >'${TMP}/audit.out' 2>&1; rc=\$?; grep -E 'AUDIT|FAIL' '${TMP}/audit.out' | sed 's/.*\\[FG-TEST\\] //'; exit \$rc"
-
-    step "Headless login screen (GDM mode)"
-    run "login screen" bash -c "'${REPO}/tests/run-login-screen.sh' >'${TMP}/login.out' 2>&1 || { tail -20 '${TMP}/login.out'; exit 1; }"
+    for job in stress ui audit login; do
+        case "${job}" in
+            stress) step "Headless GNOME Shell: settings stress and enable/disable cycles" ;;
+            ui) step "Headless GNOME Shell: surfaces and features" ;;
+            audit) step "Glass and open animation on every surface" ;;
+            login) step "Headless login screen (GDM mode)" ;;
+        esac
+        shell_result() {
+            wait "${shell_pid[${job}]}"; local rc=$?
+            case "${job}" in
+                stress|ui) "${REPO}/tests/summarize.sh" "${REPO}/tests/last-run-${job}.log" ;;
+                audit) grep -E 'AUDIT|FAIL' "${TMP}/audit.out" | sed 's/.*\[FG-TEST\] //' ;;
+                login) (( rc == 0 )) || tail -20 "${TMP}/login.out" ;;
+            esac
+            return "${rc}"
+        }
+        run "headless ${job}" shell_result
+    done
 fi
 
 echo

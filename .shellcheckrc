@@ -2,3 +2,5 @@
 # SC2015: the scripts use `test && cmd || true` under `set -e` on purpose,
 # to run cmd when it applies and never abort on it.
 disable=SC2015
+# cp -r: "implementation-defined" outside GNU cp; these scripts are Linux only.
+disable=SC2336

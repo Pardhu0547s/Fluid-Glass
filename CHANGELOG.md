@@ -6,6 +6,10 @@ landed on `main`.
 ## Unreleased
 
 ### Fixed
+- A login-screen sync loop that could freeze the desktop, and a GNOME Shell
+  crash when the theme or icons changed while the dock was rebuilt.
+- The dock's generated launchers and stylesheet moved from the shared /tmp to
+  the user's private runtime folder, so no other user can plant one.
 - Dock folder lists open files and folders from an argument list, so a file
   name with quotes or spaces can no longer add arguments to the command (TD-02).
 - The login-screen sync checks every value against its setting's type and
@@ -26,6 +30,8 @@ landed on `main`.
 - ESLint and ShellCheck in the checks and CI (TD-03).
 
 ### Changed
+- The login screen keeps GDM's own background; notifications follow the clock;
+  the top-bar Fluid Glass menu is gone (use Settings or the Control Center).
 - Only GNOME Shell 51 is supported (TD-08).
 - One code style everywhere: 4-space indent, camelCase names (TD-14).
 - One logging helper: warnings and errors always reach the log; detailed
