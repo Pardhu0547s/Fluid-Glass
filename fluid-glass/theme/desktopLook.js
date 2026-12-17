@@ -25,7 +25,10 @@ function exists(path) {
 
 function removeTree(file) {
     try {
-        if (file.query_file_type(Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null) === Gio.FileType.DIRECTORY) {
+        const type = file.query_file_type(Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
+        if (type === Gio.FileType.UNKNOWN)
+            return; // not there
+        if (type === Gio.FileType.DIRECTORY) {
             const children = file.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
             let info;
             while ((info = children.next_file(null)))
