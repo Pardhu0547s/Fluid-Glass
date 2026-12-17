@@ -22,7 +22,10 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gjs gir1.2-gdkpixbuf-2.0 libglib2.0-bin dconf-cli python3-gi rsync sassc shellcheck
+          # Soup and Pango: the weather and clock modules the unit tests load.
+          # gsettings-desktop-schemas: the login screen snapshot test.
+          sudo apt-get install -y gjs gir1.2-gdkpixbuf-2.0 gir1.2-soup-3.0 gir1.2-pango-1.0 \
+            gsettings-desktop-schemas libglib2.0-bin dconf-cli python3-gi rsync sassc shellcheck
           npm ci
       - name: Build the themes
         run: scripts/build-themes.sh -c all -s normal

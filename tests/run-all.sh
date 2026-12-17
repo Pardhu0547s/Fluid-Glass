@@ -125,6 +125,8 @@ fi
 echo
 if (( ${#failed[@]} )); then
     echo "FAILED: ${failed[*]}"
+    # On GitHub, name the failed checks on the run's summary page.
+    [[ "${GITHUB_ACTIONS:-}" == "true" ]] && printf '::error title=Failed check::%s\n' "${failed[@]}"
     exit 1
 fi
 echo "All checks passed."
