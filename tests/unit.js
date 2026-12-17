@@ -462,6 +462,14 @@ test('reportFrameLoopError logs at most once per 5 s per tag', () => {
     eq(lines.length, 1, 'lines');
 });
 
+// ------------------------------------------------------ dock generated files
+print('dock/utils.js tempPath');
+const {tempPath} = await load('dock/utils.js');
+test('generated launchers live in the private runtime folder, not /tmp', () => {
+    eq(tempPath('trash.desktop'), `${GLib.get_user_runtime_dir()}/fluid-glass/trash.desktop`);
+    eq(GLib.file_test(GLib.path_get_dirname(tempPath('x')), GLib.FileTest.IS_DIR), true, 'folder exists');
+});
+
 // ------------------------------------------------- dock setting reactions
 print('dock/settingsReactions.js');
 const {reactToSetting, SETTING_REACTIONS} = await load('dock/settingsReactions.js');

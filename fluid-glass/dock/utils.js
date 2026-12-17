@@ -1,9 +1,13 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
+// Generated launchers and styles go in the user's private runtime folder
+// (/run/user/<id>, cleared at logout), never in the shared /tmp, where
+// another user could put a launcher of the same name first.
 export const tempPath = (path) => {
-    let uuid = GLib.get_user_name();
-    return `/tmp/${uuid}-${path}`;
+    const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'fluid-glass']);
+    GLib.mkdir_with_parents(dir, 0o700);
+    return GLib.build_filenamev([dir, path]);
 };
 
 export const getDistanceSqr = (pos1, pos2) => {
