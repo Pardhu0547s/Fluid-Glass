@@ -337,6 +337,9 @@ export default class FluidGlassDockExt extends Extension {
         this._hiTimer = null;
         this._loTimer = null;
         this._diagnosticTimer = null;
+        this._iconThemeDebounceSeq = null;
+        this._iconSpacingDebounceSeq = null;
+        this._debounceStyleSeq = null;
 
         this._style.unloadAll();
         this._style = null;
@@ -509,6 +512,7 @@ export default class FluidGlassDockExt extends Extension {
             this._interfaceSettings.connectObject(
                 'changed::color-scheme',
                 () => {
+                    this.animate({ refresh: true });
                 },
                 this
             );
@@ -695,7 +699,15 @@ export default class FluidGlassDockExt extends Extension {
         }
         this._iconTheme = St.IconTheme.new();
         this._updateStyle();
-        this.recreateAllDocks();
+        if (!this._loTimer) return;
+        if (!this._iconThemeDebounceSeq) {
+            this._iconThemeDebounceSeq = this._loTimer.runDebounced(() => {
+                if (this.docks?.length)
+                    this.recreateAllDocks();
+            }, 150, 'iconThemeRecreateDocks');
+        } else {
+            this._loTimer.runDebounced(this._iconThemeDebounceSeq);
+        }
     }
 
     _onFocusWindow() {

@@ -247,9 +247,9 @@ export class GlassRenderer {
         if (!this._followsDark)
             return false;
         try {
-            return this._darkSettings ? this._darkSettings.get_boolean('glass-dark') : true;
+            return this._darkSettings ? this._darkSettings.get_boolean('glass-dark') : false;
         } catch {
-            return true;
+            return false;
         }
     }
 
@@ -758,6 +758,7 @@ class MaterialSettings {
             this._uniforms.set('rim_light_color_intensity', 1.0);
             this._uniforms.set('sheen_intensity', 0.05);
             this._uniforms.set('legibility', 0.0);
+            this._uniforms.set('text_blur', 0.0);
             this._uniforms.set('light_angle_deg', 90.0);
             this._uniforms.set('shadow_radius', 50.0);
             this._uniforms.set('shadow_intensity', 0.22);
@@ -806,6 +807,10 @@ class MaterialSettings {
             mappings.push({ key: 'glass-legibility', uniform: 'legibility' });
         else
             this._uniforms.set('legibility', 0.0);
+        if (settings.settings_schema?.has_key('glass-text-blur'))
+            mappings.push({ key: 'glass-text-blur', uniform: 'text_blur' });
+        else
+            this._uniforms.set('text_blur', 0.0);
         mappings.forEach(map => {
             this._uniforms.set(map.uniform, settings.get_double(map.key));
             const id = settings.connect(`changed::${map.key}`, () => {

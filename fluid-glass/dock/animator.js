@@ -12,7 +12,7 @@ import {
     QuadraticEaseOut,
 } from './effects/easing.js';
 import { getDistanceSqr } from './utils.js';
-import { log, reportError } from '../core/log.js';
+import { log } from '../core/log.js';
 
 const ANIM_POSITION_PER_SEC = 550 / 1000;
 const ANIM_SIZE_PER_SEC = 250 / 1000;
@@ -508,23 +508,23 @@ export let Animator = class {
         }
     }
 
-    // Show Apps: the theme's app-grid icon, else the bundled MacTahoe one.
+    // Show Apps: the bundled MacTahoe icon for the light or dark style, else
+    // the theme's app-grid icon.
     _showAppsGicon(dock) {
         if (!this._mactahoeAppsGicon) {
             const extPath = dock.extension?.getExtensionPath?.() ?? '';
-            const iconFile = extPath ? Gio.File.new_for_path(`${extPath}/icons/mactahoe-apps.svg`) : null;
+            const bundled = name => {
+                const file = extPath ? Gio.File.new_for_path(`${extPath}/icons/${name}.svg`) : null;
+                return file?.query_exists(null) ? new Gio.FileIcon({ file }) : null;
+            };
             this._mactahoeAppsGicon = new Gio.ThemedIcon({ names: ['view-app-grid', 'mactahoe-apps'] });
-            this._mactahoeAppsFallback = iconFile?.query_exists(null) ? new Gio.FileIcon({ file: iconFile }) : null;
+            this._mactahoeAppsLight = bundled('mactahoe-apps');
+            this._mactahoeAppsDark = bundled('mactahoe-apps-dark');
         }
-        let gicon = this._mactahoeAppsFallback ?? this._mactahoeAppsGicon;
-        try {
-            const theme = dock.extension?.icon_theme ?? new St.IconTheme();
-            if (theme.has_icon?.('view-app-grid'))
-                gicon = this._mactahoeAppsGicon;
-        } catch (e) {
-            reportError('dock/animator.js:showAppsGicon', e);
-        }
-        return gicon;
+        const isDark = dock.extension?._getPreferredColorScheme?.() === 'dark';
+        return (isDark ? this._mactahoeAppsDark : this._mactahoeAppsLight) ??
+            this._mactahoeAppsLight ??
+            this._mactahoeAppsGicon;
     }
 
     // The icon (gicon or icon name) the renderer shows for a dock icon:

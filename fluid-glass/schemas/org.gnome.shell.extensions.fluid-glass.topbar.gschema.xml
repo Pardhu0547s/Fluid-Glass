@@ -47,15 +47,6 @@
       <default>true</default>
       <summary>Hide the Activities / workspace indicator</summary>
     </key>
-    <key name="notification-position" type="s">
-      <choices>
-        <choice value="center"/>
-        <choice value="right"/>
-      </choices>
-      <default>'center'</default>
-      <summary>Where notification banners appear</summary>
-      <description>center: top centre, like Ubuntu. right: top right, under the clock (when the clock is on the right).</description>
-    </key>
     <key name="clock-on-right" type="b">
       <default>true</default>
       <summary>Move the clock (date menu) to the far right, macOS-style</summary>
@@ -114,10 +105,6 @@
       <summary>Text shown when no window is focused (empty = hide)</summary>
     </key>
 
-    <key name="show-fluid-glass-menu" type="b">
-      <default>false</default>
-      <summary>Show Fluid Glass quick adjustment menu in the top bar</summary>
-    </key>
 
     <key name="control-center-mode" enum="org.gnome.shell.extensions.fluid-glass.topbar.control-center-mode">
       <default>'custom'</default>

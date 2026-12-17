@@ -69,15 +69,34 @@ DCONF_DB_DIR="${SYS_ROOT}/etc/dconf/db"
 DCONF_GDM_DIR="${DCONF_DB_DIR}/gdm.d"
 DCONF_GDM_FILE="${DCONF_GDM_DIR}/99-fluid-glass"
 
+# Rebuild only the login screen's settings database, and only when its
+# sources changed. Never `dconf update`: that rewrites every system database
+# (local, site, distro...), and the user's own session reads those, so every
+# setting in the session looks changed. The User Themes extension then reloads
+# the shell theme and Fluid Glass re-exports its snapshot, which re-triggers
+# this script through fluid-glass-login-sync.path: an endless loop that froze
+# the desktop. The greeter reads the new database the next time it starts.
+gdm_dconf_sources_sum() {
+  { [[ -d "${DCONF_GDM_DIR}" ]] && find "${DCONF_GDM_DIR}" -type f -print0 | sort -z | xargs -0r cat; } 2>/dev/null | sha256sum | cut -d' ' -f1
+}
+
 compile_gdm_dconf() {
-  if [[ -z "${SYS_ROOT}" ]]; then
-    command -v dconf >/dev/null 2>&1 && dconf update
-  elif command -v dconf >/dev/null 2>&1; then
-    if [[ -d "${DCONF_GDM_DIR}" ]] && compgen -G "${DCONF_GDM_DIR}/*" >/dev/null; then
-      dconf compile "${DCONF_DB_DIR}/gdm" "${DCONF_GDM_DIR}"
-    else
-      rm -f "${DCONF_DB_DIR}/gdm"
+  local force="${1:-}"
+  command -v dconf >/dev/null 2>&1 || return 0
+  if [[ -d "${DCONF_GDM_DIR}" ]] && compgen -G "${DCONF_GDM_DIR}/*" >/dev/null; then
+    if [[ "${force}" != "force" && -f "${DCONF_DB_DIR}/gdm" && "$(gdm_dconf_sources_sum)" == "${GDM_SOURCES_BEFORE:-}" ]]; then
+      return 0
     fi
+    local tmp_db
+    tmp_db="$(mktemp "${DCONF_DB_DIR}/.gdm.XXXXXX")"
+    if dconf compile "${tmp_db}" "${DCONF_GDM_DIR}"; then
+      chmod 0644 "${tmp_db}"
+      mv -f "${tmp_db}" "${DCONF_DB_DIR}/gdm"
+    else
+      rm -f "${tmp_db}"
+    fi
+  else
+    rm -f "${DCONF_DB_DIR}/gdm"
   fi
 }
 
@@ -100,7 +119,7 @@ if [[ "${REMOVE}" == "true" ]]; then
   remove_auto_sync
   rm -f "${DCONF_GDM_FILE}"
   rm -rf "${SYS_EXT_DIR}"
-  compile_gdm_dconf
+  compile_gdm_dconf force
   if [[ -z "${SYS_ROOT}" ]] && command -v restorecon >/dev/null 2>&1; then
     restorecon -RF "${DCONF_DB_DIR}" 2>/dev/null || true
   fi
@@ -131,11 +150,10 @@ if [[ -d "${EXT_SRC}" && "${SRC_REAL}" != "${DST_REAL}" ]]; then
       --exclude='*.zip' \
       --exclude='greeter-prefs.json' \
       --exclude='greeter-custom-logo*' \
-      --exclude='greeter-wallpaper*' \
       "${EXT_SRC}/" "${SYS_EXT_DIR}/"
   else
     tmp_keep="$(mktemp -d)"
-    for keep in greeter-prefs.json greeter-custom-logo* greeter-wallpaper*; do
+    for keep in greeter-prefs.json greeter-custom-logo*; do
       if [[ -e "${SYS_EXT_DIR}/${keep}" ]]; then
         cp -a "${SYS_EXT_DIR}/${keep}" "${tmp_keep}/"
       fi
@@ -238,6 +256,8 @@ fi  # PREFS_ONLY
 
 mkdir -p "${DCONF_GDM_DIR}" "${DCONF_PROFILE_DIR}"
 
+GDM_SOURCES_BEFORE="$(gdm_dconf_sources_sum)"
+
 python3 - "${PREFS_JSON}" "${SYS_EXT_DIR}" "${SYS_SHARE}" "${DCONF_GDM_DIR}" "${DCONF_GDM_FILE}" "${EXT_UUID}" "${USER_HOME}" "${USER_NAME}" <<'PY'
 import ast
 import configparser
@@ -336,9 +356,13 @@ mirrored_logo = mirror_asset('user-logo-src', 'greeter-custom-logo', '.svg')
 if mirrored_logo:
     prefs['system-menu-icon'] = mirrored_logo
 
-mirrored_wp = mirror_asset('user-wallpaper-src', 'greeter-wallpaper', '.jpg')
-if mirrored_wp:
-    prefs['wallpaper-path'] = mirrored_wp
+prefs.pop('user-wallpaper-src', None)
+prefs.pop('wallpaper-path', None)
+for old_wp in glob.glob(os.path.join(sys_ext_dir, 'greeter-wallpaper*')):
+    try:
+        os.remove(old_wp)
+    except Exception:
+        pass
 
 out_prefs_fs = os.path.join(sys_ext_dir, 'greeter-prefs.json')
 # Replace rather than rewrite in place, so a file left user-owned by older
@@ -522,7 +546,8 @@ PY
 # The greeter trusts these files, so they stay root-owned. Older versions
 # handed them to the user; take them back.
 if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
-  for greeter_file in "${SYS_EXT_DIR}/greeter-prefs.json" "${SYS_EXT_DIR}"/greeter-custom-logo* "${SYS_EXT_DIR}"/greeter-wallpaper*; do
+  rm -f "${SYS_EXT_DIR}"/greeter-wallpaper*
+  for greeter_file in "${SYS_EXT_DIR}/greeter-prefs.json" "${SYS_EXT_DIR}"/greeter-custom-logo*; do
     if [[ -f "${greeter_file}" && ! -L "${greeter_file}" ]]; then
       chown root:root "${greeter_file}" || true
       chmod 0644 "${greeter_file}" || true
@@ -571,6 +596,7 @@ if [[ "${AUTO_SYNC}" == "true" && -n "${USER_NAME}" && -n "${USER_HOME}" ]]; the
   cat > "${SYSTEMD_DIR}/${AUTO_UNIT}.path" <<UNIT
 [Unit]
 Description=Keep the Fluid Glass login screen in step with ${USER_NAME}'s settings
+StartLimitIntervalSec=0
 
 [Path]
 PathChanged=${watched}
@@ -582,8 +608,7 @@ UNIT
   cat > "${SYSTEMD_DIR}/${AUTO_UNIT}.service" <<UNIT
 [Unit]
 Description=Copy ${USER_NAME}'s Fluid Glass settings to the login screen
-StartLimitIntervalSec=60
-StartLimitBurst=20
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
@@ -595,6 +620,7 @@ UNIT
   chmod 0644 "${SYSTEMD_DIR}/${AUTO_UNIT}.path" "${SYSTEMD_DIR}/${AUTO_UNIT}.service"
   if [[ -z "${SYS_ROOT}" ]] && command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl reset-failed "${AUTO_UNIT}.path" "${AUTO_UNIT}.service" >/dev/null 2>&1 || true
     systemctl enable --now "${AUTO_UNIT}.path" >/dev/null 2>&1 || true
   fi
 fi

@@ -11,7 +11,6 @@ import { reportError } from '../core/log.js';
 const SYSTEM_EXT_DIR = '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io';
 
 const GREETER_LOGO_DEST = `${SYSTEM_EXT_DIR}/greeter-custom-logo`;
-const GREETER_WALLPAPER_DEST = `${SYSTEM_EXT_DIR}/greeter-wallpaper`;
 
 const EXCLUDED_GLASS_KEYS = new Set([
     'detected-extra-menus',
@@ -228,28 +227,6 @@ function readUserShellTheme(iface) {
     return scheme === 'prefer-light' ? 'Fluid-Glass-Light' : 'Fluid-Glass-Dark';
 }
 
-function readUserWallpaperPath(preferDark) {
-    const bg = lookupOptionalSettings('org.gnome.desktop.background');
-    if (!bg?.settings_schema)
-        return null;
-    const keys = preferDark
-        ? ['picture-uri-dark', 'picture-uri']
-        : ['picture-uri', 'picture-uri-dark'];
-    for (const key of keys) {
-        if (!bg.settings_schema.has_key(key))
-            continue;
-        try {
-            const raw = bg.get_string(key);
-            const path = resolveLocalFileFromSetting(raw);
-            if (path && GLib.file_test(path, GLib.FileTest.EXISTS))
-                return path;
-        } catch (e) {
-            reportError('login/greeterSync.js:223', e);
-        }
-    }
-    return null;
-}
-
 // A string key of `settings` when its schema has it, else `fallback`.
 function stringOr(settings, key, fallback) {
     return settings?.settings_schema?.has_key(key) ? settings.get_string(key) : fallback;
@@ -265,18 +242,6 @@ function greeterLogo(topbarSettings, existing) {
         ? existing['system-menu-icon']
         : rawLogo);
     return { logoSrc, logo };
-}
-
-// The user's wallpaper for the login screen, copied the same way.
-function greeterWallpaper(preferDark, existing) {
-    const wallpaperSrc = readUserWallpaperPath(preferDark) ?? existing['user-wallpaper-src'] ?? null;
-    const mirroredWallpaper = wallpaperSrc
-        ? mirrorAssetIfWritable(wallpaperSrc, GREETER_WALLPAPER_DEST, '.jpg')
-        : null;
-    const wallpaper = mirroredWallpaper ?? (existing['wallpaper-path'] && GLib.file_test(existing['wallpaper-path'], GLib.FileTest.EXISTS)
-        ? existing['wallpaper-path']
-        : null);
-    return { wallpaperSrc, wallpaper };
 }
 
 function interfaceValues(iface) {
@@ -313,6 +278,14 @@ function writeUserGreeterPrefs(jsonText) {
         const parent = GLib.path_get_dirname(path);
         if (parent && !GLib.file_test(parent, GLib.FileTest.IS_DIR))
             GLib.mkdir_with_parents(parent, 0o755);
+        // Leave the file alone when nothing changed: every write starts the
+        // root login-sync service (fluid-glass-login-sync.path), and GSettings
+        // can report changes whose values are the same.
+        if (GLib.file_test(path, GLib.FileTest.EXISTS)) {
+            const [ok, bytes] = GLib.file_get_contents(path);
+            if (ok && new TextDecoder().decode(bytes) === jsonText)
+                return true;
+        }
         GLib.file_set_contents(path, jsonText);
         GLib.chmod(path, 0o644);
         return true;
@@ -322,7 +295,7 @@ function writeUserGreeterPrefs(jsonText) {
     }
 }
 
-// Write the user's look (settings, themes, logo, wallpaper) for the login
+// Write the user's look (settings, themes, logo) for the login
 // screen. A schema not given keeps the earlier snapshot's values.
 export function exportGreeterSnapshot({masterSettings = null, glassSettings = null, topbarSettings = null} = {}) {
     if (isGreeterProcess())
@@ -333,16 +306,18 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
 
     const { logoSrc, logo } = greeterLogo(topbarSettings, existing);
     const rawAccent = stringOr(masterSettings, 'accent-color', existing['accent-color'] ?? 'auto');
-    const preferDark = stringOr(iface, 'color-scheme', 'prefer-dark') !== 'prefer-light';
     const userIconTheme = stringOr(iface, 'icon-theme', existing['user-icon-theme'] ?? '');
     const userCursorTheme = stringOr(iface, 'cursor-theme', existing['cursor-theme'] ?? '');
     const userGtkTheme = stringOr(iface, 'gtk-theme', existing['gtk-theme'] ?? '');
     const shellTheme = readUserShellTheme(iface);
-    const { wallpaperSrc, wallpaper } = greeterWallpaper(preferDark, existing);
     const ifaceValues = interfaceValues(iface);
 
+    // Older versions also copied the wallpaper; the login screen keeps its own.
+    const kept = {...existing};
+    delete kept['user-wallpaper-src'];
+    delete kept['wallpaper-path'];
     const payloadObj = {
-        ...existing,
+        ...kept,
         'accent-color': rawAccent,
         'system-menu-icon': logo,
         'user-logo-src': logoSrc || '',
@@ -351,8 +326,6 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
         'user-icon-theme': userIconTheme,
         'icon-theme-candidates': collectIconThemeChain(userIconTheme),
         'cursor-theme': userCursorTheme,
-        'user-wallpaper-src': wallpaperSrc || '',
-        'wallpaper-path': wallpaper || '',
         schemas: schemaSnapshots({masterSettings, glassSettings, topbarSettings}, ifaceValues, existing),
     };
     return writeUserGreeterPrefs(JSON.stringify(payloadObj, null, 2));
@@ -389,34 +362,6 @@ export function resolveSessionShellStylesheet({inGreeter = false} = {}) {
         const cssPath = GLib.build_filenamev([root, themeName, 'gnome-shell', 'gnome-shell.css']);
         if (GLib.file_test(cssPath, GLib.FileTest.EXISTS))
             return cssPath;
-    }
-    return null;
-}
-
-export function resolveGreeterWallpaperStyle() {
-    // The user's own wallpaper first (synced from their session), so the
-    // login screen looks like their desktop; GNOME's built-in login
-    // background only when there is none.
-    const prefs = readGreeterPrefs();
-    const wpPath = typeof prefs?.['wallpaper-path'] === 'string' ? prefs['wallpaper-path'].trim() : '';
-    if (wpPath && GLib.file_test(wpPath, GLib.FileTest.EXISTS)) {
-        try {
-            const uri = Gio.File.new_for_path(wpPath).get_uri();
-            return `background-image: url('${uri}'); background-position: center; background-size: cover;`;
-        } catch (e) {
-            reportError('login/greeterSync.js:367', e);
-        }
-    }
-
-    try {
-        const info = Gio.resources_get_info(
-            '/org/gnome/shell/theme/background',
-            Gio.ResourceLookupFlags.NONE
-        );
-        if (info)
-            return "background-image: url('resource:///org/gnome/shell/theme/background'); background-position: center; background-size: cover;";
-    } catch (e) {
-        reportError('login/greeterSync.js:373', e);
     }
     return null;
 }
@@ -532,7 +477,6 @@ export class GreeterSyncWatcher {
         this._glass = glassSettings;
         this._topbar = topbarSettings;
         this._iface = null;
-        this._bg = null;
         this._userTheme = null;
         this._signals = [];
         this._debounceId = 0;
@@ -543,7 +487,6 @@ export class GreeterSyncWatcher {
             return;
 
         this._iface = lookupOptionalSettings('org.gnome.desktop.interface');
-        this._bg = lookupOptionalSettings('org.gnome.desktop.background');
         this._userTheme = lookupOptionalSettings('org.gnome.shell.extensions.user-theme');
 
         const schedule = () => this._scheduleSync();
@@ -556,12 +499,6 @@ export class GreeterSyncWatcher {
             for (const key of ['gtk-theme', 'icon-theme', 'cursor-theme', ...INTERFACE_SYNC_KEYS]) {
                 if (this._iface.settings_schema?.has_key(key))
                     this._signals.push([this._iface, this._iface.connect(`changed::${key}`, schedule)]);
-            }
-        }
-        if (this._bg) {
-            for (const key of ['picture-uri', 'picture-uri-dark']) {
-                if (this._bg.settings_schema?.has_key(key))
-                    this._signals.push([this._bg, this._bg.connect(`changed::${key}`, schedule)]);
             }
         }
         if (this._userTheme?.settings_schema?.has_key('name'))
@@ -602,7 +539,6 @@ export class GreeterSyncWatcher {
         }
         this._signals = [];
         this._iface = null;
-        this._bg = null;
         this._userTheme = null;
     }
 }

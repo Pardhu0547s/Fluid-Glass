@@ -8,7 +8,6 @@ import './core/guard.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {PanelController} from './topbar/panelController.js';
@@ -19,7 +18,6 @@ import {isGreeterProcess} from './core/distroColors.js';
 import {
     GreeterSyncWatcher,
     applyGreeterPrefsInGdm,
-    resolveGreeterWallpaperStyle,
     resolveSessionShellStylesheet,
 } from './login/greeterSync.js';
 import {GtkThemeSync} from './theme/gtkThemeSync.js';
@@ -104,7 +102,6 @@ export default class FluidGlassExtension extends Extension {
             s => setDebugLogging(s.get_boolean('output-logs')));
 
         this._appliedSessionStylesheet = null;
-        this._greeterBackdropIdleId = 0;
         this._inGreeter = Boolean(Main.sessionMode?.isGreeter) || isGreeterProcess();
         if (this._inGreeter) {
             // Login screen: the user's look, as `./install.sh` (sync-gdm.sh)
@@ -209,10 +206,6 @@ export default class FluidGlassExtension extends Extension {
             this._stop(name);
         this._subsystems = null;
 
-        if (this._greeterBackdropIdleId) {
-            GLib.Source.remove(this._greeterBackdropIdleId);
-            this._greeterBackdropIdleId = 0;
-        }
         if (this._appliedSessionStylesheet) {
             guarded('restoring the shell theme', () => {
                 if (Main.getThemeStylesheet?.()?.get_path?.() === this._appliedSessionStylesheet) {
@@ -237,13 +230,9 @@ export default class FluidGlassExtension extends Extension {
         this._topbarSettings = null;
     }
 
-    // Login screen: the user's wallpaper behind the login box. Lock screen:
-    // the installed Fluid Glass shell theme, when that is the session theme.
     _syncSessionTheme() {
-        if (this._inGreeter) {
-            this._applyGreeterBackdrop();
+        if (this._inGreeter)
             return;
-        }
         if (!Main.sessionMode?.isLocked) {
             this._appliedSessionStylesheet = null;
             return;
@@ -260,22 +249,6 @@ export default class FluidGlassExtension extends Extension {
                 Main.loadTheme();
             }
             this._appliedSessionStylesheet = targetCss;
-        });
-    }
-
-    _applyGreeterBackdrop() {
-        const style = resolveGreeterWallpaperStyle();
-        if (!style)
-            return;
-        const apply = () => guarded('setting the login wallpaper',
-            () => Main.screenShield?._lockDialogGroup?.set_style(style));
-        apply();
-        if (this._greeterBackdropIdleId)
-            GLib.Source.remove(this._greeterBackdropIdleId);
-        this._greeterBackdropIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            this._greeterBackdropIdleId = 0;
-            apply();
-            return GLib.SOURCE_REMOVE;
         });
     }
 

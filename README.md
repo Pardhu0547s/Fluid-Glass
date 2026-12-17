@@ -44,17 +44,17 @@ A unified **Liquid Glass** desktop suite for GNOME:
 - **GLSL Liquid Glass Shader Engine**:
   - Real-time GPU refraction, lens rim curvature, chromatic dispersion, and multi-pass Kawase blur over live desktop content.
   - Automatic backdrop luminance sampling for adaptive light/dark text contrast, plus optional **Menu Frost** and **Legibility** controls.
-  - **Dark Glass** on/off (Control Center tile, Fluid Glass menu and Settings): dark, frosted glass that keeps text readable on any wallpaper, or fully clear glass. Text has no shadows.
+  - **Dark Glass** on/off (Control Center tile and Extension Settings): dark, frosted glass that keeps text readable on any wallpaper, or fully clear glass. Text has no shadows.
 - **Floating Multi-Tile Control Center**:
   - Direct floating glass tiles with zero opaque outer container (`Super+S` shortcut supported).
   - Live **Edit Controls** mode to add, remove, reorder, and resize tiles (`Wi-Fi`, `Bluetooth`, `Now Playing`, `Dark Mode`, `Share`, `Hotspot`, `Display`, `Sound`, `Night Light`, `Airplane Mode`, and more).
 - **Notification Center & Calendar**:
   - Slide-out Notification Center with customizable glass widgets (**Calendar**, **Weather**, **Screen Time**, **System Monitor**, **Battery**, **Now Playing**, **Up Next**, **Clock**) and live **Edit Widgets** mode.
 - **Top-Bar Menus & Applications LaunchWindow**:
-  - Top-bar menus (**System Menu**, **Wi-Fi**, **Bluetooth**, **Battery & Power Mode**, **Wired Network** and app icon menus) as separate glass tiles; the **Separate Tiles** switch (Fluid Glass menu and Settings) merges each into one sheet.
+  - Top-bar menus (**System Menu**, **Wi-Fi**, **Bluetooth**, **Battery & Power Mode**, **Wired Network** and app icon menus) as separate glass tiles; the **Separate Tiles** switch (in Extension Settings) merges each into one sheet.
   - Floating **Applications LaunchWindow** with category pills, instant search, drag-and-drop folders, and frosted glass folder dialogs.
 - **macOS or Ubuntu Look**:
-  - One switch (Fluid Glass menu → **macOS Look**, or Settings → **Desktop Look**) changes apps and icons between the macOS look (Fluid Glass GTK theme, MacTahoe icons) and Ubuntu's Yaru, and back. Nothing is deleted; the glass top bar, dock and menus stay either way.
+  - One switch (Extension Settings → **Desktop Style**) changes apps and icons between the macOS look (Fluid Glass GTK theme, MacTahoe icons) and Ubuntu's Yaru, and back. Nothing is deleted; the glass top bar, dock and menus stay either way.
 - **Notifications, Lock & Login Screen**:
   - Notification banners at the top centre (or right, in Settings).
   - Lock screen with the login screen's look: sharp wallpaper and a glass password box.

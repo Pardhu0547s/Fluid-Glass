@@ -678,13 +678,13 @@ async function runSuite() {
         log('INFO', `panel indicators: ${Object.keys(Main.panel.statusArea).join(', ')}`);
         const menuButton = Main.panel.statusArea['fluid-glass-wifi'] ?? Main.panel.statusArea['fluid-glass-battery'] ??
             Object.entries(Main.panel.statusArea)
-                .find(([name, ind]) => ind?.menu?.open && /system-menu|fluid-glass-fluid-glass|activities/.test(name))?.[1];
+                .find(([name, ind]) => ind?.menu?.open && /system-menu|activities/.test(name))?.[1];
         if (menuButton) {
             menuButton.menu.open(false); await sleep(1200);
             await shot('panel-menu');
             menuButton.menu.close(false); await sleep(600);
         }
-        for (const role of ['fluid-glass-fluid-glass', 'fluid-glass-battery']) {
+        for (const role of ['fluid-glass-battery']) {
             const button = Main.panel.statusArea[role];
             if (!button)
                 continue;
@@ -845,29 +845,22 @@ async function runSuite() {
         await sleep(1000);
     } catch (e) { failures++; log('FAIL', `preferences: ${e}`); }
 
-    // 2c. Presets from the top-bar Fluid Glass menu write the shared values.
+    // 2c. Shared presets, menu tiles switch, and desktop look switching.
     const topbarSettings = settingsFor(SCHEMAS[1]);
     try {
-        topbarSettings.set_boolean('show-fluid-glass-menu', true); // off by default
-        await sleep(1500);
-        const glassMenu = Object.values(Main.panel.statusArea).find(i => i?._presetItems instanceof Map);
-        check(Boolean(glassMenu), 'top-bar Fluid Glass menu present');
-        if (glassMenu) {
-            const glassSettings = settingsFor(SCHEMAS[2]);
-            const masterSettings = settingsFor(SCHEMAS[0]);
-            for (const [id, item] of glassMenu._presetItems) {
-                item.emit('activate', null);
-                await sleep(300);
-                check(masterSettings.get_string('glass-preset') === id, `preset ${id} applied from top-bar menu`);
-            }
-            const ps = await import(`file://${Main.extensionManager.lookup(UUID).path}/core/presets.js`);
-            const neon = ps.PRESETS.find(p => p.id === 'electric-neon');
-            check(Math.abs(glassSettings.get_double('menu-saturation') - neon.material.saturation) < 1e-6,
-                'top-bar menu and Settings use the same preset values');
-            // Separate tiles <-> one merged sheet, from the "menu-tiles" switch.
-            glassMenu.menu.open(false);
+        const glassSettings = settingsFor(SCHEMAS[2]);
+        const masterSettings = settingsFor(SCHEMAS[0]);
+        const ps = await import(`file://${Main.extensionManager.lookup(UUID).path}/core/presets.js`);
+        for (const p of ps.PRESETS) {
+            ps.applyPreset(p.id, {master: masterSettings, glass: glassSettings, topbar: topbarSettings});
+            await sleep(200);
+            check(masterSettings.get_string('glass-preset') === p.id, `preset ${p.id} applied`);
+        }
+        const sysMenu = Main.panel.statusArea['fluid-glass-system-menu'];
+        if (sysMenu?.menu) {
+            sysMenu.menu.open(false);
             await sleep(800);
-            const tiled = () => glassMenu.menu.box.has_style_class_name('fluid-glass-tiles');
+            const tiled = () => sysMenu.menu.box.has_style_class_name('fluid-glass-tiles');
             const wasTiled = tiled();
             glassSettings.set_boolean('menu-tiles', false);
             await sleep(500);
@@ -875,47 +868,41 @@ async function runSuite() {
             glassSettings.set_boolean('menu-tiles', true);
             await sleep(500);
             check(wasTiled && merged && tiled(), `menu tiles separate and merge (tiled=${wasTiled}, merged=${merged}, again=${tiled()})`);
-            check(Boolean(glassMenu._tilesToggle), 'Fluid Glass menu has a Separate Tiles switch');
-            // macOS <-> Ubuntu desktop look (sandbox HOME, fake Mac theme).
-            try {
-                const home = GLib.get_home_dir();
-                const cfg = GLib.get_user_config_dir();
-                GLib.mkdir_with_parents(`${home}/.themes/Fluid-Glass-Dark/gtk-4.0`, 0o755);
-                GLib.file_set_contents(`${home}/.themes/Fluid-Glass-Dark/gtk-4.0/gtk.css`, '/* mac */');
-                GLib.mkdir_with_parents(`${cfg}/gtk-4.0`, 0o755);
-                GLib.file_set_contents(`${cfg}/gtk-4.0/gtk.css`, '/* mac */');
-                const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-                iface.set_string('color-scheme', 'prefer-dark');
-                iface.set_string('gtk-theme', 'Fluid-Glass-Dark');
-                await sleep(400);
-                const look = await import(`file://${Main.extensionManager.lookup(UUID).path}/theme/desktopLook.js`);
-                look.setDesktopLook('ubuntu');
-                await sleep(400);
-                const toUbuntu = /^(Yaru-dark|Adwaita)$/.test(iface.get_string('gtk-theme')) &&
-                    !GLib.file_test(`${cfg}/gtk-4.0/gtk.css`, GLib.FileTest.EXISTS) &&
-                    GLib.file_test(`${cfg}/fluid-glass-backup/gtk4-mac/gtk.css`, GLib.FileTest.EXISTS) &&
-                    glassMenu._macLookToggle?.state === false;
-                look.setDesktopLook('mac');
-                await sleep(400);
-                const toMac = iface.get_string('gtk-theme') === 'Fluid-Glass-Dark' &&
-                    GLib.file_test(`${cfg}/gtk-4.0/gtk.css`, GLib.FileTest.EXISTS) &&
-                    glassMenu._macLookToggle?.state === true;
-                check(toUbuntu && toMac, `desktop look switches macOS -> Ubuntu -> macOS (ubuntu=${toUbuntu}, mac=${toMac})`);
-                iface.reset('gtk-theme');
-                iface.reset('icon-theme');
-                iface.reset('color-scheme');
-            } catch (e) { failures++; log('FAIL', `desktop look: ${e}\n${e.stack}`); }
-            glassMenu.menu.close(false);
+            sysMenu.menu.close(false);
             await sleep(300);
-            masterSettings.reset('glass-preset');
-            masterSettings.reset('accent-color');
-            for (const k of glassSettings.settings_schema.list_keys())
-                glassSettings.reset(k);
-            await sleep(1000);
         }
-    } catch (e) { failures++; log('FAIL', `top-bar presets: ${e}\n${e.stack}`); }
-    topbarSettings.reset('show-fluid-glass-menu');
-    await sleep(1000);
+        try {
+            const home = GLib.get_home_dir();
+            const cfg = GLib.get_user_config_dir();
+            GLib.mkdir_with_parents(`${home}/.themes/Fluid-Glass-Dark/gtk-4.0`, 0o755);
+            GLib.file_set_contents(`${home}/.themes/Fluid-Glass-Dark/gtk-4.0/gtk.css`, '/* mac */');
+            GLib.mkdir_with_parents(`${cfg}/gtk-4.0`, 0o755);
+            GLib.file_set_contents(`${cfg}/gtk-4.0/gtk.css`, '/* mac */');
+            const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+            iface.set_string('color-scheme', 'prefer-dark');
+            iface.set_string('gtk-theme', 'Fluid-Glass-Dark');
+            await sleep(400);
+            const look = await import(`file://${Main.extensionManager.lookup(UUID).path}/theme/desktopLook.js`);
+            look.setDesktopLook('ubuntu');
+            await sleep(400);
+            const toUbuntu = /^(Yaru-dark|Adwaita)$/.test(iface.get_string('gtk-theme')) &&
+                !GLib.file_test(`${cfg}/gtk-4.0/gtk.css`, GLib.FileTest.EXISTS) &&
+                GLib.file_test(`${cfg}/fluid-glass-backup/gtk4-mac/gtk.css`, GLib.FileTest.EXISTS);
+            look.setDesktopLook('mac');
+            await sleep(400);
+            const toMac = iface.get_string('gtk-theme') === 'Fluid-Glass-Dark' &&
+                GLib.file_test(`${cfg}/gtk-4.0/gtk.css`, GLib.FileTest.EXISTS);
+            check(toUbuntu && toMac, `desktop look switches macOS -> Ubuntu -> macOS (ubuntu=${toUbuntu}, mac=${toMac})`);
+            iface.reset('gtk-theme');
+            iface.reset('icon-theme');
+            iface.reset('color-scheme');
+        } catch (e) { failures++; log('FAIL', `desktop look: ${e}\n${e.stack}`); }
+        masterSettings.reset('glass-preset');
+        masterSettings.reset('accent-color');
+        for (const k of glassSettings.settings_schema.list_keys())
+            glassSettings.reset(k);
+        await sleep(1000);
+    } catch (e) { failures++; log('FAIL', `presets & tiles: ${e}\n${e.stack}`); }
 
     // 3. Master subsystem toggles.
     for (const key of ['enable-dock', 'enable-glass-shaders', 'enable-topbar']) {

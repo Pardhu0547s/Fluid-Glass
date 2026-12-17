@@ -627,7 +627,7 @@
       <description>Top-bar menus (Wi-Fi, Bluetooth, app icons and the others) are drawn as separate glass tiles, one per group of rows, like the Control Center. Off: each menu is one merged glass sheet.</description>
     </key>
     <key name="glass-dark" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Dark glass</summary>
       <description>Glass that carries text (menus, panels, dialogs, notifications, the login and lock screens) gets a dark, frosted backing that keeps text readable on any wallpaper. Off: the glass looks exactly as the preset and sliders set it, for example fully clear.</description>
     </key>
@@ -636,6 +636,12 @@
       <default>0.0</default>
       <summary>Legibility over bright backdrops</summary>
       <description>Tones down bright, busy areas seen through the glass so text stays readable (0 = off). Darker areas are not changed.</description>
+    </key>
+    <key name="glass-text-blur" type="d">
+      <range min="0.0" max="1.0"/>
+      <default>0.0</default>
+      <summary>Blur text behind the glass</summary>
+      <description>Where the background behind the glass looks like text (a plain background with thin, high-contrast strokes), blur it more so it does not show through (0 = off; higher = stronger). Wallpapers, photos and gradients keep the normal blur. Costs extra GPU work on the glass interior, so it is off by default; the dock is never affected.</description>
     </key>
     <key name="glass-sheen-intensity" type="d">
       <default>0.05</default>
@@ -1331,7 +1337,7 @@
       <summary>Replace App Grid with floating Liquid Glass LaunchWindow</summary>
     </key>
     <key name="launchwindow-view-mode" type="s">
-      <default>"scroll"</default>
+      <default>"page"</default>
       <summary>LaunchWindow layout mode ("scroll" or "page")</summary>
     </key>
     <key name="launchwindow-sort-mode" type="i">
