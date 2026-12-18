@@ -658,6 +658,29 @@ async function checkTogglesAndCycles(master, panelChildren) {
 }
 
 // Dock, Control Center, widgets, folders, Applications window, lock screen.
+// An app icon that restyles itself while it is torn down must not abort the
+// shell (Clutter's destroy_all_children assertion; seen when an app left the
+// dock's dash). The inner picture's destroy handler plays the style change
+// that rebuilds the picture mid-teardown.
+async function checkIconTeardown() {
+    const IconGrid = await import('resource:///org/gnome/shell/ui/iconGrid.js');
+    const icon = new IconGrid.BaseIcon('teardown test', {
+        createIcon: size => new St.Icon({ icon_name: 'application-x-executable', icon_size: size }),
+        setSizeManually: true,
+    });
+    icon.setIconSize(48);
+    Main.uiGroup.add_child(icon);
+    await sleep(100);
+    let rebuilt = false;
+    const picture = icon.icon;
+    picture.connect('destroy', () => {
+        icon._createIconTexture(48);
+        rebuilt = icon.icon !== picture;
+    });
+    icon.destroy();
+    check(!rebuilt, 'an app icon torn down mid-restyle does not grow a new picture (no shell abort)');
+}
+
 async function checkFeatures(master) {
     let state, error;
     // Dock icon colour effects construct (they are only made when the user
@@ -1416,6 +1439,7 @@ async function runSuite() {
         await checkTogglesAndCycles(master, panelChildren);
     if (UI)
         await checkFeatures(master);
+    await checkIconTeardown();
 
     // Leave the shell running until the requested duration so late timers fire.
     const elapsed = (GLib.get_monotonic_time() - started) / 1000;

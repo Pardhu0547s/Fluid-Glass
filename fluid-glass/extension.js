@@ -22,6 +22,7 @@ import {
 } from './login/greeterSync.js';
 import {GtkThemeSync} from './theme/gtkThemeSync.js';
 import { log, logger, reportError, setDebugLogging } from './core/log.js';
+import {installIconTeardownGuard, removeIconTeardownGuard} from './core/iconTeardownGuard.js';
 
 const SCHEMA = 'org.gnome.shell.extensions.fluid-glass';
 
@@ -90,6 +91,7 @@ export default class FluidGlassExtension extends Extension {
     }
 
     enable() {
+        guarded('guarding app icon teardown', () => installIconTeardownGuard());
         this._master = this.getSettings(SCHEMA);
         this._glassSettings = this.getSettings(`${SCHEMA}.glass`);
         this._topbarSettings = this.getSettings(`${SCHEMA}.topbar`);
@@ -228,6 +230,7 @@ export default class FluidGlassExtension extends Extension {
         this._master = null;
         this._glassSettings = null;
         this._topbarSettings = null;
+        guarded('removing the app icon teardown guard', () => removeIconTeardownGuard());
     }
 
     _syncSessionTheme() {
