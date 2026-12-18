@@ -641,7 +641,7 @@
       <range min="0.0" max="1.0"/>
       <default>0.0</default>
       <summary>Blur text behind the glass</summary>
-      <description>Where the background behind the glass looks like text (a plain background with thin, high-contrast strokes), blur it more so it does not show through (0 = off; higher = stronger). Wallpapers, photos and gradients keep the normal blur. Costs extra GPU work on the glass interior, so it is off by default; the dock is never affected.</description>
+      <description>When text shows through a glass surface (a menu, panel, notification...), that surface blurs at least this much until the text is gone, so it reads as frost instead of competing with the glass's own content (0 = off; 0.5 = 24 px; 1 = 40 px). Wallpapers, photos and gradients keep the normal blur. Checked a few times a second on the unblurred backdrop; the dock is never affected.</description>
     </key>
     <key name="glass-sheen-intensity" type="d">
       <default>0.05</default>

@@ -60,8 +60,6 @@ uniform float brightness;
 uniform float contrast;
 uniform float saturation;
 uniform float legibility;
-// Extra blur where the backdrop looks like text (0 = off): see textAwareBackdrop.
-uniform float text_blur;
 // Text surfaces only (0 elsewhere): see `readability` below.
 uniform float readability;
 
@@ -469,81 +467,6 @@ vec3 sampleBackdrop(vec2 uvc, vec2 ext, vec2 texel, vec2 resolution) {
     return sum * 0.1;
 }
 
-// Text behind the glass. Text has a signature that wallpapers, photos,
-// gradients and drawn outlines mostly lack: along a horizontal run, a flat
-// background dominates, few shades sit between background and ink, and the
-// run crosses several thin strokes (letters). Two rows of 8 taps, 3 px apart
-// and 4 px above and below the pixel, are checked for that; only where either
-// row looks like text is the wide blur (the average of the same taps) blended
-// in. Fixed offsets, no loops or trig, and it only runs on the flat interior
-// of the glass (never the dock), so the cost stays bounded.
-float textRowScore(float l0, float l1, float l2, float l3,
-                   float l4, float l5, float l6, float l7) {
-    float hi = max(max(max(l0, l1), max(l2, l3)), max(max(l4, l5), max(l6, l7)));
-    float lo = min(min(min(l0, l1), min(l2, l3)), min(min(l4, l5), min(l6, l7)));
-    float range = hi - lo;
-    if (range < 0.16)
-        return 0.0;
-    float cut = 0.3 * range;
-    vec4 hA = step(vec4(hi) - vec4(l0, l1, l2, l3), vec4(cut));
-    vec4 hB = step(vec4(hi) - vec4(l4, l5, l6, l7), vec4(cut));
-    vec4 lA = step(vec4(l0, l1, l2, l3) - vec4(lo), vec4(cut));
-    vec4 lB = step(vec4(l4, l5, l6, l7) - vec4(lo), vec4(cut));
-    float nearHi = dot(hA + hB, vec4(1.0));
-    float nearLo = dot(lA + lB, vec4(1.0));
-    float mids = 8.0 - dot(max(hA, lA) + max(hB, lB), vec4(1.0));
-    float bgCount = max(nearHi, nearLo);
-    float bg = nearHi >= nearLo ? hi : lo;
-    float half_ = 0.5 * range;
-    vec4 sA = step(vec4(half_), abs(vec4(l0, l1, l2, l3) - vec4(bg)));
-    vec4 sB = step(vec4(half_), abs(vec4(l4, l5, l6, l7) - vec4(bg)));
-    float changes = abs(sA.x - sA.y) + abs(sA.y - sA.z) + abs(sA.z - sA.w) + abs(sA.w - sB.x) +
-                    abs(sB.x - sB.y) + abs(sB.y - sB.z) + abs(sB.z - sB.w);
-    float strokes = dot(sA + sB, vec4(1.0));
-    return smoothstep(0.16, 0.30, range) *
-           smoothstep(2.5, 4.5, changes) *
-           (1.0 - smoothstep(4.4, 6.4, strokes)) *
-           (1.0 - smoothstep(3.5, 5.5, mids)) *
-           smoothstep(2.5, 4.0, bgCount);
-}
-
-vec3 textAwareBackdrop(vec3 rgb, vec2 uvc, vec2 resolution) {
-    vec3 w = vec3(0.2126, 0.7152, 0.0722);
-    vec2 px = vec2(1.0) / resolution;
-    vec2 up = vec2(1.5, -4.0) * px;
-    vec2 dn = vec2(-1.5, 4.0) * px;
-
-    vec3 a0 = texture2D(cogl_sampler1, blurUV(uvc + up + vec2(-10.5 * px.x, 0.0), resolution)).rgb;
-    vec3 a1 = texture2D(cogl_sampler1, blurUV(uvc + up + vec2(-7.5 * px.x, 0.0), resolution)).rgb;
-    vec3 a2 = texture2D(cogl_sampler1, blurUV(uvc + up + vec2(-4.5 * px.x, 0.0), resolution)).rgb;
-    vec3 a3 = texture2D(cogl_sampler1, blurUV(uvc + up + vec2(-1.5 * px.x, 0.0), resolution)).rgb;
-    vec3 a4 = texture2D(cogl_sampler1, blurUV(uvc + up + vec2(1.5 * px.x, 0.0), resolution)).rgb;
-    vec3 a5 = texture2D(cogl_sampler1, blurUV(uvc + up + vec2(4.5 * px.x, 0.0), resolution)).rgb;
-    vec3 a6 = texture2D(cogl_sampler1, blurUV(uvc + up + vec2(7.5 * px.x, 0.0), resolution)).rgb;
-    vec3 a7 = texture2D(cogl_sampler1, blurUV(uvc + up + vec2(10.5 * px.x, 0.0), resolution)).rgb;
-    float top = textRowScore(dot(a0, w), dot(a1, w), dot(a2, w), dot(a3, w),
-                             dot(a4, w), dot(a5, w), dot(a6, w), dot(a7, w));
-
-    vec3 b0 = texture2D(cogl_sampler1, blurUV(uvc + dn + vec2(-10.5 * px.x, 0.0), resolution)).rgb;
-    vec3 b1 = texture2D(cogl_sampler1, blurUV(uvc + dn + vec2(-7.5 * px.x, 0.0), resolution)).rgb;
-    vec3 b2 = texture2D(cogl_sampler1, blurUV(uvc + dn + vec2(-4.5 * px.x, 0.0), resolution)).rgb;
-    vec3 b3 = texture2D(cogl_sampler1, blurUV(uvc + dn + vec2(-1.5 * px.x, 0.0), resolution)).rgb;
-    vec3 b4 = texture2D(cogl_sampler1, blurUV(uvc + dn + vec2(1.5 * px.x, 0.0), resolution)).rgb;
-    vec3 b5 = texture2D(cogl_sampler1, blurUV(uvc + dn + vec2(4.5 * px.x, 0.0), resolution)).rgb;
-    vec3 b6 = texture2D(cogl_sampler1, blurUV(uvc + dn + vec2(7.5 * px.x, 0.0), resolution)).rgb;
-    vec3 b7 = texture2D(cogl_sampler1, blurUV(uvc + dn + vec2(10.5 * px.x, 0.0), resolution)).rgb;
-    float bottom = textRowScore(dot(b0, w), dot(b1, w), dot(b2, w), dot(b3, w),
-                                dot(b4, w), dot(b5, w), dot(b6, w), dot(b7, w));
-
-    float textLike = max(top, bottom);
-    if (textLike <= 0.0)
-        return rgb;
-
-    vec3 wide = (rgb + a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7 +
-                 b0 + b1 + b2 + b3 + b4 + b5 + b6 + b7) / 17.0;
-    return mix(rgb, wide, textLike * clamp(text_blur * 1.4, 0.0, 1.0));
-}
-
 float ditherLSB(vec2 p) {
     return (fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
 }
@@ -744,8 +667,6 @@ void main() {
         disp = vec2(0.0);
         vec2 uvFlat = stabilizedUV(uv, uv);
         refractedRgb = texture2D(cogl_sampler1, blurUV(uvFlat, resolution)).rgb;
-        if (text_blur > 0.0 && isDock < 0.5)
-            refractedRgb = textAwareBackdrop(refractedRgb, uvFlat, resolution);
     } else {
 #ifdef LG_SHAPE_TEXTURE
         vec2 gradH = shapeHeightGradient(local_pos, box_size, max_z, resolution);

@@ -7,6 +7,7 @@ import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
 import { GlassRenderer } from './glassRenderer.js';
+import { liveBackdropGlasses } from './glassRegistry.js';
 import { coglContext, paintNodeWithContext, canCloneSource, undoCloneScale, newRootNode, offscreenFormat, safeRegisterClass } from '../shellVersion.js';
 import { windowMayCover, UnpickableActor, setTranslationIfChanged, setScaleIfChanged } from '../actors.js';
 
@@ -288,7 +289,13 @@ export const BackdropGlass = safeRegisterClass(paintNodeWithContext(class Backdr
         this._lastPaintSceneGen = -1;
         this._lastRelaySyncUs = 0;
         this._lastMovedUs = 0;
+        liveBackdropGlasses.add(this);
+        this.connect('destroy', () => liveBackdropGlasses.delete(this));
     }
+
+    // Minimum blur while text shows through this glass (0 = none); set by
+    // the text-behind-glass monitor.
+    setTextBlurFloor(radius) { this._renderer.setTextBlurFloor(radius); }
 
     vfunc_map() {
         super.vfunc_map();

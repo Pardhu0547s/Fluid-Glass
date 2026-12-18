@@ -542,6 +542,15 @@ function _captureViaBackdrop(copy, rect, maxEdge = SAMPLE_MAX_EDGE) {
     return _drawAndRead(copy.texture, (area.x - x0) / (x1 - x0), (area.y - y0) / (y1 - y0), (area.x + area.width - x0) / (x1 - x0), (area.y + area.height - y0) / (y1 - y0), Math.max(1, Math.round(area.width * k)), Math.max(1, Math.round(area.height * k)));
 }
 
+// Read part of a glass surface's unblurred backdrop copy ({texture, rect} from
+// BackdropGlass.backdropCopy()) into memory, at most `maxEdge` px on a side.
+// Resolves to {data, width, height, stride, channels} or null.
+export function readBackdropCopy(copy, rect, maxEdge) {
+    if (!copy?.texture || !copy.rect || !rect)
+        return Promise.resolve(null);
+    return _captureViaBackdrop(copy, rect, maxEdge);
+}
+
 function _outside(rect, [x0, y0, x1, y1]) {
     const right = rect.x + rect.width, bottom = rect.y + rect.height;
     const top = Math.max(rect.y, Math.min(y0, bottom)), base = Math.min(bottom, Math.max(y1, top));

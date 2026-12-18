@@ -266,9 +266,21 @@ export class GlassRenderer {
         this._applyBlur();
     }
 
+    // While text shows through the glass, blur at least this much (0 = off).
+    setTextBlurFloor(radius) {
+        const floor = Math.max(0, radius || 0);
+        if (floor === (this._textBlurFloor ?? 0))
+            return;
+        this._textBlurFloor = floor;
+        this._applyBlur();
+    }
+
     _applyBlur() {
-        const radius = this._baseBlur ?? 24;
-        this.blur.setBlurRadius(this._darkGlass ? Math.max(radius, READABLE_BLUR) : radius);
+        let radius = this._baseBlur ?? 24;
+        if (this._darkGlass)
+            radius = Math.max(radius, READABLE_BLUR);
+        radius = Math.max(radius, this._textBlurFloor ?? 0);
+        this.blur.setBlurRadius(radius);
         this._repaintIfDirty();
     }
 
@@ -758,7 +770,6 @@ class MaterialSettings {
             this._uniforms.set('rim_light_color_intensity', 1.0);
             this._uniforms.set('sheen_intensity', 0.05);
             this._uniforms.set('legibility', 0.0);
-            this._uniforms.set('text_blur', 0.0);
             this._uniforms.set('light_angle_deg', 90.0);
             this._uniforms.set('shadow_radius', 50.0);
             this._uniforms.set('shadow_intensity', 0.22);
@@ -807,10 +818,6 @@ class MaterialSettings {
             mappings.push({ key: 'glass-legibility', uniform: 'legibility' });
         else
             this._uniforms.set('legibility', 0.0);
-        if (settings.settings_schema?.has_key('glass-text-blur'))
-            mappings.push({ key: 'glass-text-blur', uniform: 'text_blur' });
-        else
-            this._uniforms.set('text_blur', 0.0);
         mappings.forEach(map => {
             this._uniforms.set(map.uniform, settings.get_double(map.key));
             const id = settings.connect(`changed::${map.key}`, () => {

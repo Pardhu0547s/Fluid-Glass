@@ -17,6 +17,7 @@ import {LaunchWindow} from './surfaces/launchWindowManager.js';
 import {adaptiveColorTweener} from './animation.js';
 import {trackViewPaints, untrackViewPaints} from './rendering/backdropGlass.js';
 import {clearShaderSources} from './rendering/pipelines.js';
+import {TextBlurMonitor} from './textBlurMonitor.js';
 
 const QUICK_SETTINGS_DELAY_MS = 1500;
 
@@ -74,6 +75,9 @@ export class GlassEngine {
         this._dialogManager = new DialogManager(path, settings, logger);
         this._dialogManager.setup();
 
+        this._textBlurMonitor = new TextBlurMonitor(settings);
+        this._textBlurMonitor.start();
+
         this._quickSettingsTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, QUICK_SETTINGS_DELAY_MS, () => {
             this._quickSettingsTimeoutId = 0;
             this._quickSettingsManager = new QuickSettingsManager(path, settings, logger);
@@ -84,6 +88,9 @@ export class GlassEngine {
 
     disable() {
         adaptiveColorTweener.stopAll();
+
+        this._textBlurMonitor?.stop();
+        this._textBlurMonitor = null;
 
         if (this._quickSettingsTimeoutId) {
             GLib.Source.remove(this._quickSettingsTimeoutId);

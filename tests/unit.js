@@ -565,5 +565,89 @@ test('workspace previews are trimmed on the dock side only when they stay big en
     eq(keepClearOfDock(box(), screen, 'nowhere', 96, 1), box(), 'unknown side');
 });
 
+// ------------------------------------------------- text behind the glass
+print('glass/textDetect.js');
+const {textFraction} = await load('glass/textDetect.js');
+const {default: GdkPixbuf} = await import('gi://GdkPixbuf');
+const {default: Pango} = await import('gi://Pango');
+const {default: PangoCairo} = await import('gi://PangoCairo');
+
+const TD_W = 420, TD_H = 260;
+const tdPng = GLib.build_filenamev([GLib.get_tmp_dir(), `fg-textdetect-${GLib.getenv('USER') ?? 'u'}-${Date.now()}.png`]);
+function tdShot(draw) {
+    const surface = new Cairo.ImageSurface(Cairo.Format.RGB24, TD_W, TD_H);
+    const cr = new Cairo.Context(surface);
+    draw(cr);
+    surface.flush();
+    surface.writeToPNG(tdPng);
+    cr.$dispose();
+    surface.finish();
+    const p = GdkPixbuf.Pixbuf.new_from_file(tdPng);
+    GLib.unlink(tdPng);
+    return {data: p.get_pixels(), width: p.get_width(), height: p.get_height(),
+        stride: p.get_rowstride(), channels: p.get_n_channels()};
+}
+const tdText = (bg, fg, size, font = 'Sans') => cr => {
+    cr.setSourceRGB(...bg);
+    cr.paint();
+    cr.setSourceRGB(...fg);
+    const layout = PangoCairo.create_layout(cr);
+    layout.set_font_description(Pango.FontDescription.from_string(`${font} ${size}px`));
+    layout.set_width(400 * Pango.SCALE);
+    layout.set_wrap(Pango.WrapMode.WORD);
+    layout.set_text('Fluid Glass blurs the text that shows through menus. The quick brown fox jumps over the lazy dog. const x = await fetch(url); '.repeat(3), -1);
+    cr.moveTo(10, 8);
+    PangoCairo.show_layout(cr, layout);
+};
+// textBlurMonitor.js turns the blur on above 3 % and off below 1.2 %.
+test('text is detected (dark on light, light code on dark, small grey)', () => {
+    for (const [name, draw] of [
+        ['dark on light', tdText([1, 1, 1], [0.1, 0.1, 0.1], 14)],
+        ['light code on dark', tdText([0.12, 0.12, 0.15], [0.85, 0.85, 0.85], 13, 'Monospace')],
+        ['small grey', tdText([0.95, 0.95, 0.95], [0.35, 0.35, 0.35], 12)],
+    ]) {
+        const f = textFraction(tdShot(draw), 1);
+        if (!(f > 0.035))
+            throw new Error(`${name}: ${(f * 100).toFixed(1)} % looks like text, want > 3.5 %`);
+    }
+});
+test('wallpaper-like backdrops are not text (gradient, blobs, outlines)', () => {
+    for (const [name, draw] of [
+        ['gradient', cr => {
+            const g = new Cairo.LinearGradient(0, 0, TD_W, TD_H);
+            g.addColorStopRGB(0, 0.1, 0.3, 0.8);
+            g.addColorStopRGB(1, 1, 0.6, 0.4);
+            cr.setSource(g);
+            cr.paint();
+        }],
+        ['photo-like blobs', cr => {
+            cr.setSourceRGB(0.4, 0.5, 0.6);
+            cr.paint();
+            let seed = 7;
+            const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            for (let i = 0; i < 220; i++) {
+                cr.setSourceRGBA(r(), r(), r(), 0.5);
+                cr.arc(r() * TD_W, r() * TD_H, 6 + r() * 30, 0, 2 * Math.PI);
+                cr.fill();
+            }
+        }],
+        ['cartoon outlines', cr => {
+            cr.setSourceRGB(0.98, 0.7, 0.55);
+            cr.paint();
+            cr.setSourceRGB(0, 0, 0);
+            cr.setLineWidth(3);
+            cr.arc(210, 130, 90, 0, 2 * Math.PI);
+            cr.stroke();
+            cr.moveTo(0, 200);
+            cr.lineTo(TD_W, 60);
+            cr.stroke();
+        }],
+    ]) {
+        const f = textFraction(tdShot(draw), 1);
+        if (!(f < 0.01))
+            throw new Error(`${name}: ${(f * 100).toFixed(1)} % looks like text, want < 1 %`);
+    }
+});
+
 print(`\n${passes} passed, ${failures} failed`);
 System.exit(failures ? 1 : 0);
