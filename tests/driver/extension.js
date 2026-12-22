@@ -429,6 +429,42 @@ async function runAudit() {
         const app = Shell.AppSystem.get_default().get_installed().map(i => Shell.AppSystem.get_default().lookup_app(i.get_id())).find(Boolean);
         if (tile && app)
             await measure('launcher:right-click', () => lw._openAppContextMenu(tile, app, 0, [app]), () => lw._activeMenu ?? null, () => lw._closeActiveMenu());
+        // A mouse wheel notch over the grid turns the page, and back. A 2x2
+        // grid makes sure there is more than one page.
+        const lwSettings = settingsFor(SCHEMAS[2]);
+        lwSettings.set_int('launchwindow-columns', 2);
+        lwSettings.set_int('launchwindow-rows', 2);
+        await sleep(600);
+        if (!lw._root?.mapped)
+            Main.overview.showApps();
+        await sleep(1200);
+        const nPages = lw._nPages ?? 0;
+        if (lw._root?.mapped && nPages > 1) {
+            // Drive the page view's wheel controller directly: injected
+            // pointer events are unreliable here (the Ubuntu layout's dock
+            // barrier holds a virtual pointer at the screen edge). The real
+            // bug was the controller's axis flags, so check those too.
+            const pageScroll = walk(lw._root).find(x => x.has_style_class_name?.('lw-page-scroll'));
+            const sc = pageScroll?.get_actions().find(x => x instanceof Clutter.ScrollController);
+            const F = Clutter.ScrollControllerFlags;
+            const axes = sc ? (sc.flags & (F.SCROLL_VERTICAL | F.SCROLL_HORIZONTAL)) : 0;
+            const before = lw._currentPage;
+            sc?.emit('scroll', null, Clutter.ScrollSource.WHEEL, 0, 1);
+            await sleep(400);
+            const down = lw._currentPage;
+            sc?.emit('scroll', null, Clutter.ScrollSource.FINGER, 0, 1);
+            await sleep(400);
+            const afterFinger = lw._currentPage;
+            sc?.emit('scroll', null, Clutter.ScrollSource.WHEEL, 0, -1);
+            await sleep(400);
+            check(Boolean(sc) && axes === (F.SCROLL_VERTICAL | F.SCROLL_HORIZONTAL) &&
+                down === before + 1 && afterFinger === down && lw._currentPage === before,
+            `mouse wheel turns the Applications pages, touchpad left to swipes (axes ${axes}, ${before} -> ${down} -> ${afterFinger} -> ${lw._currentPage} of ${nPages})`);
+        } else {
+            log('INFO', `mouse wheel paging not checked: ${nPages} page(s)`);
+        }
+        lwSettings.reset('launchwindow-columns');
+        lwSettings.reset('launchwindow-rows');
         Main.overview.showApps();
         Main.overview.hide();
         await sleep(1000);

@@ -351,15 +351,18 @@ export const GridMethods = {
         this._pageSwipeTracker = hTracker;
     },
 
-    // One page per mouse wheel notch.
+    // One page per mouse wheel notch. (Touchpad scrolling is the swipe
+    // tracker's job: it pages with the fingers, so it is skipped here.)
     _watchPageWheel(pageScroll) {
+        const F = Clutter.ScrollControllerFlags;
         const sc = new Clutter.ScrollController({
-            flags: Clutter.ScrollControllerFlags.DISCRETE |
-                Clutter.ScrollControllerFlags.SCROLL_BOTH,
+            flags: F.DISCRETE | F.SCROLL_VERTICAL | F.SCROLL_HORIZONTAL,
         });
-        sc.connect('scroll', (...args) => {
-            const dy = Number(args[args.length - 1]) || 0;
-            const dx = Number(args[args.length - 2]) || 0;
+        sc.connect('scroll', (_sc, _sprite, source, dx, dy) => {
+            if (source === Clutter.ScrollSource.FINGER)
+                return Clutter.EVENT_PROPAGATE;
+            dx = Number(dx) || 0;
+            dy = Number(dy) || 0;
             const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
             if (this._scrollCooldownId || Math.abs(delta) < 0.15)
                 return Clutter.EVENT_PROPAGATE;
