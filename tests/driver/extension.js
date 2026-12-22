@@ -658,6 +658,70 @@ async function checkTogglesAndCycles(master, panelChildren) {
 }
 
 // Dock, Control Center, widgets, folders, Applications window, lock screen.
+// Text behind a glass menu frosts the whole menu: a terminal-like wall of
+// monospace text under Quick Settings and the system menu raises their blur.
+async function checkTextBlur() {
+    const dir = Main.extensionManager.lookup(UUID).dir;
+    const uri = rel => dir.resolve_relative_path(rel).get_uri();
+    const { liveBackdropGlasses } = await import(uri('glass/rendering/glassRegistry.js'));
+    const { textBlurStats } = await import(uri('glass/textBlurMonitor.js'));
+    const glassSettings = settingsFor(SCHEMAS[2]);
+    glassSettings.set_double('glass-text-blur', 0.5);
+    const line = '100% | 120.7 KiB/s |  15.1 KiB | 00m00s  cups-libs-1:2.4.21-3.fc45  [12/64] ';
+    const wall = new St.Label({
+        text: Array(60).fill(line.repeat(3)).join('\n'),
+        style: 'font-family: monospace; font-size: 15px; color: #e8e8e8; background-color: #1e1e22;',
+        x: 0, y: 0, width: global.stage.width, height: global.stage.height,
+    });
+    Main.layoutManager.uiGroup.insert_child_above(wall, global.window_group);
+    const report = () => [...liveBackdropGlasses]
+        .filter(g => g.mapped)
+        .map(g => {
+            const st = textBlurStats.get(g);
+            const floor = g._renderer?._textBlurFloor ?? 0;
+            return `${g._owner}: floor ${floor}, read ${st?.reads ?? 0}, noCopy ${st?.noCopy ?? 0}, small ${st?.tooSmall ?? 0}, text ${((st?.fraction ?? -1) * 100).toFixed(1)}%`;
+        });
+    const menus = [
+        ['Quick Settings', Main.panel.statusArea.quickSettings?.menu],
+        ['system menu', Main.panel.statusArea['fluid-glass-system-menu']?.menu],
+    ];
+    for (const [name, menu] of menus) {
+        if (!menu)
+            continue;
+        menu.open(false);
+        await sleep(1500);
+        const lines = report();
+        for (const l of lines)
+            log('INFO', `text blur, ${name}: ${l}`);
+        const shot = GLib.getenv('FG_TEST_TEXTSHOTS');
+        if (shot)
+            await screenshot(`${shot}/text-blur-${name.replace(/ /g, '-')}.png`);
+        if (shot) {
+            const { readBackdropCopy } = await import(uri('glass/contrastSampler.js'));
+            const { getTransformedRect } = await import(uri('glass/actors.js'));
+            const GdkPixbuf = (await import('gi://GdkPixbuf')).default;
+            for (const g of liveBackdropGlasses) {
+                if (!g.mapped || g._owner === 'dock')
+                    continue;
+                const copy = g.backdropCopy();
+                const [x, y, w, h] = getTransformedRect(g);
+                const img = await readBackdropCopy(copy, { x, y, width: w, height: h }, 640);
+                log('INFO', `text blur dump ${g._owner}: glass ${[x, y, w, h].map(Math.round)} copy ${copy?.rect?.map(Math.round)} tex ${copy?.texture?.get_width?.()}x${copy?.texture?.get_height?.()} shot ${img?.width}x${img?.height} ch ${img?.channels}`);
+                if (img) {
+                    const pb = GdkPixbuf.Pixbuf.new_from_bytes(img.data instanceof Uint8Array ? img.data : new Uint8Array(img.data), GdkPixbuf.Colorspace.RGB, img.channels === 4, 8, img.width, img.height, img.stride);
+                    pb.savev(`${shot}/read-${name.replace(/ /g, '-')}-${g._owner.replace(/[^a-z-]/gi, '')}.png`, 'png', [], []);
+                }
+            }
+        }
+        const boosted = [...liveBackdropGlasses].filter(g => g.mapped && !['dock', 'desktop-clock'].includes(g._owner) && (g._renderer?._textBlurFloor ?? 0) > 0);
+        check(boosted.length > 0, `text behind ${name} frosts its glass (${boosted.length} of ${lines.length} surfaces boosted)`);
+        menu.close(false);
+        await sleep(500);
+    }
+    wall.destroy();
+    glassSettings.reset('glass-text-blur');
+}
+
 // An app icon that restyles itself while it is torn down must not abort the
 // shell (Clutter's destroy_all_children assertion; seen when an app left the
 // dock's dash). The inner picture's destroy handler plays the style change
@@ -1440,6 +1504,8 @@ async function runSuite() {
     if (UI)
         await checkFeatures(master);
     await checkIconTeardown();
+    if (UI)
+        await checkTextBlur();
 
     // Leave the shell running until the requested duration so late timers fire.
     const elapsed = (GLib.get_monotonic_time() - started) / 1000;

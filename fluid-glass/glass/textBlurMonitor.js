@@ -14,12 +14,27 @@ import { textFraction } from './textDetect.js';
 // the check itself (no flicker).
 // The detector itself is in textDetect.js.
 
-const TICK_MS = 650;
-const MAX_READS_PER_TICK = 2;
+const TICK_MS = 400;
+// Image pixels to examine per tick: ~240k px is about 5 ms of CPU, so the
+// check never makes the shell stutter. A large menu is ~200k px, a tile ~25k.
+const PIXEL_BUDGET_PER_TICK = 240000;
 const READ_MAX_EDGE = 640;
 const ON_FRACTION = 0.03;
 const OFF_FRACTION = 0.012;
 const MIN_SIDE_PX = 24;
+
+// What the monitor last saw for each glass surface, for the tests:
+// {reads, noCopy, tooSmall, fraction, boosted}.
+export const textBlurStats = new WeakMap();
+
+function statsOf(glass) {
+    let s = textBlurStats.get(glass);
+    if (!s) {
+        s = { reads: 0, noCopy: 0, tooSmall: 0, fraction: -1, boosted: false };
+        textBlurStats.set(glass, s);
+    }
+    return s;
+}
 
 export class TextBlurMonitor {
     constructor(settings) {
@@ -104,51 +119,84 @@ export class TextBlurMonitor {
             if (!liveBackdropGlasses.has(glass))
                 this._boosted.delete(glass);
         }
-        const candidates = [];
+        const fresh = [], rest = [];
         for (const glass of liveBackdropGlasses) {
             if (glass._owner === 'dock' || !isActorValid(glass))
                 continue;
+            const st = this._stateOf(glass);
             if (!glass.mapped || glass.get_paint_opacity() === 0) {
+                st.fresh = true;
                 if (this._boosted.has(glass)) {
                     this._apply(glass, false);
                     this._boosted.delete(glass);
                 }
                 continue;
             }
-            candidates.push(glass);
+            (st.fresh ? fresh : rest).push(glass);
         }
-        if (candidates.length === 0)
-            return;
-        // Round-robin, a few reads per tick, so many surfaces never pile up.
-        const n = Math.min(MAX_READS_PER_TICK, candidates.length);
-        for (let i = 0; i < n; i++) {
-            this._cursor = (this._cursor + 1) % candidates.length;
-            this._check(candidates[this._cursor]);
+        // Surfaces that just appeared first, so a menu opened over text frosts
+        // at once; then the others in turn, within the pixel budget.
+        const order = [...fresh];
+        if (rest.length) {
+            this._cursor %= rest.length;
+            order.push(...rest.slice(this._cursor), ...rest.slice(0, this._cursor));
+        }
+        let budget = PIXEL_BUDGET_PER_TICK;
+        for (const glass of order) {
+            if (budget <= 0)
+                break;
+            const cost = this._check(glass);
+            budget -= cost;
+            if (cost > 0 && rest.includes(glass))
+                this._cursor = (rest.indexOf(glass) + 1) % rest.length;
         }
     }
 
-    _check(glass) {
+    _stateOf(glass) {
         let st = this._state.get(glass);
         if (!st) {
-            st = { busy: false };
+            st = { busy: false, fresh: true };
             this._state.set(glass, st);
         }
+        return st;
+    }
+
+    // Starts one read of the backdrop behind `glass`; returns the image pixels
+    // it will examine (0 when nothing was read).
+    _check(glass) {
+        const st = this._stateOf(glass);
         if (st.busy)
-            return;
+            return 0;
+        const stats = statsOf(glass);
         const copy = glass.backdropCopy?.();
-        if (!copy)
-            return;
+        if (!copy) {
+            stats.noCopy++;
+            return 0;
+        }
         const [x, y, w, h] = getTransformedRect(glass);
-        if (w < MIN_SIDE_PX || h < MIN_SIDE_PX)
-            return;
+        if (w < MIN_SIDE_PX || h < MIN_SIDE_PX) {
+            stats.tooSmall++;
+            return 0;
+        }
         const rect = { x, y, width: w, height: h };
-        const scale = Math.min(1, READ_MAX_EDGE / Math.max(w, h));
+        const [cx0, cy0, cx1, cy1] = copy.rect;
+        const aw = Math.min(x + w, cx1) - Math.max(x, cx0);
+        const ah = Math.min(y + h, cy1) - Math.max(y, cy0);
+        if (!(aw > 0 && ah > 0))
+            return 0;
+        const k = Math.min(1, READ_MAX_EDGE / Math.max(aw, ah));
+        st.fresh = false;
         st.busy = true;
         readBackdropCopy(copy, rect, READ_MAX_EDGE).then(shot => {
             st.busy = false;
             if (!shot || !this._timerId || !isActorValid(glass))
                 return;
-            const fraction = textFraction(shot, scale);
+            // The glass actor can be far bigger than the copy behind it (a
+            // full-screen actor drawing one menu), so take the scale the copy
+            // was read at, not one worked out from the actor's size.
+            const fraction = textFraction(shot, shot.scale ?? 1);
+            stats.reads++;
+            stats.fraction = fraction;
             const was = this._boosted.has(glass);
             const now = was ? fraction > OFF_FRACTION : fraction > ON_FRACTION;
             if (now === was)
@@ -157,9 +205,11 @@ export class TextBlurMonitor {
                 this._boosted.add(glass);
             else
                 this._boosted.delete(glass);
+            stats.boosted = now;
             this._apply(glass, now);
         }).catch(() => {
             st.busy = false;
         });
+        return Math.max(1, Math.round(aw * k) * Math.round(ah * k));
     }
 }

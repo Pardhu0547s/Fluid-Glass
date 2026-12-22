@@ -544,11 +544,17 @@ function _captureViaBackdrop(copy, rect, maxEdge = SAMPLE_MAX_EDGE) {
 
 // Read part of a glass surface's unblurred backdrop copy ({texture, rect} from
 // BackdropGlass.backdropCopy()) into memory, at most `maxEdge` px on a side.
-// Resolves to {data, width, height, stride, channels} or null.
+// Resolves to {data, width, height, stride, channels, scale} or null, where
+// `scale` is image pixels per stage pixel. Only the part of `rect` the copy
+// covers is read, so the image can be far smaller than `rect`.
 export function readBackdropCopy(copy, rect, maxEdge) {
     if (!copy?.texture || !copy.rect || !rect)
         return Promise.resolve(null);
-    return _captureViaBackdrop(copy, rect, maxEdge);
+    const area = _overlap(copy.rect, rect);
+    if (!area)
+        return Promise.resolve(null);
+    const scale = Math.min(1, maxEdge / Math.max(area.width, area.height));
+    return _captureViaBackdrop(copy, rect, maxEdge).then(img => img && { ...img, scale });
 }
 
 function _outside(rect, [x0, y0, x1, y1]) {
