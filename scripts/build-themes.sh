@@ -86,6 +86,7 @@ SASSC_OPT=(-M -t expanded)
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 cp -r "${SRC_DIR}/sass" "${SRC_DIR}/main" "${TMP}/"
+mkdir -p "${TMP}/main/gtk-3.0" "${TMP}/main/gtk-4.0"
 
 cp "${TMP}/sass/_gtk-base.scss" "${TMP}/sass/_gtk-base-temp.scss"
 cp "${TMP}/sass/_theme-options.scss" "${TMP}/sass/_theme-options-temp.scss"
