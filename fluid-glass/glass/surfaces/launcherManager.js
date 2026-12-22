@@ -565,12 +565,12 @@ export class Launcher {
 
     _activateResult(result) {
         const { provider, meta } = result;
+        // A calculation result (no provider) only shows the answer.
+        if (!provider)
+            return;
         const terms = this._terms;
         this.close();
-        if (!provider) {
-            St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, meta.value);
-        }
-        else if (provider.isRemoteProvider) {
+        if (provider.isRemoteProvider) {
             provider.activateResult(meta.id, terms);
         }
         else if (meta.id.endsWith('.desktop')) {
@@ -681,8 +681,8 @@ export class Launcher {
         const formatted = formatNumber(value);
         return {
             provider: null, order: -1, meta: {
-                id: 'fluid-glass-calculation', name: formatted, value: formatted,
-                description: `${text.replace(/=\s*$/, '').trim()} = ${formatted} · Enter copies the result`,
+                id: 'fluid-glass-calculation', name: formatted,
+                description: `${text.replace(/=\s*$/, '').trim()} = ${formatted}`,
                 createIcon: (size) => new St.Icon({ icon_name: 'accessories-calculator-symbolic', icon_size: size }),
             }
         };
