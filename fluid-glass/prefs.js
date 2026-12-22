@@ -12,6 +12,26 @@ import { log, reportError } from './core/log.js';
 
 const EXTENSION_UUID = 'fluid-glass@pardhu0547s.github.io';
 
+// The login-screen sync script as `./install.sh` installs it: owned by root
+// and not writable by anyone else. The copy in the user's own extension
+// folder is never run as root, since any program the user runs could change
+// it while the password prompt is up. Builds from extensions.gnome.org do not
+// include the script at all, so the Sync Login Screen row is then left out.
+const SYSTEM_SYNC_SCRIPT = `/usr/share/gnome-shell/extensions/${EXTENSION_UUID}/login/sync-gdm.sh`;
+
+function systemSyncScript() {
+    try {
+        const info = Gio.File.new_for_path(SYSTEM_SYNC_SCRIPT).query_info(
+            'standard::type,unix::uid,unix::mode', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
+        const rootOnly = info.get_attribute_uint32('unix::uid') === 0 &&
+            (info.get_attribute_uint32('unix::mode') & 0o022) === 0;
+        return info.get_file_type() === Gio.FileType.REGULAR && rootOnly ? SYSTEM_SYNC_SCRIPT : null;
+    } catch {
+        // Expected when the login screen sync was never installed.
+        return null;
+    }
+}
+
 const SCHEMA_MASTER = 'org.gnome.shell.extensions.fluid-glass';
 const SCHEMA_TOPBAR = 'org.gnome.shell.extensions.fluid-glass.topbar';
 const SCHEMA_GLASS = 'org.gnome.shell.extensions.fluid-glass.glass';
@@ -499,6 +519,8 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         reloadRow.add_suffix(reloadBtn);
         groupActions.add(reloadRow);
 
+        if (!systemSyncScript())
+            return;
         const syncGreeterRow = new Adw.ActionRow({
             title: _('Sync Login Screen'),
             subtitle: _('Match GDM login screen theme, icons, logo, top bar and liquid glass'),
@@ -1145,10 +1167,9 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
     _syncLoginScreenPrivileged(window, button) {
         const snapshotOk = this._syncLoginScreen();
-        const extPath = this.dir.get_path();
-        const syncScript = GLib.build_filenamev([extPath, 'login', 'sync-gdm.sh']);
+        const syncScript = systemSyncScript();
 
-        if (!GLib.file_test(syncScript, GLib.FileTest.EXISTS)) {
+        if (!syncScript) {
             if (window.add_toast) {
                 window.add_toast(new Adw.Toast({
                     title: snapshotOk
@@ -1160,20 +1181,19 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             return;
         }
 
-        const homeDir = GLib.get_home_dir();
+        // Settings only: the extension code, themes and icons on the login screen
+        // are updated by `./install.sh`, not from here.
         const userName = GLib.get_user_name() || '';
-        const prefsJson = getUserGreeterPrefsPath();
         const scriptArgs = [
             syncScript,
-            '--user-home', homeDir,
+            '--user-home', GLib.get_home_dir(),
             '--user-name', userName,
-            '--ext-src', extPath,
-            '--prefs-json', prefsJson,
-            '--auto-sync',
+            '--prefs-json', getUserGreeterPrefsPath(),
+            '--prefs-only',
         ];
         const argv = userName === 'root'
-            ? ['bash', ...scriptArgs]
-            : ['pkexec', 'bash', ...scriptArgs];
+            ? ['/bin/bash', ...scriptArgs]
+            : ['pkexec', '/bin/bash', ...scriptArgs];
 
         if (button) {
             button.sensitive = false;
