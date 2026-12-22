@@ -122,7 +122,13 @@ export default class FluidGlassExtension extends Extension {
         } else if (!Main.sessionMode?.isLocked) {
             // Keep the login screen copy and legacy GTK apps in step with
             // the user's settings.
+            // The snapshot only matters when `./install.sh` set up the
+            // login screen sync (never in the extensions.gnome.org build).
             this._greeterSync = guarded('starting the login screen sync', () => {
+                const installed = GLib.file_test(
+                    `/usr/share/gnome-shell/extensions/${this.uuid}/login/sync-gdm.sh`, GLib.FileTest.EXISTS);
+                if (!installed)
+                    return null;
                 const w = new GreeterSyncWatcher(this._master, this._glassSettings, this._topbarSettings);
                 w.enable();
                 return w;
@@ -194,6 +200,10 @@ export default class FluidGlassExtension extends Extension {
     // It also declares `gdm`, used only when an administrator installs it for
     // the login screen with `./install.sh` (sync-gdm.sh); there the dock never
     // starts.
+    // Everything is torn down here. Locking the screen does not call this:
+    // the lock screen keeps its glass password box and top bar, and _sync
+    // stops what may not run there (the dock). That is why metadata.json
+    // declares the unlock-dialog session mode.
     disable() {
         if (this._sessionModeId) {
             Main.sessionMode.disconnect(this._sessionModeId);
