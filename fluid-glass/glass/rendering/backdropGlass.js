@@ -21,8 +21,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         this._shadersLoaded = false;
         this._liveGeometryHook = null;
         this._inLiveGeometry = false;
-        this._batchDepth = 0;
-        this._batchDirty = false;
         this._shaderLoad = new Gio.Cancellable();
         this._paints = 0;
         this._blurRuns = 0;
@@ -168,10 +166,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
     _queueRepaint() {
         if (this._inLiveGeometry)
             return;
-        if (this._batchDepth) {
-            this._batchDirty = true;
-            return;
-        }
         this.queue_redraw();
     }
 
@@ -185,20 +179,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
 
     setLiveGeometryHook(fn) {
         this._liveGeometryHook = fn;
-    }
-
-    beginBatch() {
-        this._batchDepth++;
-    }
-
-    endBatch() {
-        if (!this._batchDepth)
-            return;
-        this._batchDepth--;
-        if (this._batchDepth === 0 && this._batchDirty) {
-            this._batchDirty = false;
-            this.queue_redraw();
-        }
     }
 
     cleanup() {

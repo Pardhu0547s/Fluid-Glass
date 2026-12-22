@@ -56,10 +56,6 @@ export const QuickSettingsBridge = GObject.registerClass({
         }
     }
 
-    hasMenu(item) {
-        return !!item?.menu;
-    }
-
     destroy() {
         this._enabled = false;
         if (this._changedId) {

@@ -683,15 +683,6 @@ export default class FluidGlassDockExt extends Extension {
         St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
     }
 
-    _onKeyPressed(evt) {
-        this.docks.forEach((d) => {
-            if (d._list && d._list.visible) {
-                d._list.slideOut();
-            }
-        });
-        return Clutter.EVENT_PROPAGATE;
-    }
-
     _onIconThemeChanged() {
         if (this.animate_icons) {
             this.services.disable();

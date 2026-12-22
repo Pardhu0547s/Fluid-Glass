@@ -267,11 +267,6 @@ export class Launcher {
             root.destroy();
     }
 
-    setText(text) {
-        if (this._entry)
-            this._entry.text = text;
-    }
-
     showView(view) {
         if (!this._root || view === (this._switch?.view ?? this._view))
             return;

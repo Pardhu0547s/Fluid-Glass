@@ -158,10 +158,6 @@ export class IconStyler {
         this._glassPipeline = null;
     }
 
-    watchDock(dock) {
-        this._watch(dock, 'dock');
-    }
-
     unwatchDock(root) {
         const entry = this._roots.get(root);
         if (!entry)

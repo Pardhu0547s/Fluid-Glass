@@ -50,16 +50,3 @@ export const CubicEaseOut = function (progress) {
     const shifted = progress - 1;
     return shifted * shifted * shifted + 1;
 };
-
-export const BounceEaseOut = function (progress) {
-    if (progress < 4 / 11) {
-        return (121 * progress * progress) / 16;
-    } else if (progress < 8 / 11) {
-        return (363 / 40) * progress * progress - (99 / 10) * progress + 17 / 5;
-    } else if (progress < 9 / 10) {
-        return (4356 / 361) * progress * progress - (35442 / 1805) * progress + 16061 / 1805;
-    } else {
-        return (54 / 5) * progress * progress - (513 / 25) * progress + 268 / 25;
-    }
-};
-

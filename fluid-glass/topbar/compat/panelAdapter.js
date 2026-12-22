@@ -148,14 +148,6 @@ export const PanelAdapter = {
         };
     },
 
-    externalQuickSettingsIndicators() {
-        const box = this.quickSettingsIndicatorBox;
-        if (!box)
-            return [];
-        const natives = this.nativeQuickSettingsIndicators();
-        return box.get_children().filter(child => !natives.has(child));
-    },
-
     get quickSettingsGrid() {
         return this.quickSettings?.menu?._grid ?? null;
     },
