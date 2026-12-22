@@ -279,7 +279,6 @@ const WeatherStore = GObject.registerClass({
         this._destroyLocator();
         this._session?.abort();
         this._session = null;
-        this._interface?.run_dispose();
         this._interface = null;
         this._settings = null;
         this._config = null;

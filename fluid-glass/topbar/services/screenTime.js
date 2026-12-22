@@ -205,8 +205,6 @@ export const ScreenTimeService = GObject.registerClass({
         for (const [settings, id] of this._settingsIds)
             settings.disconnect(id);
         this._settingsIds = [];
-        this._limits?.run_dispose();
-        this._interface?.run_dispose();
         this._limits = null;
         this._interface = null;
         this._history = null;

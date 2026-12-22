@@ -41,10 +41,8 @@ export const ConnectivityService = GObject.registerClass({
                     log.error('create NetworkManager client:', e);
                 return;
             }
-            if (this._destroyed) {
-                client.run_dispose();
+            if (this._destroyed)
                 return;
-            }
             this._client = client;
             for (const signal of ['device-added', 'device-removed']) {
                 this._clientIds.push(
@@ -316,7 +314,6 @@ export const ConnectivityService = GObject.registerClass({
         for (const id of this._clientIds)
             this._client?.disconnect(id);
         this._clientIds = [];
-        this._client?.run_dispose();
         this._client = null;
         if (this._rfkillId && this._rfkill)
             this._rfkill.disconnect(this._rfkillId);

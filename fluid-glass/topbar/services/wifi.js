@@ -36,10 +36,8 @@ export const WifiService = GObject.registerClass({
                     log.error('create NetworkManager client:', e);
                 return;
             }
-            if (this._destroyed) {
-                client.run_dispose();
+            if (this._destroyed)
                 return;
-            }
             this._setClient(client);
         });
     }
@@ -385,14 +383,12 @@ export const WifiService = GObject.registerClass({
         this._destroyed = true;
         this.stopScanning();
         this._cancellable?.cancel();
-        const client = this._client;
         this._disconnectAll(this._accessPointSignals);
         this._disconnectAll(this._deviceSignals);
         this._disconnectAll(this._clientSignals);
         this._devices = [];
         this._client = null;
         this._cancellable = null;
-        client?.run_dispose();
     }
 });
 

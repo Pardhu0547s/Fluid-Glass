@@ -248,14 +248,16 @@ class _ContrastEventHub {
     }
 }
 
-const _contrastHub = new _ContrastEventHub();
+// Made on first use, never when the module loads (before enable()).
+let _contrastHub = null;
+const contrastHub = () => (_contrastHub ??= new _ContrastEventHub());
 
 export function isHighContrast() {
-    return _contrastHub.isHighContrast();
+    return contrastHub().isHighContrast();
 }
 
 export function subscribeContrastEvents(listener) {
-    return _contrastHub.subscribe(listener);
+    return contrastHub().subscribe(listener);
 }
 
 export function decideUseDarkText(luminance, preference = 'auto', prevUseDarkText = null) {

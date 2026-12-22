@@ -142,7 +142,6 @@ export const GeoLocator = GObject.registerClass({
         if (this._privacyId && this._privacy)
             this._privacy.disconnect(this._privacyId);
         this._privacyId = 0;
-        this._privacy?.run_dispose();
         this._privacy = null;
         this._location = null;
     }
