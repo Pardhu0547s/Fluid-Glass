@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
+import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -704,12 +705,32 @@ async function checkTextBlur() {
     const glassSettings = settingsFor(SCHEMAS[2]);
     glassSettings.set_double('glass-text-blur', 0.5);
     const line = '100% | 120.7 KiB/s |  15.1 KiB | 00m00s  cups-libs-1:2.4.21-3.fc45  [12/64] ';
-    const wall = new St.Label({
-        text: Array(60).fill(line.repeat(3)).join('\n'),
-        style: 'font-family: monospace; font-size: 15px; color: #e8e8e8; background-color: #1e1e22;',
-        x: 0, y: 0, width: global.stage.width, height: global.stage.height,
-    });
-    Main.layoutManager.uiGroup.insert_child_above(wall, global.window_group);
+    const text = Array(60).fill(line.repeat(3)).join('\n');
+    // FG_TEST_TEXTWINDOW=1: the text in a real, maximized app window (zenity)
+    // instead of a shell actor, as with a terminal on a real desktop.
+    let wall, proc = null;
+    if (GLib.getenv('FG_TEST_TEXTWINDOW')) {
+        const [, path] = GLib.file_open_tmp('fg-text-XXXXXX.txt');
+        GLib.file_set_contents(path, text);
+        const before = new Set(global.get_window_actors().map(a => a.meta_window));
+        proc = Gio.Subprocess.new(['zenity', '--text-info', `--filename=${path}`, '--title=text'], Gio.SubprocessFlags.NONE);
+        let win = null;
+        for (let i = 0; i < 50 && !win; i++) {
+            await sleep(200);
+            win = global.get_window_actors().map(a => a.meta_window).find(w => !before.has(w)) ?? null;
+        }
+        win?.maximize?.(Meta.MaximizeFlags?.BOTH ?? 3);
+        await sleep(1500);
+        log('INFO', `text window: ${win ? win.get_frame_rect().width + 'x' + win.get_frame_rect().height : 'none'}`);
+        wall = { destroy: () => proc?.force_exit() };
+    } else {
+        wall = new St.Label({
+            text,
+            style: 'font-family: monospace; font-size: 15px; color: #e8e8e8; background-color: #1e1e22;',
+            x: 0, y: 0, width: global.stage.width, height: global.stage.height,
+        });
+        Main.layoutManager.uiGroup.insert_child_above(wall, global.window_group);
+    }
     const report = () => [...liveBackdropGlasses]
         .filter(g => g.mapped)
         .map(g => {
@@ -756,6 +777,61 @@ async function checkTextBlur() {
     }
     wall.destroy();
     glassSettings.reset('glass-text-blur');
+}
+
+// Over a white page (a browser, say) glass menus switch to dark text. A white
+// wall where windows sit, with a dark toolbar strip at the top, then each
+// menu: its labels must come out dark.
+async function checkLightBackdrop() {
+    const wall = new St.Widget({
+        style: 'background-color: #ffffff;',
+        x: 0, y: 0, width: global.stage.width, height: global.stage.height,
+    });
+    // A dark strip across the top, like a browser's toolbar under the menus.
+    wall.add_child(new St.Widget({
+        style: 'background-color: #2b2a33;', x: 0, y: 0, width: global.stage.width, height: 100,
+    }));
+    Main.layoutManager.uiGroup.insert_child_above(wall, global.window_group);
+    await sleep(800);
+    const luma = c => (0.2126 * c.red + 0.7152 * c.green + 0.0722 * c.blue) / 255;
+    const labels = root => {
+        const out = [];
+        const walk = a => {
+            if (a instanceof St.Label && a.mapped && a.text?.trim())
+                out.push(a);
+            for (const c of a.get_children?.() ?? [])
+                walk(c);
+        };
+        walk(root);
+        return out;
+    };
+    const menus = [
+        ['system menu', Main.panel.statusArea['fluid-glass-system-menu']?.menu],
+        ['Quick Settings', Main.panel.statusArea.quickSettings?.menu],
+        ['date menu', Main.panel.statusArea.dateMenu?.menu],
+    ];
+    for (const [name, menu] of menus) {
+        if (!menu)
+            continue;
+        menu.open(false);
+        await sleep(2000);
+        const ls = labels(menu.actor);
+        const light = ls.filter(l => luma(l.get_theme_node().get_foreground_color()) > 0.6);
+        log('INFO', `light backdrop, ${name}: ${ls.length} labels, ${light.length} light: ${light.slice(0, 4).map(l => JSON.stringify(l.text.slice(0, 20))).join(', ')}`);
+        const shot = GLib.getenv('FG_TEST_TEXTSHOTS');
+        if (shot)
+            await screenshot(`${shot}/light-${name.replace(/ /g, '-')}.png`);
+        // Some menus (the date menu, by default) draw no plain labels here.
+        if (ls.length > 0)
+            check(light.length <= ls.length / 4, `${name} text turns dark over a white page (${light.length} of ${ls.length} labels still light)`);
+        menu.close(false);
+        await sleep(500);
+    }
+    const panelLabels = labels(Main.panel).filter(l => l.text.length > 1);
+    const panelLight = panelLabels.filter(l => luma(l.get_theme_node().get_foreground_color()) > 0.6);
+    log('INFO', `light backdrop, top bar: ${panelLabels.length} labels, ${panelLight.length} light: ${panelLight.map(l => JSON.stringify(l.text.slice(0, 20))).join(', ')}`);
+    wall.destroy();
+    await sleep(500);
 }
 
 // An app icon that restyles itself while it is torn down must not abort the
@@ -1191,10 +1267,37 @@ async function checkFeatures(master) {
     }
 }
 
+// FG_TEST_SCALE=<n>: run the checks with the monitor at this display scale
+// (e.g. 1.25), as on laptops with fractional scaling.
+async function applyDisplayScale(scale) {
+    const call = (method, params) => new Promise((resolve, reject) => Gio.DBus.session.call(
+        'org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig',
+        'org.gnome.Mutter.DisplayConfig', method, params, null,
+        Gio.DBusCallFlags.NONE, -1, null, (conn, res) => {
+            try {
+                resolve(conn.call_finish(res).deepUnpack());
+            } catch (e) {
+                reject(e);
+            }
+        }));
+    const [serial, monitors] = await call('GetCurrentState', null);
+    const [[connector], modes] = monitors[0];
+    const mode = modes.find(m => m[6]['is-current']?.deepUnpack?.() ?? m[6]['is-current']) ?? modes[0];
+    const scales = mode[5];
+    const pick = scales.reduce((a, b) => (Math.abs(b - scale) < Math.abs(a - scale) ? b : a), scales[0]);
+    await call('ApplyMonitorsConfig', new GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})', [
+        serial, 1, [[0, 0, pick, 0, true, [[connector, mode[0], {}]]]], {},
+    ]));
+    await sleep(1500);
+    log('INFO', `display scale ${pick} (${global.stage.width}x${global.stage.height} logical)`);
+}
+
 async function runSuite() {
     const duration = Number(GLib.getenv('FG_TEST_DURATION') ?? 60) * 1000;
     const started = GLib.get_monotonic_time();
     await sleep(4000);
+    if (GLib.getenv('FG_TEST_SCALE'))
+        await applyDisplayScale(Number(GLib.getenv('FG_TEST_SCALE')));
 
     if (GLib.getenv('FG_TEST_AUDIT')) {
         await checkTrayIcons();
@@ -1540,8 +1643,10 @@ async function runSuite() {
     if (UI)
         await checkFeatures(master);
     await checkIconTeardown();
-    if (UI)
+    if (UI) {
         await checkTextBlur();
+        await checkLightBackdrop();
+    }
 
     // Leave the shell running until the requested duration so late timers fire.
     const elapsed = (GLib.get_monotonic_time() - started) / 1000;
