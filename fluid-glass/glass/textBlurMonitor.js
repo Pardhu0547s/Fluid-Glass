@@ -3,6 +3,7 @@ import { liveBackdropGlasses } from './rendering/glassRegistry.js';
 import { readBackdropCopy } from './contrastSampler.js';
 import { getTransformedRect, isActorValid } from './actors.js';
 import { textFraction } from './textDetect.js';
+import { log } from '../core/log.js';
 
 // Blur text that shows through the glass.
 //
@@ -163,6 +164,15 @@ export class TextBlurMonitor {
 
     // Starts one read of the backdrop behind `glass`; returns the image pixels
     // it will examine (0 when nothing was read).
+    // A debug line (with "output-logs" on) at most every 2 s per surface.
+    _debug(glass, st, msg) {
+        const now = GLib.get_monotonic_time();
+        if (now - (st.loggedUs ?? 0) < 2000000)
+            return;
+        st.loggedUs = now;
+        log.debug(`[text blur] ${glass._owner ?? 'glass'}: ${msg}`);
+    }
+
     _check(glass) {
         const st = this._stateOf(glass);
         if (st.busy)
@@ -171,6 +181,7 @@ export class TextBlurMonitor {
         const copy = glass.backdropCopy?.();
         if (!copy) {
             stats.noCopy++;
+            this._debug(glass, st, 'no backdrop copy yet');
             return 0;
         }
         const [x, y, w, h] = getTransformedRect(glass);
@@ -189,7 +200,11 @@ export class TextBlurMonitor {
         st.busy = true;
         readBackdropCopy(copy, rect, READ_MAX_EDGE).then(shot => {
             st.busy = false;
-            if (!shot || !this._timerId || !isActorValid(glass))
+            if (!shot) {
+                this._debug(glass, st, `reading the backdrop failed (copy ${copy.rect.map(Math.round)}, texture ${copy.texture?.get_width?.()}x${copy.texture?.get_height?.()})`);
+                return;
+            }
+            if (!this._timerId || !isActorValid(glass))
                 return;
             // The glass actor can be far bigger than the copy behind it (a
             // full-screen actor drawing one menu), so take the scale the copy
@@ -197,6 +212,7 @@ export class TextBlurMonitor {
             const fraction = textFraction(shot, shot.scale ?? 1);
             stats.reads++;
             stats.fraction = fraction;
+            this._debug(glass, st, `text ${(fraction * 100).toFixed(1)}% of ${shot.width}x${shot.height} px (on above ${ON_FRACTION * 100}%), floor ${this._boosted.has(glass) ? 'on' : 'off'}`);
             const was = this._boosted.has(glass);
             const now = was ? fraction > OFF_FRACTION : fraction > ON_FRACTION;
             if (now === was)
@@ -207,8 +223,9 @@ export class TextBlurMonitor {
                 this._boosted.delete(glass);
             stats.boosted = now;
             this._apply(glass, now);
-        }).catch(() => {
+        }).catch(e => {
             st.busy = false;
+            this._debug(glass, st, `reading the backdrop threw: ${e}`);
         });
         return Math.max(1, Math.round(aw * k) * Math.round(ah * k));
     }
