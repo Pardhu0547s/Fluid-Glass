@@ -13,7 +13,9 @@ import { MENU_NO_ANIMATION, accentColors } from '../shellVersion.js';
 const TILE_OUTSET = 4;
 const TILE_RADIUS = 13;
 const TILED_MENU_CLASSES = ['fluid-glass-system-menu-content', 'fluid-glass-extra-status-menu-content'];
-const SAMPLE_PER_ELEMENT = false;
+// Each row picks its own text color from what is behind it, so a menu half
+// over a dark toolbar and half over a white page stays readable everywhere.
+const SAMPLE_PER_ELEMENT = true;
 const MIN_MENU_SCALE = 0.5;
 const POINT_DROP_SIZE = 20;
 const MENU_MEASURE_FRAMES = 30;
@@ -21,6 +23,19 @@ const CARD_CLASSES = ['events-button', 'world-clocks-button', 'message'];
 const MENU_MEASURE_STABLE_FRAMES = 3;
 let _quickSettingsHeight = 0;
 let _quickSettingsWaiting = null;
+
+// The color most targets in `colorMap` got (null when it is empty).
+function majorityColor(colorMap) {
+    const counts = new Map();
+    for (const color of colorMap.values())
+        counts.set(color, (counts.get(color) ?? 0) + 1);
+    let best = null;
+    for (const [color, n] of counts) {
+        if (best === null || n > counts.get(best))
+            best = color;
+    }
+    return best;
+}
 
 export class MenuManager extends MenuGlass {
     _enableKey;
@@ -588,7 +603,8 @@ export class MenuManager extends MenuGlass {
         this._adaptiveConfig = {
             ...AdaptiveContrastConfig,
             enabled: this._settings.get_boolean(this._key('enable-adaptive-text-color')),
-            samplePerElement: SAMPLE_PER_ELEMENT,
+            samplePerElement: this._settings.settings_schema.has_key(this._key('sample-per-element'))
+                ? this._settings.get_boolean(this._key('sample-per-element')) : SAMPLE_PER_ELEMENT,
             sampleIntervalMs: this._settings.get_int(this._key('sample-interval-ms')),
             preference: sanitizeColorPreference(this._settings.get_string(this._key('adaptive-text-preference'))),
         };
@@ -1092,7 +1108,7 @@ export class MenuManager extends MenuGlass {
                 this._newTextPending = true;
             else if (this._sharedColor !== null)
                 this._colorNewText();
-            else if (this._awaitingOpenColors)
+            else if (this._awaitingOpenColors || this._adaptiveConfig.samplePerElement)
                 this._updateAdaptiveTextColors(true);
             return GLib.SOURCE_REMOVE;
         });
@@ -1151,6 +1167,9 @@ export class MenuManager extends MenuGlass {
                     if (!this._adaptiveConfig.samplePerElement) {
                         this._sharedColor = colorMap.values().next().value ?? null;
                         this._syncSurfaceContrastClass(this._sharedColor);
+                    } else {
+                        // Hover highlights and separators follow most rows.
+                        this._syncSurfaceContrastClass(majorityColor(colorMap));
                     }
                 }
             })

@@ -100,7 +100,7 @@
       <description>Which text color to settle on when the background does not clearly favour either one: "auto", "light" or "dark".</description>
     </key>
     <key name="menu-sample-per-element" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Sample per element</summary>
     </key>
     <key name="menu-sample-interval-ms" type="i">
