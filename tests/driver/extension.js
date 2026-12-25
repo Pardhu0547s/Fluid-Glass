@@ -563,13 +563,12 @@ async function checkPrefsAndPresets() {
     } catch (e) { failures++; log('FAIL', `preferences: ${e}`); }
 
     // 2c. Shared presets, menu tiles switch, and desktop look switching.
-    const topbarSettings = settingsFor(SCHEMAS[1]);
     try {
         const glassSettings = settingsFor(SCHEMAS[2]);
         const masterSettings = settingsFor(SCHEMAS[0]);
         const ps = await import(`file://${Main.extensionManager.lookup(UUID).path}/core/presets.js`);
         for (const p of ps.PRESETS) {
-            ps.applyPreset(p.id, {master: masterSettings, glass: glassSettings, topbar: topbarSettings});
+            ps.applyPreset(p.id, {master: masterSettings, glass: glassSettings});
             await sleep(200);
             check(masterSettings.get_string('glass-preset') === p.id, `preset ${p.id} applied`);
         }
@@ -871,8 +870,7 @@ async function checkFeatures(master) {
             // Its glass is one region per tile (attachMultiRegionGlass):
             // record the regions it is given and check they sit on the tiles.
             const ccGlass = cc._glassHandle?.glass;
-            const backGlass = cc._settings?.get_boolean('control-center-back-glass') ?? false;
-            if (!backGlass && typeof ccGlass?.setGlassRegions === 'function') {
+            if (typeof ccGlass?.setGlassRegions === 'function') {
                 let given = null;
                 const setRegions = ccGlass.setGlassRegions;
                 ccGlass.setGlassRegions = regions => {
@@ -1284,7 +1282,7 @@ async function runSuite() {
         return;
     }
     if (PART === 'contrast') {
-        await runContrast({extension, topbar: settingsFor(SCHEMAS[1]), log, check, sleep, screenshot});
+        await runContrast({extension, log, check, sleep, screenshot});
         return;
     }
 

@@ -72,8 +72,8 @@ test('every surface has every material key a preset writes', () => {
 
 for (const preset of PRESETS) {
     test(`applyPreset(${preset.id}) sets every surface`, () => {
-        const master = freshSettings(ID), glass = freshSettings(`${ID}.glass`), topbar = freshSettings(`${ID}.topbar`);
-        eq(applyPreset(preset.id, {master, glass, topbar}), true, 'return');
+        const master = freshSettings(ID), glass = freshSettings(`${ID}.glass`);
+        eq(applyPreset(preset.id, {master, glass}), true, 'return');
         for (const surface of GLASS_SURFACES) {
             for (const [prop, value] of Object.entries(preset.material)) {
                 const key = `${surface}-${prop}`;
@@ -86,8 +86,6 @@ for (const preset of PRESETS) {
         eq(master.get_string('glass-preset'), preset.id, 'glass-preset');
         for (const [key, value] of Object.entries(preset.optics ?? {}))
             near(glass.get_double(key), value, key, 1e-6);
-        if (preset.controlCenterMode)
-            eq(topbar.get_string('control-center-mode'), preset.controlCenterMode, 'control-center-mode');
     });
 }
 
@@ -105,17 +103,6 @@ test('a fixed accent follows the preset', () => {
     master.set_string('accent-color', '#ff3b30');
     applyPreset('tahoe-crystal', {master, glass});
     eq(master.get_string('accent-color'), '#007aff');
-});
-
-test('control-center-mode is not rewritten when unchanged (avoids top-bar rebuild)', () => {
-    const master = freshSettings(ID), glass = freshSettings(`${ID}.glass`), topbar = freshSettings(`${ID}.topbar`);
-    let writes = 0;
-    const id = topbar.connect('changed::control-center-mode', () => writes++);
-    topbar.set_string('control-center-mode', 'custom');
-    writes = 0;
-    applyPreset('tahoe-crystal', {master, glass, topbar});
-    topbar.disconnect(id);
-    eq(writes, 0, 'writes');
 });
 
 test('unknown preset is rejected without side effects', () => {

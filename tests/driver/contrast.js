@@ -145,7 +145,7 @@ async function stopsMoving(root, sleep) {
     }
 }
 
-async function surfaces(extension, topbar, sleep) {
+async function surfaces(extension, sleep) {
     const ModalDialog = await import('resource:///org/gnome/shell/ui/modalDialog.js');
     const Dialog = await import('resource:///org/gnome/shell/ui/dialog.js');
     const {LaunchWindow} = await import(`file://${extension.path}/glass/surfaces/launchWindowManager.js`);
@@ -156,7 +156,6 @@ async function surfaces(extension, topbar, sleep) {
     return [
         {name: 'top bar', open: () => global.display.emit('restacked'), root: () => Main.panel, close() {}, clear: true},
         {
-            // Looked up each time: changing the Control Center mode makes a new one.
             name: 'system menu', open: () => area['fluid-glass-system-menu'].menu.open(false),
             root: () => area['fluid-glass-system-menu'].menu.actor, close: () => area['fluid-glass-system-menu'].menu.close(false),
         },
@@ -166,17 +165,16 @@ async function surfaces(extension, topbar, sleep) {
             close: () => Main.panel.closeQuickSettings(),
         },
         {
-            // GNOME's own menu, which the Control Center normally replaces.
+            // GNOME's own menu. Its button only shows for an item another
+            // extension adds that the Control Center cannot show.
             name: 'Quick Settings', root: () => area.quickSettings.menu.actor,
-            open: async () => {
-                topbar.set_string('control-center-mode', 'native');
-                await sleep(500);
-                Main.panel.toggleQuickSettings();
+            open: () => {
+                area.quickSettings.container.show();
+                area.quickSettings.menu.open(false);
             },
-            close: async () => {
-                Main.panel.closeQuickSettings();
-                await sleep(400);
-                topbar.reset('control-center-mode');
+            close: () => {
+                area.quickSettings.menu.close(false);
+                area.quickSettings.container.hide();
             },
         },
         {
@@ -225,14 +223,14 @@ async function surfaces(extension, topbar, sleep) {
     ].filter(Boolean);
 }
 
-export async function runContrast({extension, topbar, log, check, sleep, screenshot}) {
+export async function runContrast({extension, log, check, sleep, screenshot}) {
     // FG_TEST_BACKDROPS=white,black: only these backdrops.
     const names = (GLib.getenv('FG_TEST_BACKDROPS') ?? Object.keys(BACKDROPS).join(',')).split(',');
     const shots = GLib.getenv('FG_TEST_SHOTS');
     const dir = shots ?? GLib.dir_make_tmp('fg-contrast-XXXXXX');
     Main.overview.hide();
     await sleep(1000);
-    const list = await surfaces(extension, topbar, sleep);
+    const list = await surfaces(extension, sleep);
     for (const name of names) {
         const wall = new St.Widget({
             layout_manager: new Clutter.FixedLayout(), clip_to_allocation: true,

@@ -184,7 +184,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
         this._buildPresetsPage(window);
         this._buildTopBarPage(window);
-        this._buildControlCenterPage(window);
         this._buildGlassPage(window);
         this._buildLogoIconPicker(this._pages.topbar);
         this._buildDockPage(window);
@@ -271,12 +270,12 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         }
     }
 
-    // Desktop: the glass widgets (off by default) and the glass clock.
+    // Desktop: the glass widgets (off by default).
     _buildDesktopGroup(page) {
         const s = this.sGlass;
         const group = new Adw.PreferencesGroup({
             title: _('Desktop'),
-            description: _('Glass widgets and a clock on the wallpaper'),
+            description: _('Glass widgets on the wallpaper'),
         });
         page.add(group);
 
@@ -481,23 +480,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 _('Top-bar menus as separate glass tiles. Off: one glass sheet per menu'));
         }
 
-        if (this.sMaster) {
-            const groupSub = new Adw.PreferencesGroup({
-                title: _('Parts'),
-                description: _('Turn whole parts of Fluid Glass on or off'),
-            });
-            page.add(groupSub);
-
-            this._switchRow(groupSub, this.sMaster, 'enable-dock',
-                _('Dock'), _('Magnifying dock with a liquid glass backdrop'));
-            this._switchRow(groupSub, this.sMaster, 'enable-glass-shaders',
-                _('Liquid Glass Shaders'), _('Real-time blur, refraction and specular rims'));
-            this._switchRow(groupSub, this.sMaster, 'enable-topbar',
-                _('Menu Bar'), _('macOS-style top bar with logo, app name and clock'));
-            this._switchRow(groupSub, this.sMaster, 'enable-control-center',
-                _('Control Center'), _('Tahoe-style floating glass modules'));
-        }
-
         if (this.sGlass && this._hasKey(this.sGlass, 'enable-desktop-widgets'))
             this._buildDesktopGroup(page);
 
@@ -601,59 +583,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 });
                 groupShaders.add(adaptiveRow);
             }
-
-            const groupTargets = new Adw.PreferencesGroup({
-                title: _('Surfaces'),
-                description: _('Where the liquid glass effect is drawn'),
-            });
-            page.add(groupTargets);
-
-            const targets = [
-                ['enable-dock-glass', _('Dock'), null],
-                ['enable-extra-menu-glass', _('Panel Menus'), _('Wi-Fi, Bluetooth, Battery and other indicators')],
-                ['enable-menu-glass', _('Calendar'), null],
-                ['enable-desktop-menu-glass', _('Desktop Context Menu'), null],
-                ['enable-notification-glass', _('Notifications'), null],
-                ['enable-osd-glass', _('Volume and Brightness OSD'), null],
-            ];
-            for (const [key, title, subtitle] of targets)
-                this._switchRow(groupTargets, this.sGlass, key, title, subtitle);
         }
-
-    }
-
-    _buildControlCenterPage(window) {
-        const page = this._pages.topbar;
-
-        if (!this.sTopbar)
-            return;
-
-        const groupCC = new Adw.PreferencesGroup({
-            title: _('Control Center'),
-            description: _('To add, remove or reorder modules, open the Control Center and click “Edit Controls”'),
-        });
-        page.add(groupCC);
-
-        const modeRow = new Adw.ComboRow({
-            title: _('Style'),
-            subtitle: _('Tahoe modules or the standard GNOME Quick Settings'),
-            model: Gtk.StringList.new([_('Tahoe'), _('GNOME')]),
-        });
-        modeRow.set_selected(this.sTopbar.get_string('control-center-mode') === 'custom' ? 0 : 1);
-        modeRow.connect('notify::selected', () => {
-            this.sTopbar.set_string('control-center-mode', modeRow.get_selected() === 0 ? 'custom' : 'native');
-        });
-        groupCC.add(modeRow);
-
-        const backGlassRow = this._switchRow(groupCC, this.sTopbar, 'control-center-back-glass',
-            _('Background Glass Card'),
-            _('Wrap all modules in one frosted card instead of floating them'));
-        const syncSensitive = () => {
-            if (backGlassRow)
-                backGlassRow.set_sensitive(modeRow.get_selected() === 0);
-        };
-        modeRow.connect('notify::selected', syncSensitive);
-        syncSensitive();
     }
 
     _buildDockPage(window) {
@@ -819,32 +749,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             min: 0.0, max: 0.85, step: 0.02, digits: 2,
             value: this.sGlass.get_double('launchwindow-tint-strength'),
             onChange: v => this.sGlass.set_double('launchwindow-tint-strength', v),
-        });
-
-        const groupBg = new Adw.PreferencesGroup({
-            title: _('Overview Background'),
-            description: _('Blurred wallpaper behind the Overview and workspace switching'),
-        });
-        this._pages.advanced.add(groupBg);
-
-        this._switchRow(groupBg, this.sGlass, 'app-grid-wallpaper-bg',
-            _('Show Wallpaper Background'),
-            _('Replace flat dark overview background with your blurred desktop wallpaper'));
-
-        this._scaleRow(groupBg, {
-            title: _('Wallpaper Blur'),
-            subtitle: _('Blur sigma applied to the overview wallpaper'),
-            min: 0, max: 100, step: 2, digits: 0,
-            value: this.sGlass.get_int('app-grid-bg-blur'),
-            onChange: v => this.sGlass.set_int('app-grid-bg-blur', Math.round(v)),
-        });
-
-        this._scaleRow(groupBg, {
-            title: _('Wallpaper Brightness'),
-            subtitle: _('Brightness of the blurred overview wallpaper'),
-            min: 0.2, max: 1.0, step: 0.05, digits: 2,
-            value: this.sGlass.get_double('app-grid-bg-brightness'),
-            onChange: v => this.sGlass.set_double('app-grid-bg-brightness', v),
         });
     }
 
@@ -1073,7 +977,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
     }
 
     _applyPreset(presetId) {
-        applyPreset(presetId, {master: this.sMaster, glass: this.sGlass, topbar: this.sTopbar});
+        applyPreset(presetId, {master: this.sMaster, glass: this.sGlass});
         this._syncLoginScreen();
     }
 

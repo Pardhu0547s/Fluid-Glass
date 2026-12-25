@@ -385,8 +385,7 @@ export function attachGlass(targetActor, options = {}) {
             return;
 
         const pad = handle.options.padding ?? SHADER_PADDING;
-        const expand = handle.options.expand ?? 0;
-        const rect = [x, y, w, h, pad, expand];
+        const rect = [x, y, w, h, pad];
         const rectChanged = !sameValues(rect, placed.rect);
         const screen = monitorFor(actor, placed.monitor, rectChanged);
         placed.monitor = screen.monitor;
@@ -394,10 +393,10 @@ export function attachGlass(targetActor, options = {}) {
         const moved = rectChanged || !sameValues(screenValues, placed.screen);
 
         if (moved) {
-            const bgW = w + expand * 2 + pad * 2;
-            const bgH = h + expand * 2 + pad * 2;
-            const bgX = x - expand - pad;
-            const bgY = y - expand - pad;
+            const bgW = w + pad * 2;
+            const bgH = h + pad * 2;
+            const bgX = x - pad;
+            const bgY = y - pad;
             placeGlass(handle.glass, screen, bgX - screen.x, bgY - screen.y, bgW, bgH);
             placed.rect = rect;
             placed.screen = screenValues;

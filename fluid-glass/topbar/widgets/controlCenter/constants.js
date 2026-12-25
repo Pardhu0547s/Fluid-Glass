@@ -1,5 +1,4 @@
 // Control Center: settings keys and default tile layout shared by its files.
-export const BACK_GLASS_KEY = 'control-center-back-glass';
 export const ORDER_KEY = 'control-center-controls';
 export const SIZES_KEY = 'control-center-control-sizes';
 

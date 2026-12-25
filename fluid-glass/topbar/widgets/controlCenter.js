@@ -27,13 +27,12 @@ import {
 } from './ccTile.js';
 import {CCGrid} from './ccGrid.js';
 import {bundledIcon} from '../icons.js';
-import {attachGlass, attachMultiRegionGlass} from '../../glass/glassEffect.js';
+import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveText, ClassPainter, restingRect} from '../../glass/adaptiveText.js';
 import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed } from '../../glass/animation.js';
 
 import {
     AIRDROP_APP_IDS,
-    BACK_GLASS_KEY,
     COLOR_SCHEMA,
     ORDER_KEY,
     POWER_PROFILES,
@@ -142,15 +141,6 @@ export const ControlCenter = GObject.registerClass({
             this._settings = null;
         }
         this._addDarkGlassOnce();
-
-        if (this._settings) {
-            this._settingsIds.push(
-                this._settings.connect(`changed::${BACK_GLASS_KEY}`, () => {
-                    this._syncAppearance();
-                    this._rebuildGlass();
-                })
-            );
-        }
 
         this._buildPopup();
 
@@ -433,8 +423,6 @@ export const ControlCenter = GObject.registerClass({
                 const contrast = glassSettings.get_double('panel-menu-contrast');
                 const sat = glassSettings.get_double('panel-menu-saturation');
                 const corner = glassSettings.get_double('panel-menu-corner-radius');
-                const useBack = this._settings?.get_boolean(BACK_GLASS_KEY) ?? false;
-                const exp = useBack ? glassSettings.get_int('panel-menu-glass-expand') : 0;
 
                 this._glassHandle?.update({
                     blurRadius: blur,
@@ -444,14 +432,13 @@ export const ControlCenter = GObject.registerClass({
                     contrast,
                     saturation: sat,
                     cornerRadius: corner,
-                    expand: exp,
                 });
             };
             for (const k of [
                 'panel-menu-blur-radius', 'panel-menu-tint-color',
                 'panel-menu-tint-strength', 'panel-menu-brightness',
                 'panel-menu-contrast', 'panel-menu-saturation',
-                'panel-menu-corner-radius', 'panel-menu-glass-expand',
+                'panel-menu-corner-radius',
                 'dock-blur-radius', 'dock-tint-color',
                 'dock-tint-strength', 'dock-brightness',
                 'dock-contrast', 'dock-saturation',
@@ -533,9 +520,6 @@ export const ControlCenter = GObject.registerClass({
         const contrast = glassSettings?.get_double('panel-menu-contrast') ?? 1.0;
         const saturation = glassSettings?.get_double('panel-menu-saturation') ?? 1.5;
         const cornerRadius = glassSettings?.get_double('panel-menu-corner-radius') ?? 26.0;
-        const expand = glassSettings?.get_int('panel-menu-glass-expand') ?? 3;
-
-        const useBackGlass = this._settings?.get_boolean(BACK_GLASS_KEY) ?? false;
 
         const options = {
             owner: 'controlCenter',
@@ -549,21 +533,16 @@ export const ControlCenter = GObject.registerClass({
             brightness,
             contrast,
             saturation,
-            expand: useBackGlass ? expand : 0,
         };
 
         try {
-            if (useBackGlass) {
-                this._glassHandle = attachGlass(this.menu.box, options);
-            } else {
-                this._glassHandle = attachMultiRegionGlass(
-                    this.menu.box,
-                    () => this._getVisibleModules(),
-                    options
-                );
-            }
+            this._glassHandle = attachMultiRegionGlass(
+                this.menu.box,
+                () => this._getVisibleModules(),
+                options
+            );
         } catch (e) {
-            log.error('attachGlass / attachMultiRegionGlass:', e);
+            log.error('attachMultiRegionGlass:', e);
         }
         this._adaptive.refresh();
     }
@@ -677,14 +656,7 @@ export const ControlCenter = GObject.registerClass({
         if (!this.menu?.box)
             return;
         this.menu.box.remove_style_class_name('popup-menu-content');
-        const useBackGlass = this._settings?.get_boolean(BACK_GLASS_KEY) ?? false;
-        if (useBackGlass)
-            this.menu.box.add_style_class_name('fluid-glass-cc-back-glass');
-        else
-            this.menu.box.remove_style_class_name('fluid-glass-cc-back-glass');
-
-        const pad = useBackGlass ? '6px' : '0';
-        this.menu.box.set_style(`background: transparent !important; background-color: transparent !important; box-shadow: none !important; border: none !important; padding: ${pad} !important;`);
+        this.menu.box.set_style('background: transparent !important; background-color: transparent !important; box-shadow: none !important; border: none !important; padding: 0 !important;');
         if (this.menu.actor)
             this.menu.actor.set_style('background: transparent !important; background-color: transparent !important; box-shadow: none !important; border: none !important;');
         if (this.menu._boxPointer?.bin)

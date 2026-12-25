@@ -434,12 +434,6 @@
       <description>Adjusts the saturation of the on-screen displays.</description>
     </key>
 
-    <key name="enable-desktop-menu-glass" type="b">
-      <default>false</default>
-      <summary>Enable glass effect for the desktop menu</summary>
-      <description>Apply the liquid glass effect to the menu that opens when you right-click the desktop.</description>
-    </key>
-
     <key name="glass-displacement-scale" type="d">
       <default>13.5</default>
       <summary>Displacement scale</summary>

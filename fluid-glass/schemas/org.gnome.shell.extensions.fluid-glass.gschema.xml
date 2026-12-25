@@ -8,11 +8,6 @@
       <summary>Enable Fluid Glass Top Bar (macOS menu bar layout)</summary>
     </key>
 
-    <key name="enable-control-center" type="b">
-      <default>true</default>
-      <summary>Enable macOS Tahoe Control Center</summary>
-    </key>
-
     <key name="enable-dock" type="b">
       <default>true</default>
       <summary>Enable Fluid Glass Animated Dock</summary>

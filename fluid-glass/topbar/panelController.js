@@ -38,7 +38,6 @@ const STRUCTURAL_KEYS = new Set([
     'system-menu-icon',
     'show-active-app',
     'empty-app-label',
-    'control-center-mode',
     'notification-center-enabled',
 ]);
 
@@ -277,8 +276,6 @@ export class PanelController {
     _addControlCenter() {
         if (this._controlCenter)
             return;
-        if (!this._customControlCenterActive())
-            return;
         try {
             const cc = new ControlCenter(this._extension);
             const right = PanelAdapter.rightBox;
@@ -292,9 +289,6 @@ export class PanelController {
     }
 
     _addStatusMenus() {
-        if (!this._customControlCenterActive())
-            return;
-
         const right = PanelAdapter.rightBox;
         let pos = right ? right.get_n_children() : 0;
         if (!this._wiredMenu) {
@@ -383,18 +377,6 @@ export class PanelController {
         this._controlCenter = null;
     }
 
-    _applyQuickSettingsVisibility() {
-        if (this._customControlCenterActive())
-            this._externalIndicators.apply();
-        else
-            this._externalIndicators.release();
-    }
-
-    _customControlCenterActive() {
-        return this._settingString(
-            'control-center-mode', 'custom') === 'custom';
-    }
-
     _addNotificationCenter() {
         // A centred clock opens GNOME's calendar and notifications panel
         // (in glass), like Ubuntu; the Notification Center column belongs to
@@ -437,15 +419,6 @@ export class PanelController {
         }
     }
 
-    _settingString(key, fallback) {
-        try {
-            const settings = this._settings ?? this._extension?.getSettings?.();
-            return settings ? settings.get_string(key) : fallback;
-        } catch (_e) {
-            return fallback;
-        }
-    }
-
     _onSettingsChanged(key) {
         if (!this._enabled || !STRUCTURAL_KEYS.has(key))
             return;
@@ -459,7 +432,7 @@ export class PanelController {
         this._applyActivitiesVisibility();
         this._addControlCenter();
         this._addStatusMenus();
-        this._applyQuickSettingsVisibility();
+        this._externalIndicators.apply();
         this._applyClockPosition();
         this._positionRightControls();
     }

@@ -34,6 +34,8 @@ landed on `main`.
 - The glass is drawn by a new, shorter shader with fewer samples per pixel, a
   darker edge and brighter highlights. The blur has one method.
 - The Dock's glass is synced by a quarter of the former code.
+- Settings no longer lists the Parts, Surfaces, Control Center and Overview
+  Background groups. The parts, the glass and the blurred wallpaper stay on.
 - Less work while idle: the Wi-Fi and Bluetooth lists are only rebuilt while
   their menu is open, and moving Dock icons no longer lays out the whole shell.
 - The system menu has no icons beside its items, and menus are one sheet
@@ -50,6 +52,7 @@ landed on `main`.
   is split into named steps; ESLint keeps new functions simple (TD-06).
 
 ### Removed
+- The Control Center's GNOME style and its Background Glass Card.
 - The desktop Glass Clock with its fonts and helper process.
 - Settings that had no switch anywhere: icon restyling, the second blur
   method, glass on the top bar, glass per Quick Settings toggle, and the

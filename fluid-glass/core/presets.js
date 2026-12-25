@@ -20,7 +20,6 @@ export const PRESETS = [
         material: {'blur-radius': 0, 'tint-strength': 0.02, 'saturation': 1.0, 'brightness': 1.0},
         optics: CRYSTAL_OPTICS,
         accent: DEFAULT_ACCENT,
-        controlCenterMode: 'custom',
     },
     {
         id: 'deep-frosted',
@@ -73,7 +72,7 @@ export function isAutoAccent(value) {
     return v === '' || v === 'auto' || v === 'system';
 }
 
-export function applyPreset(id, {master = null, glass = null, topbar = null} = {}) {
+export function applyPreset(id, {master = null, glass = null} = {}) {
     const preset = PRESETS.find(p => p.id === id);
     if (!preset)
         return false;
@@ -83,11 +82,6 @@ export function applyPreset(id, {master = null, glass = null, topbar = null} = {
         if (hasKey(glass, key))
             glass.set_double(key, value);
     }
-    // Only write on change: the top bar rebuilds itself whenever this key is
-    // written, which would tear down a menu the preset was picked from.
-    if (preset.controlCenterMode && hasKey(topbar, 'control-center-mode') &&
-        topbar.get_string('control-center-mode') !== preset.controlCenterMode)
-        topbar.set_string('control-center-mode', preset.controlCenterMode);
     if (master) {
         if (preset.forceAccent || !isAutoAccent(master.get_string('accent-color')))
             master.set_string('accent-color', preset.accent);
