@@ -731,8 +731,7 @@ export class LaunchWindow {
         glass.setContrast(1.04);
         glass.setSaturation(saturation);
 
-        // Right-click menus and dialogs use the same glass as the window
-        // (Dark Glass adds the frosted backing when it is on).
+        // Right-click menus and dialogs use the same glass as the window.
         const floatGlass = this._floatGlass;
         if (floatGlass) {
             floatGlass.setTintColor(0.09, 0.10, 0.16);

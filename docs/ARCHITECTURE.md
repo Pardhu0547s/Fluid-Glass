@@ -30,7 +30,7 @@ extension.js                 enable(): starts three subsystems, each on its own 
 | Folder | What lives there |
 |---|---|
 | `fluid-glass/core/` | Shared plumbing: presets, error reporting, distro accent colours, greeter settings paths |
-| `fluid-glass/theme/` | Desktop look (macOS ↔ Ubuntu switch), GTK theme sync for older apps |
+| `fluid-glass/theme/` | Desktop look (macOS ↔ system switch), GTK theme sync for older apps |
 | `fluid-glass/login/` | Login screen: settings snapshot (`greeterSync.js`), the root sync script (`sync-gdm.sh`) |
 | `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, material settings, text colors (`adaptiveText.js`) |
 | `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings; `launchWindow/` holds the Applications window's grid, folders, drag and drop, and menus; `appGridBackground.js` and `appGridFolderDialog.js` belong to the custom app grid |

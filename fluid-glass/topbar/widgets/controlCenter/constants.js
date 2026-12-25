@@ -4,7 +4,7 @@ export const SIZES_KEY = 'control-center-control-sizes';
 
 export const DEFAULT_ORDER = Object.freeze([
     'wifi', 'network', 'media', 'bluetooth', 'airdrop', 'stage-manager',
-    'screen-mirroring', 'dark-mode', 'dark-glass', 'screenshot', 'focus', 'display', 'sound',
+    'screen-mirroring', 'dark-mode', 'screenshot', 'focus', 'display', 'sound',
 ]);
 
 export const DEFAULT_SIZES = Object.freeze({
@@ -15,7 +15,6 @@ export const DEFAULT_SIZES = Object.freeze({
     'stage-manager': 'small',
     'screen-mirroring': 'small',
     'dark-mode': 'small',
-    'dark-glass': 'small',
     screenshot: 'small',
     focus: 'wide',
     airplane: 'small',

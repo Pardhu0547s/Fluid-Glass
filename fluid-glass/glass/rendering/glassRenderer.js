@@ -2,18 +2,13 @@ import Cogl from 'gi://Cogl';
 import GLib from 'gi://GLib';
 import { BlurRenderer, ShaderPipelines, RenderPasses } from './pipelines.js';
 import { setUniformArray, setUniformFloat } from '../platform.js';
-import { glassFrost, isDarkGlass, isDarkStyle, isHighContrast, subscribeAppearance } from '../appearance.js';
+import { glassFrost, isDarkStyle, isHighContrast, subscribeAppearance } from '../appearance.js';
 import { addFrameTicker, hexToColorArray, motionAllowed, removeFrameTicker } from '../animation.js';
 import { reportError } from '../../core/log.js';
 
 const MAX_GLASS_REGIONS = 64;
 const HIGH_CONTRAST_TINT = 0.85;
 
-// Dark Glass (the `glass-dark` setting): every surface keeps at least this
-// much frost and a neutral dark tint, and text glass stays in its dark
-// appearance on any backdrop.
-const DARK_GLASS_BLUR = 16;
-const DARK_GLASS_TINT = 0.22;
 const NEUTRAL_DARK = [0.11, 0.11, 0.12];
 // The Liquid Glass slider at its right end. The tint grows slowly at first, so
 // that the middle still shows the colors behind the glass.
@@ -167,9 +162,9 @@ export class GlassRenderer {
     }
 
     // Switch text glass between its light (dark text) and dark (light text)
-    // appearance. Dark Glass always stays dark.
+    // appearance.
     setLightScheme(light, animate = false) {
-        this._lightScheme = light && !isDarkGlass();
+        this._lightScheme = light;
         const target = this._lightScheme ? 1.0 : 0.0;
         const start = this.uniforms.values.get('light_scheme') ?? 0.0;
         this._stopSchemeFade();
@@ -215,8 +210,6 @@ export class GlassRenderer {
 
     _applyBlur() {
         let radius = Math.max(this._baseBlur ?? 24, Math.round(FULL_FROST_BLUR * glassFrost()));
-        if (isDarkGlass())
-            radius = Math.max(radius, DARK_GLASS_BLUR);
         radius = Math.max(radius, this._textBlurFloor ?? 0);
         this.blur.setBlurRadius(radius);
         this._repaintIfDirty();
@@ -228,17 +221,14 @@ export class GlassRenderer {
     }
 
     _applyTint() {
-        const dark = isDarkGlass();
-        const light = this._carriesText ? this._lightScheme : !dark && !isDarkStyle();
+        const light = this._carriesText ? this._lightScheme : !isDarkStyle();
         const neutral = light ? [1, 1, 1] : NEUTRAL_DARK;
         let least = FULL_FROST_TINT * glassFrost() ** FROST_TINT_CURVE;
-        if (dark)
-            least = Math.max(least, DARK_GLASS_TINT);
         // Nearly opaque, in the color the surface's text is meant for.
         if (isHighContrast())
             least = Math.max(least, HIGH_CONTRAST_TINT);
         const tint = Math.max(this._baseTint, least);
-        const color = dark || this._baseTint < least ? neutral : this._tintColor ?? [1, 1, 1];
+        const color = this._baseTint < least ? neutral : this._tintColor ?? [1, 1, 1];
         const [r, g, b] = color;
         this.uniforms.set('tint_r', r);
         this.uniforms.set('tint_g', g);

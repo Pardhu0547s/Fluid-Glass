@@ -13,7 +13,6 @@ enable-launcher=false
 enable-menu-glass=true
 enable-quick-settings-animation=true
 enable-quick-settings-glass=true
-glass-dark=false
 glass-frost=0.5
 launcher-blur-radius=0
 launcher-corner-radius=26.0

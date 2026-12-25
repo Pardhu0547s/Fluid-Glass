@@ -33,11 +33,11 @@ print('login/greeterSync.js exportGreeterSnapshot');
 // Every schema given, no earlier snapshot.
 const master = settings(ID), glass = settings(`${ID}.glass`), topbar = settings(`${ID}.topbar`);
 master.set_string('accent-color', 'blue');
-glass.set_boolean('glass-dark', true);  // the default is false
+glass.set_boolean('menu-tiles', true);  // the default is false
 check(exportGreeterSnapshot({masterSettings: master, glassSettings: glass, topbarSettings: topbar}), 'writes the snapshot');
 let snap = read();
 check(snap['accent-color'] === 'blue', 'carries the accent colour');
-check(snap.schemas.glass['glass-dark'] === 'true', 'carries the glass settings');
+check(snap.schemas.glass['menu-tiles'] === 'true', 'carries the glass settings');
 check(!('detected-extra-menus' in snap.schemas.glass), 'leaves out session-only glass keys');
 check(Object.keys(snap.schemas.master).length > 0 && Object.keys(snap.schemas.topbar).length > 0, 'carries the master and top-bar settings');
 check(Object.keys(snap.schemas.interface).length > 0, 'carries the desktop interface settings');
@@ -68,12 +68,12 @@ const fresh = [settings(ID), settings(`${ID}.glass`), settings(`${ID}.topbar`)];
 for (const s of fresh)
     for (const k of s.settings_schema.list_keys())
         s.reset(k);
-check(fresh[0].get_string('accent-color') !== 'blue' && !fresh[1].get_boolean('glass-dark'), 'the login screen starts from defaults');
+check(fresh[0].get_string('accent-color') !== 'blue' && !fresh[1].get_boolean('menu-tiles'), 'the login screen starts from defaults');
 check(!applyGreeterPrefsInGdm({masterSettings: fresh[0]}), 'does nothing outside the login screen');
 check(applyGreeterPrefsInGdm({masterSettings: fresh[0], glassSettings: fresh[1], topbarSettings: fresh[2], allowNonGreeterForTest: true}),
     'applies the snapshot');
 check(fresh[0].get_string('accent-color') === 'blue', 'the accent colour arrives');
-check(fresh[1].get_boolean('glass-dark'), 'Dark Glass (on) arrives');
+check(fresh[1].get_boolean('menu-tiles'), 'Separate Tiles (on) arrives');
 
 print(`\n${failures ? `${failures} failed` : 'all passed'}`);
 System.exit(failures ? 1 : 0);

@@ -1,7 +1,7 @@
 // Desktop look: switches the whole desktop between the Mac look that
 // install.sh sets up (Fluid Glass GTK theme, MacTahoe icons and its GTK4 app
-// styling) and Ubuntu's own look (Yaru), and back. Used by the Fluid Glass
-// menu and the Settings window. Nothing is deleted: the Mac styling for GTK4
+// styling) and the system's own look (Yaru on Ubuntu, Adwaita elsewhere), and
+// back. Used by the Settings window. Nothing is deleted: the Mac styling for GTK4
 // apps is moved aside to ~/.config/fluid-glass-backup/gtk4-mac and moved back.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -71,12 +71,12 @@ function moveItems(fromDir, toDir) {
     return moved;
 }
 
-// 'mac' while the Fluid Glass GTK theme is in use, otherwise 'ubuntu'.
+// 'mac' while the Fluid Glass GTK theme is in use, otherwise 'system'.
 export function getDesktopLook() {
     try {
-        return MAC_GTK.test(iface().get_string('gtk-theme')) ? 'mac' : 'ubuntu';
+        return MAC_GTK.test(iface().get_string('gtk-theme')) ? 'mac' : 'system';
     } catch (_e) {
-        return 'ubuntu';
+        return 'system';
     }
 }
 
@@ -89,7 +89,19 @@ function pickIcon(names) {
     return names.find(n => isIconThemeInstalled(n)) ?? null;
 }
 
-// Switches to 'mac' or 'ubuntu'. Throws an Error with a readable message if
+// The GTK and icon themes this computer came with. Where Fluid Glass was made
+// the default for every user, that is GNOME's own look.
+function systemThemes(settings, dark) {
+    const replaced = MAC_GTK.test(settings.get_default_value('gtk-theme').unpack());
+    const [gtkTheme, iconTheme] = ['gtk-theme', 'icon-theme'].map(key => (replaced
+        ? settings.settings_schema.get_key(key).get_default_value()
+        : settings.get_default_value(key)).unpack());
+    const darkTheme = `${gtkTheme}-dark`;
+    // Yaru has a dark twin; Adwaita follows the dark style by itself.
+    return [dark && gtkTheme.startsWith('Yaru') && findGtkThemeDir(darkTheme) ? darkTheme : gtkTheme, iconTheme];
+}
+
+// Switches to 'mac' or 'system'. Throws an Error with a readable message if
 // it cannot (for example the Mac look was never installed).
 export function setDesktopLook(look) {
     const settings = iface();
@@ -117,8 +129,7 @@ export function setDesktopLook(look) {
             }
         }
     } else {
-        gtkTheme = findGtkThemeDir(dark ? 'Yaru-dark' : 'Yaru') ? (dark ? 'Yaru-dark' : 'Yaru') : 'Adwaita';
-        iconTheme = pickIcon(['Yaru']) ?? 'Adwaita';
+        [gtkTheme, iconTheme] = systemThemes(settings, dark);
         // GTK4 apps: take the Mac styling out of ~/.config/gtk-4.0.
         if (exists(gtk4Dir()))
             moveItems(gtk4Dir(), macBackupDir());

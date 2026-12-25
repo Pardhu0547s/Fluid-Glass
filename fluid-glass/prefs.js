@@ -352,7 +352,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         const page = this._pages.general;
 
         // Desktop look: the whole desktop as macOS (Fluid Glass GTK theme,
-        // MacTahoe icons) or as Ubuntu (Yaru). The glass top bar, dock and
+        // MacTahoe icons) or as the system came. The glass top bar, dock and
         // menus stay either way.
         const groupLook = new Adw.PreferencesGroup({
             title: _('Look'),
@@ -361,11 +361,11 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         const lookRow = new Adw.ComboRow({
             title: _('Desktop Style'),
             subtitle: isMacLookInstalled()
-                ? _('Switch apps and icons between macOS and Ubuntu (reopen apps to see it)')
-                : _('Ubuntu only: run ./install.sh to add the macOS look'),
-            model: Gtk.StringList.new([_('macOS'), _('Ubuntu')]),
+                ? _('Use the macOS look or your system’s own for apps and icons (reopen apps to see it)')
+                : _('System only: run ./install.sh to add the macOS look'),
+            model: Gtk.StringList.new([_('macOS'), _('System')]),
         });
-        const looks = ['mac', 'ubuntu'];
+        const looks = ['mac', 'system'];
         let settingLook = false;
         const showLook = () => {
             settingLook = true;
@@ -472,9 +472,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 value: this.sGlass.get_double('glass-frost'),
                 onChange: v => this.sGlass.set_double('glass-frost', Number(v.toFixed(2))),
             });
-            this._switchRow(groupLook, this.sGlass, 'glass-dark',
-                _('Dark Glass'),
-                _('Dark, frosted glass behind text so it reads on any wallpaper. Off: clear glass'));
             this._switchRow(groupLook, this.sGlass, 'menu-tiles',
                 _('Separate Menu Tiles'),
                 _('Top-bar menus as separate glass tiles. Off: one glass sheet per menu'));

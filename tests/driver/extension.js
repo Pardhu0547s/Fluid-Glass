@@ -612,16 +612,16 @@ async function checkPrefsAndPresets() {
             iface.set_string('gtk-theme', 'Fluid-Glass-Dark');
             await sleep(400);
             const look = await import(`file://${Main.extensionManager.lookup(UUID).path}/theme/desktopLook.js`);
-            look.setDesktopLook('ubuntu');
+            look.setDesktopLook('system');
             await sleep(400);
-            const toUbuntu = /^(Yaru-dark|Adwaita)$/.test(iface.get_string('gtk-theme')) &&
+            const toSystem = look.getDesktopLook() === 'system' && /^(Yaru-dark|Adwaita)$/.test(iface.get_string('gtk-theme')) &&
                 !GLib.file_test(`${cfg}/gtk-4.0/gtk.css`, GLib.FileTest.EXISTS) &&
                 GLib.file_test(`${cfg}/fluid-glass-backup/gtk4-mac/gtk.css`, GLib.FileTest.EXISTS);
             look.setDesktopLook('mac');
             await sleep(400);
             const toMac = iface.get_string('gtk-theme') === 'Fluid-Glass-Dark' &&
                 GLib.file_test(`${cfg}/gtk-4.0/gtk.css`, GLib.FileTest.EXISTS);
-            check(toUbuntu && toMac, `desktop look switches macOS -> Ubuntu -> macOS (ubuntu=${toUbuntu}, mac=${toMac})`);
+            check(toSystem && toMac, `desktop look switches macOS -> system -> macOS (system=${toSystem}, mac=${toMac})`);
             iface.reset('gtk-theme');
             iface.reset('icon-theme');
             iface.reset('color-scheme');
@@ -836,26 +836,24 @@ async function checkFeatures(master) {
         }
     }
 
-    // Dark Glass gives every glass surface, the dock included, a dark tint and
-    // frost while it is on, and takes them away again.
+    // The Liquid Glass slider frosts every glass surface, the dock included,
+    // and clears them again.
     {
         const glassSettings = settingsFor('org.gnome.shell.extensions.fluid-glass.glass');
         const glasses = [...(await import(`file://${Main.extensionManager.lookup(UUID).path}/glass/rendering/glassRegistry.js`)).liveBackdropGlasses];
-        const isDark = g => g.uniformValues.get('tint_strength') >= 0.2 && g.uniformValues.get('tint_r') < 0.2 && g._renderer.blur.radius >= 16;
-        const before = glassSettings.get_boolean('glass-dark');
-        glassSettings.set_boolean('glass-dark', false);
+        const isFrosted = g => g.uniformValues.get('tint_strength') >= 0.8 && g._renderer.blur.radius >= 24;
+        const before = glassSettings.get_double('glass-frost');
+        glassSettings.set_double('glass-frost', 0);
         const was = glasses.map(g => g.uniformValues.get('tint_strength'));
-        glassSettings.set_boolean('glass-dark', true);
-        const light = glasses.filter(g => !isDark(g));
-        glassSettings.set_boolean('glass-dark', false);
+        glassSettings.set_double('glass-frost', 1);
+        const clear = glasses.filter(g => !isFrosted(g));
+        glassSettings.set_double('glass-frost', 0);
         const stuck = glasses.filter((g, i) => g.uniformValues.get('tint_strength') !== was[i]);
-        glassSettings.set_boolean('glass-dark', before);
+        glassSettings.set_double('glass-frost', before);
         const owners = list => list.map(g => g._owner).join(', ');
-        check(glasses.some(g => g._owner === 'dock') && light.length === 0 && stuck.length === 0,
-            `Dark Glass switches every glass (${glasses.length} surfaces)${light.length ? `; not dark: ${owners(light)}` : ''}${stuck.length ? `; still dark: ${owners(stuck)}` : ''}`);
+        check(glasses.some(g => g._owner === 'dock') && clear.length === 0 && stuck.length === 0,
+            `the Liquid Glass slider changes every glass (${glasses.length} surfaces)${clear.length ? `; not frosted: ${owners(clear)}` : ''}${stuck.length ? `; still frosted: ${owners(stuck)}` : ''}`);
         const cc = Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.topbar?.instance?._controlCenter;
-        const tile = cc?._controls?.get?.('dark-glass');
-        check(!cc || Boolean(tile), 'Control Center has a Dark Glass tile');
 
         // Edit Controls: resize, move and remove a tile, then put the
         // layout back the way it was.

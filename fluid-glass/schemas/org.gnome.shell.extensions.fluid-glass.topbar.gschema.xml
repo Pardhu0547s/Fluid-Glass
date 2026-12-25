@@ -100,13 +100,8 @@
       <summary>Text shown when no window is focused (empty = hide)</summary>
     </key>
 
-    <key name="control-center-dark-glass-added" type="b">
-      <default>false</default>
-      <summary>Dark Glass tile added once</summary>
-      <description>Set after the Dark Glass tile has been added to an existing Control Center layout, so removing it later sticks.</description>
-    </key>
     <key name="control-center-controls" type="as">
-      <default>['wifi', 'network', 'media', 'bluetooth', 'airdrop', 'stage-manager', 'screen-mirroring', 'dark-mode', 'dark-glass', 'screenshot', 'focus', 'display', 'sound']</default>
+      <default>['wifi', 'network', 'media', 'bluetooth', 'airdrop', 'stage-manager', 'screen-mirroring', 'dark-mode', 'screenshot', 'focus', 'display', 'sound']</default>
       <summary>Ordered identifiers of the controls shown in the custom Control Center</summary>
       <description>Grid controls are laid out in this order; display, sound and microphone are the sliders below the grid, in their relative order.</description>
     </key>

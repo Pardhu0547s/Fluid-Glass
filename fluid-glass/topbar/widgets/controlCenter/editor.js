@@ -297,27 +297,6 @@ export const EditorMethods = {
         return Boolean(this._settings?.settings_schema?.has_key(key));
     },
 
-    // The glass settings, when they have the Dark Glass switch.
-    _darkGlassSettings() {
-        const glass = this._extension?.getGlassSettings?.() ?? null;
-        return glass?.settings_schema?.has_key('glass-dark') ? glass : null;
-    },
-
-    // Dark Glass was added after people arranged their Control Center: put
-    // the tile next to Dark Mode once (removing it in Edit Controls sticks).
-    _addDarkGlassOnce() {
-        const FLAG = 'control-center-dark-glass-added';
-        if (!this._hasKey(ORDER_KEY) || !this._hasKey(FLAG) || this._settings.get_boolean(FLAG))
-            return;
-        const order = this._settings.get_strv(ORDER_KEY);
-        if (!order.includes('dark-glass')) {
-            const at = order.indexOf('dark-mode');
-            order.splice(at >= 0 ? at + 1 : order.length, 0, 'dark-glass');
-            this._settings.set_strv(ORDER_KEY, order);
-        }
-        this._settings.set_boolean(FLAG, true);
-    },
-
     _controlOrder() {
         let order = this._localOrder ?? [...DEFAULT_ORDER];
         if (this._hasKey(ORDER_KEY))

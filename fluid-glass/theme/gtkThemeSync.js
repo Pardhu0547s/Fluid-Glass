@@ -170,7 +170,7 @@ export class GtkThemeSync {
                         syncGtk4CssVariant(targetGtk);
                     }
                 }
-                // Ubuntu look (Fluid Glass menu / Settings): Yaru follows dark mode too.
+                // Ubuntu's own look: Yaru follows dark mode too.
                 const yaru = gtkTheme.match(/^(Yaru(?:-(?!dark$)[a-z]+)?)(?:-dark)?$/);
                 if (yaru) {
                     const targetGtk = preferDark ? `${yaru[1]}-dark` : yaru[1];

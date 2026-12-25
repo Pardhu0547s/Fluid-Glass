@@ -11,26 +11,26 @@ trap 'rm -rf "${T}"' EXIT
 R="${T}/root"; H="${T}/home"; mkdir -p "${R}" "${H}/.config/fluid-glass"
 fail=0
 ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
-prefs() { printf '{"schemas": {"master": {"glass-preset": "%s"}, "glass": {"glass-dark": "%s"}}}\n' "$1" "$2" > "${H}/.config/fluid-glass/greeter-prefs.json"; }
+prefs() { printf '{"schemas": {"master": {"glass-preset": "%s"}, "glass": {"menu-tiles": "%s"}}}\n' "$1" "$2" > "${H}/.config/fluid-glass/greeter-prefs.json"; }
 
 prefs "'tahoe-crystal'" false
 bash "${SYNC}" --sys-root "${R}" --user-name "$(id -un)" --user-home "${H}" --ext-src "${REPO}/fluid-glass" --auto-sync >/dev/null 2>&1
 KEYS="${R}/etc/dconf/db/gdm.d/99-fluid-glass"
 ok "full sync copies the extension" "[[ -f '${R}/usr/share/gnome-shell/extensions/${UUID}/extension.js' ]]"
-ok "full sync writes the settings" "grep -qx \"glass-preset='tahoe-crystal'\" '${KEYS}' && grep -qx 'glass-dark=false' '${KEYS}'"
+ok "full sync writes the settings" "grep -qx \"glass-preset='tahoe-crystal'\" '${KEYS}' && grep -qx 'menu-tiles=false' '${KEYS}'"
 ok "automatic sync service installed" "grep -q -- '--prefs-only' '${R}/etc/systemd/system/fluid-glass-login-sync.service' && grep -q 'PathChanged=${H}/.config/fluid-glass/greeter-prefs.json' '${R}/etc/systemd/system/fluid-glass-login-sync.path'"
 
 touch "${R}/usr/share/gnome-shell/extensions/${UUID}/marker"
 prefs "'deep-frosted'" true
 bash "${SYNC}" --sys-root "${R}" --user-name "$(id -un)" --user-home "${H}" --prefs-only --prefs-json "${H}/.config/fluid-glass/greeter-prefs.json" >/dev/null 2>&1
-ok "a preset change reaches the login screen" "grep -qx \"glass-preset='deep-frosted'\" '${KEYS}' && grep -qx 'glass-dark=true' '${KEYS}'"
+ok "a preset change reaches the login screen" "grep -qx \"glass-preset='deep-frosted'\" '${KEYS}' && grep -qx 'menu-tiles=true' '${KEYS}'"
 ok "settings-only sync leaves the code alone" "[[ -f '${R}/usr/share/gnome-shell/extensions/${UUID}/marker' ]]"
 
 # A bad value (wrong type) and an unknown key are skipped; the rest still
 # reaches the login screen and dconf can compile it (TD-07 regression).
-printf '{"schemas": {"master": {"glass-preset": "\x27crystal\x27"}, "glass": {"glass-dark": "not-a-bool", "glass-text-blur": "0.4", "no-such-key": "1"}}}\n' > "${H}/.config/fluid-glass/greeter-prefs.json"
+printf '{"schemas": {"master": {"glass-preset": "\x27crystal\x27"}, "glass": {"menu-tiles": "not-a-bool", "glass-text-blur": "0.4", "no-such-key": "1"}}}\n' > "${H}/.config/fluid-glass/greeter-prefs.json"
 bash "${SYNC}" --sys-root "${R}" --user-name "$(id -un)" --user-home "${H}" --prefs-only --prefs-json "${H}/.config/fluid-glass/greeter-prefs.json" >/dev/null 2>"${T}/err"
-ok "a value of the wrong type is skipped" "! grep -q 'glass-dark=not-a-bool' '${KEYS}' && grep -q 'skipping' '${T}/err'"
+ok "a value of the wrong type is skipped" "! grep -q 'menu-tiles=not-a-bool' '${KEYS}' && grep -q 'skipping' '${T}/err'"
 ok "an unknown setting is skipped" "! grep -q 'no-such-key' '${KEYS}'"
 ok "valid values still reach the login screen" "grep -qx 'glass-text-blur=0.4' '${KEYS}'"
 ok "the login screen settings still compile" "dconf compile '${T}/compiled' '${R}/etc/dconf/db/gdm.d'"

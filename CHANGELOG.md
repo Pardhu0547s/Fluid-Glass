@@ -40,7 +40,8 @@ landed on `main`.
   their menu is open, and moving Dock icons no longer lays out the whole shell.
 - The system menu has no icons beside its items, and menus are one sheet
   unless Separate Tiles is on.
-- Dark Glass also darkens surfaces with a strong light tint of their own.
+- Desktop Style offers macOS or System: the look the computer came with,
+  instead of always Ubuntu's.
 - The login screen keeps GDM's own background; notifications follow the clock;
   the top-bar Fluid Glass menu is gone (use Settings or the Control Center).
 - Only GNOME Shell 51 is supported (TD-08).
@@ -52,6 +53,8 @@ landed on `main`.
   is split into named steps; ESLint keeps new functions simple (TD-06).
 
 ### Removed
+- Dark Glass, in Settings and the Control Center. The Liquid Glass slider
+  frosts the glass instead.
 - The Control Center's GNOME style and its Background Glass Card.
 - The desktop Glass Clock with its fonts and helper process.
 - Settings that had no switch anywhere: icon restyling, the second blur

@@ -3,7 +3,6 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 import { getTransformedRect, isActorValid } from './actors.js';
 import { addFrameTicker, crossFadeColorAt, hexToRgb, motionAllowed, removeFrameTicker } from './animation.js';
-import { isDarkGlass } from './appearance.js';
 import { coveredBy, ownBackgroundLuminance, readBackdropCopy, readStage } from './backdropSampling.js';
 import { DARK_TEXT, LIGHT_TEXT, meanLuminance, throughGlass, wantsDarkText, weightedMean } from './luminance.js';
 import { subscribeSceneEvents } from './sceneEvents.js';
@@ -350,7 +349,7 @@ export class AdaptiveText {
 
     async _decide() {
         const glasses = this._liveGlasses();
-        if (!this._settings.get_boolean(this._keys.enable) || (isDarkGlass() && glasses.some(glass => glass.carriesText)))
+        if (!this._settings.get_boolean(this._keys.enable))
             return false;
         const rects = this._rects().filter(rect => rect?.width >= 1 && rect.height >= 1);
         if (rects.length === 0) {

@@ -2,11 +2,11 @@ import Gio from 'gi://Gio';
 import { reportError } from '../core/log.js';
 
 // What every glass surface follows: the Liquid Glass slider (`glass-frost`),
-// Dark Glass (`glass-dark`), the system's dark style and its high contrast.
+// the system's dark style and its high contrast.
 
 const listeners = new Set();
 let glassSettings = null;
-let glassIds = [];
+let glassId = 0;
 let a11y = null;
 let a11yId = 0;
 let desktop = null;
@@ -23,8 +23,8 @@ function emit() {
 }
 
 function attach() {
-    if (glassSettings && glassIds.length === 0)
-        glassIds = ['glass-dark', 'glass-frost'].map(key => glassSettings.connect(`changed::${key}`, emit));
+    if (glassSettings && !glassId)
+        glassId = glassSettings.connect('changed::glass-frost', emit);
     if (!a11y) {
         a11y = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
         a11yId = a11y.connect('changed::high-contrast', emit);
@@ -34,8 +34,9 @@ function attach() {
 }
 
 function detach() {
-    glassIds.forEach(id => glassSettings.disconnect(id));
-    glassIds = [];
+    if (glassId)
+        glassSettings.disconnect(glassId);
+    glassId = 0;
     a11y?.disconnect(a11yId);
     a11y = null;
     desktop?.disconnect(desktopId);
@@ -62,10 +63,6 @@ export function subscribeAppearance(listener) {
         if (listeners.size === 0)
             detach();
     };
-}
-
-export function isDarkGlass() {
-    return glassSettings?.get_boolean('glass-dark') ?? false;
 }
 
 // How frosted all glass is: 0 = clear, 1 = nearly solid.

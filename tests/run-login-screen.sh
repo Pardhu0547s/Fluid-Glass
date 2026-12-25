@@ -24,7 +24,7 @@ cp -r "${REPO}/fluid-glass" "${EXT}/${UUID}"
 glib-compile-schemas "${EXT}/${UUID}/schemas"
 cp -r "${REPO}/tests/login-driver" "${EXT}/${DRIVER}"
 mkdir -p "${XDG_CONFIG_HOME}/fluid-glass"
-printf '{"schemas": {"glass": {"glass-dark": "false", "menu-tint-strength": "0.27"}}}\n' > "${XDG_CONFIG_HOME}/fluid-glass/greeter-prefs.json"
+printf '{"schemas": {"glass": {"menu-tiles": "true", "menu-tint-strength": "0.27"}}}\n' > "${XDG_CONFIG_HOME}/fluid-glass/greeter-prefs.json"
 
 LOG="${SANDBOX}/shell.log"
 dbus-run-session -- bash -c "

@@ -459,11 +459,6 @@
       <summary>Separate menu tiles</summary>
       <description>Top-bar menus (Wi-Fi, Bluetooth, app icons and the others) are drawn as separate glass tiles, one per group of rows, like the Control Center. Off: each menu is one merged glass sheet.</description>
     </key>
-    <key name="glass-dark" type="b">
-      <default>false</default>
-      <summary>Dark glass</summary>
-      <description>Glass that carries text (menus, panels, dialogs, notifications, the login and lock screens) gets a dark, frosted backing that keeps text readable on any wallpaper. Off: the glass looks exactly as the preset and sliders set it, for example fully clear.</description>
-    </key>
     <key name="glass-text-blur" type="d">
       <range min="0.0" max="1.0"/>
       <default>0.5</default>

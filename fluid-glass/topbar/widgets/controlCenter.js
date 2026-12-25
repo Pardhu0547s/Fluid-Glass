@@ -140,7 +140,6 @@ export const ControlCenter = GObject.registerClass({
         } catch (_e) {
             this._settings = null;
         }
-        this._addDarkGlassOnce();
 
         this._buildPopup();
 
@@ -191,9 +190,6 @@ export const ControlCenter = GObject.registerClass({
         }
         for (const s of [this._iface, this._notif, this._color].filter(Boolean))
             this._gsettingsIds.push([s, s.connect('changed', () => this._requestSync())]);
-        const glassSettings = this._darkGlassSettings();
-        if (glassSettings)
-            this._gsettingsIds.push([glassSettings, glassSettings.connect('changed::glass-dark', () => this._requestSync())]);
         const appSystem = Shell.AppSystem.get_default();
         this._serviceIds.push([appSystem,
             appSystem.connect('installed-changed', () => this._requestSync())]);
@@ -279,10 +275,6 @@ export const ControlCenter = GObject.registerClass({
                     reportError('topbar/widgets/controlCenter.js _buildPopup', e);
                 }
             });
-        this._darkGlassTile = this._tile(
-            this._tahoeIcon('tahoe-dark-glass-symbolic.svg', 'weather-clear-night-symbolic'),
-            _('Dark Glass'),
-            () => this._darkGlassSettings()?.set_boolean('glass-dark', this._darkGlassTile.checked));
         const screenshot = this._tile(
             this._tahoeIcon('tahoe-screenshot-symbolic.svg', 'screenshot-selection-symbolic'),
             _('Screenshot'), () => {
@@ -360,7 +352,6 @@ export const ControlCenter = GObject.registerClass({
             ['stage-manager', stageManager, _('Stage Manager'), wide],
             ['screen-mirroring', mirroring, _('Screen Mirroring'), wide],
             ['dark-mode', this._darkTile, _('Dark Mode'), wide],
-            ['dark-glass', this._darkGlassTile, _('Dark Glass'), wide],
             ['screenshot', screenshot, _('Screenshot'), wide],
             ['focus', this._focusTile, _('Focus'), wide],
             ['airplane', this._airplaneTile, shellText('Airplane Mode'), wide],
@@ -697,9 +688,6 @@ export const ControlCenter = GObject.registerClass({
 
             const dark = this._iface.get_string('color-scheme') === 'prefer-dark';
             this._setTile('dark-mode', true, dark, '');
-            const glassSettings = this._darkGlassSettings();
-            this._setTile('dark-glass', Boolean(glassSettings),
-                glassSettings?.get_boolean('glass-dark') ?? false, '');
             const dnd = !this._notif.get_boolean('show-banners');
             this._setTile('focus', notGreeter, dnd, dnd ? _('On') : '');
 
