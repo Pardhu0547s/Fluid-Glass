@@ -14,6 +14,7 @@ import {Launcher} from './surfaces/launcherManager.js';
 import {IconStyler} from './iconStyle/iconStyler.js';
 import {AppGridManager} from './surfaces/appGridManager.js';
 import {LaunchWindow} from './surfaces/launchWindowManager.js';
+import {cancelWaitingReads} from './backdropSampling.js';
 import {trackViewPaints, untrackViewPaints} from './rendering/backdropGlass.js';
 import {clearShaderSources} from './rendering/pipelines.js';
 import {TextBlurMonitor} from './textBlurMonitor.js';
@@ -131,6 +132,7 @@ export class GlassEngine {
         this._osdManager?.cleanup();
         this._osdManager = null;
 
+        cancelWaitingReads();
         untrackViewPaints();
         clearShaderSources();
     }

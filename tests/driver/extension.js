@@ -9,6 +9,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {runSmoothness} from './smoothness.js';
 import {runContrast} from './contrast.js';
 
 const UUID = 'fluid-glass@pardhu0547s.github.io';
@@ -463,6 +464,18 @@ async function runAudit() {
             check(Boolean(sc) && axes === (F.SCROLL_VERTICAL | F.SCROLL_HORIZONTAL) &&
                 down === before + 1 && afterFinger === down && lw._currentPage === before,
             `mouse wheel turns the Applications pages, touchpad left to swipes (axes ${axes}, ${before} -> ${down} -> ${afterFinger} -> ${lw._currentPage} of ${nPages})`);
+            // Only the page on screen is built when the window opens. Going to
+            // another shows its apps at once; the rest follow by themselves.
+            lw._rebuildGrid();
+            const built = () => lw._pages.map(page => page.box.get_n_children() > 0);
+            const atOpen = built();
+            lw._goToPage(nPages - 1);
+            const atTurn = built();
+            await sleep(300 * nPages);
+            check(atOpen.filter(Boolean).length === 1 && atOpen[before] && atTurn[nPages - 1] &&
+                built().every(Boolean) && lw._tiles.every((tile, i) => tile?.index === i) &&
+                Object.keys(lw._tiles).length === lw._currentAppsList.length,
+            `Applications pages are built when needed (${atOpen.filter(Boolean).length} at first, then ${built().filter(Boolean).length} of ${nPages})`);
         } else {
             log('INFO', `mouse wheel paging not checked: ${nPages} page(s)`);
         }
@@ -1256,6 +1269,10 @@ async function runSuite() {
 
     const extension = Main.extensionManager.lookup(UUID);
     check(CONTROL || extension?.stateObj, `Fluid Glass loads${extension?.error ? `: ${extension.error}` : ''}`);
+    if (PART === 'smooth') {
+        await runSmoothness({extension, log, check, sleep});
+        return;
+    }
     if (PART === 'contrast') {
         await runContrast({extension, topbar: settingsFor(SCHEMAS[1]), log, check, sleep, screenshot});
         return;

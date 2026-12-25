@@ -65,8 +65,8 @@ text on light glass.
    where one menu covers both a black and a white area.
 
 `textBlurMonitor.js` frosts a surface while text shows through it. The top bar
-has no glass by default; `topbar/theme.js` puts a faint backing behind it only
-when the wallpaper leaves no readable text color. Glass without text (dock,
+has no glass: `topbar/theme.js` gives each of its sections light or dark text,
+whichever reads better on the wallpaper. Glass without text (dock,
 icons, desktop clock) passes `carriesText: false` and stays clear.
 
 ## Where to put a change

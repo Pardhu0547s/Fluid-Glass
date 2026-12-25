@@ -1,6 +1,7 @@
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import Meta from 'gi://Meta';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { isActorValid } from './actors.js';
 import { reportFrameLoopError } from '../core/log.js';
 
@@ -33,6 +34,20 @@ export function crossFadeColorAt(start, startAlpha, target, targetAlpha, progres
     const local = (p - 0.5) / 0.5;
     const e = 1 - (1 - local) * (1 - local);
     return { r: target.r, g: target.g, b: target.b, a: targetAlpha * e };
+}
+
+let _movingUntilUs = 0;
+
+// Something is moving on screen for the next `ms`.
+export function noteMotion(ms) {
+    _movingUntilUs = Math.max(_movingUntilUs, GLib.get_monotonic_time() + ms * 1000);
+}
+
+// Whether a surface is opening, closing or sliding. Work that can wait (reading
+// the screen back, building what is not shown yet) waits for this to end, as it
+// would drop frames.
+export function isShellMoving() {
+    return Main.overview.animationInProgress || GLib.get_monotonic_time() < _movingUntilUs;
 }
 
 export const SAME_FRAME_WINDOW_US = 4000;
@@ -157,7 +172,9 @@ export function normalizeAnimationIntervalMs(v) {
     return Math.min(Math.round(v), MAX_INTERVAL_MS);
 }
 
-export const MAX_STEP_S = 0.066;
+// The longest step a spring takes at once: after a frame that came late, the
+// motion goes on from where it was instead of jumping ahead.
+const MAX_STEP_S = 0.034;
 const SUB_STEP_S = 0.002;
 
 export class Spring {
@@ -327,6 +344,9 @@ const CLOSE_SPEED = 15.0;
 const CLOSED_BELOW = 0.005;
 const OPEN_SNAP_DISTANCE = 0.002;
 const OPEN_SNAP_VELOCITY = 0.03;
+// Closer to the end than this, the eye no longer sees the movement.
+const VISIBLE_DISTANCE = 0.05;
+const MOTION_HOLD_MS = 60;
 
 function clampOpacity(v) {
     return Math.min(255, Math.max(0, v));
@@ -352,6 +372,8 @@ function stepOpening(scale, elapsedMs) {
 export function stepMenuSpring(scale, elapsedMs) {
     const closing = scale.target === 0;
     const { s, stopped } = closing ? stepClosing(scale, elapsedMs) : stepOpening(scale, elapsedMs);
+    if (!stopped && Math.abs(scale.target - s) > VISIBLE_DISTANCE)
+        noteMotion(MOTION_HOLD_MS);
     if (closing)
         return { closing, stopped, scale: Math.max(0.001, s), opacity: clampOpacity((s - 0.3) / 0.7 * 255) };
     return { closing, stopped, scale: 0.2 + s * 0.8, opacity: clampOpacity((s / 0.3) * 255) };

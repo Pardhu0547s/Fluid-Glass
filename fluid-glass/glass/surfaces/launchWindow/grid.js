@@ -8,16 +8,23 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SwipeTracker from 'resource:///org/gnome/shell/ui/swipeTracker.js';
 import { verticalBoxParams } from '../../shellVersion.js';
+import { isShellMoving, noteMotion } from '../../animation.js';
 import { reportError } from '../../../core/log.js';
 
 const PAGE_EASE_MS = 240;
+// Pause between building one hidden page and the next.
+const FILL_PAGE_MS = 200;
 
 export const GridMethods = {
 
     _createStyledAppIcon(app, iconSize) {
         return app.create_icon_texture(iconSize);
     },
-    _destroyPageSwipeTracker() {
+    _leavePages() {
+        if (this._fillId)
+            GLib.Source.remove(this._fillId);
+        this._fillId = 0;
+        this._pages = [];
         if (this._pageSwipeTracker) {
             try {
                 this._pageSwipeTracker.destroy();
@@ -31,7 +38,7 @@ export const GridMethods = {
         if (!this._bodyBin || !this._geom)
             return;
 
-        this._destroyPageSwipeTracker();
+        this._leavePages();
         this._bodyBin.destroy_all_children();
         this._tiles = [];
         this._pageDots = [];
@@ -132,6 +139,7 @@ export const GridMethods = {
 
         const cfgRows = this._settings.get_int('launchwindow-rows');
         const rows = cfgRows > 0 ? cfgRows : (monLogicalH <= 740 ? 3 : 4);
+        this._rows = rows;
 
         const colGap = 10;
         const rowGap = isPageMode ? 12 : 16;
@@ -230,9 +238,14 @@ export const GridMethods = {
             y_align: Clutter.ActorAlign.START,
         });
 
+        this._tiles.length = apps.length;
         for (let p = 0; p < nPages; p++) {
-            pagesRow.add_child(this._createPage(p, apps, m, pageLogicalW, pageLogicalH));
+            const box = this._createPage(m, pageLogicalW, pageLogicalH);
+            pagesRow.add_child(box);
+            this._pages.push({ box, fill: () => this._addPageTiles(box, p, apps, m) });
         }
+        this._fillPage(this._currentPage);
+        this._fillHiddenPages();
 
         pageScroll.set_child(pagesRow);
         pageScroll._pageStageW = pageStageW;
@@ -280,15 +293,40 @@ export const GridMethods = {
         });
     },
 
-    _createPage(p, apps, { cols, rows, colGap, rowGap, cellW, cellH, iconSize, gridPadX }, pageLogicalW, pageLogicalH) {
-        const perPage = Math.max(1, cols * rows);
-        const pageRowsBox = new St.BoxLayout({
+    _createPage({ rowGap }, pageLogicalW, pageLogicalH) {
+        return new St.BoxLayout({
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.START,
             style: `width: ${pageLogicalW}px; height: ${Math.max(120, pageLogicalH - 14)}px; padding: 14px 0 0 0; spacing: ${rowGap}px;`,
             ...verticalBoxParams(),
         });
+    },
 
+    // Builds a page's tiles, once.
+    _fillPage(p) {
+        const page = this._pages[p];
+        const fill = page?.fill;
+        if (!fill)
+            return;
+        page.fill = null;
+        fill();
+    },
+
+    // Builds the pages that are not on screen one at a time while nothing
+    // moves, so the window opens without waiting for them.
+    _fillHiddenPages() {
+        this._fillId = GLib.timeout_add(GLib.PRIORITY_LOW, FILL_PAGE_MS, () => {
+            if (this._opening && !this._opening.running && !isShellMoving())
+                this._fillPage(this._pages.findIndex(page => page.fill));
+            if (this._pages.some(page => page.fill))
+                return GLib.SOURCE_CONTINUE;
+            this._fillId = 0;
+            return GLib.SOURCE_REMOVE;
+        });
+    },
+
+    _addPageTiles(pageRowsBox, p, apps, { cols, rows, colGap, cellW, cellH, iconSize, gridPadX }) {
+        const perPage = Math.max(1, cols * rows);
         const startIdx = p * perPage;
         const pageApps = apps.slice(startIdx, startIdx + perPage);
         const pageRowCount = Math.ceil(pageApps.length / cols);
@@ -308,12 +346,10 @@ export const GridMethods = {
                 const app = pageApps[localIdx];
                 const tile = this._createAppTile(app, globalIdx, iconSize, cellW, cellH, apps);
                 rowBox.add_child(tile);
-                this._tiles.push({ actor: tile, rowActor: rowBox, app, page: p, index: globalIdx });
+                this._tiles[globalIdx] = { actor: tile, rowActor: rowBox, app, page: p, index: globalIdx };
             }
             pageRowsBox.add_child(rowBox);
         }
-
-        return pageRowsBox;
     },
 
     // Touchpad swipes between pages.
@@ -332,6 +368,8 @@ export const GridMethods = {
         hTracker.connect('begin', tracker => {
             const hadj = pageScroll.hadjustment;
             hadj?.remove_transition?.('value');
+            this._fillPage(this._currentPage - 1);
+            this._fillPage(this._currentPage + 1);
             const pW = resolveStride();
             const rawProg = hadj ? (hadj.value / pW) : this._currentPage;
             const curProg = Math.max(0, Math.min(nPages - 1, rawProg));
@@ -340,6 +378,7 @@ export const GridMethods = {
         hTracker.connect('update', (_tracker, progress) => {
             const hadj = pageScroll.hadjustment;
             const pW = resolveStride();
+            noteMotion(PAGE_EASE_MS);
             if (hadj)
                 hadj.value = Math.max(0, Math.min(nPages - 1, progress)) * pW;
         });
@@ -399,6 +438,7 @@ export const GridMethods = {
             return;
         const clamped = Math.max(0, Math.min(pageIndex, this._nPages - 1));
         this._currentPage = clamped;
+        this._fillPage(clamped);
         const hadj = this._pageScroll.hadjustment;
         const pageW = (hadj && hadj.page_size > 1)
             ? hadj.page_size
@@ -407,6 +447,7 @@ export const GridMethods = {
         if (hadj) {
             hadj.remove_transition?.('value');
             if (animate && Math.abs(hadj.value - targetVal) > 0.5) {
+                noteMotion(customDuration);
                 hadj.ease(targetVal, {
                     duration: customDuration,
                     mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
@@ -612,6 +653,8 @@ export const GridMethods = {
         if (this._selectedIndex >= 0 && this._tiles[this._selectedIndex])
             this._tiles[this._selectedIndex].actor.remove_style_class_name('lw-app-tile-selected');
 
+        if (!this._tiles[clamped])
+            this._fillPage(Math.floor(clamped / (this._cols * this._rows)));
         this._selectedIndex = clamped;
         const entry = this._tiles[clamped];
         entry.actor.add_style_class_name('lw-app-tile-selected');

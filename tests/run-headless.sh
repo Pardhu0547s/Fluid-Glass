@@ -5,6 +5,8 @@
 #   tests/run-headless.sh [seconds]          (default: 60)
 #   FG_TEST_PART=stress|ui tests/run-headless.sh  half the suite (its log is
 #                                            last-run-<part>.log)
+#   FG_TEST_PART=smooth tests/run-headless.sh  time the frames of every
+#                                            animation (needs an idle machine)
 #   FG_TEST_CONTROL=1 tests/run-headless.sh  same suite without Fluid Glass,
 #                                            to see the shell's own noise
 #

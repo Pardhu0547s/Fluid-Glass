@@ -25,7 +25,6 @@ const ICON_SIZE = 32;
 const SEARCH_DELAY_MS = 120;
 const SETTLE_MS = 400;
 const SHADOW_MARGIN = 60;
-const FADE_MS = 150;
 const SHAPE_MS = 220;
 const TICK_MS = 50;
 const HINT_OPACITY = 178;
@@ -225,7 +224,6 @@ export class Launcher {
             errorTag: 'Launcher',
             step: () => this._sync(),
         });
-        root.ease({ opacity: 255, duration: FADE_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD });
         this._text.start();
     }
 
@@ -336,7 +334,7 @@ export class Launcher {
         if (!this._shapeStarted) {
             this._shapeStarted = true;
             this._shape.start(rest, rest, now);
-            this._opening = new OpeningSpring(panel, now);
+            this._opening = new OpeningSpring(root, panel, now);
         }
         let x, y, gw, gh;
         if (this._opening.running) {
@@ -354,6 +352,7 @@ export class Launcher {
         glass.set_position(0, 0);
         glass.set_size(root.width, root.height);
         glass.setResolution(root.width, root.height);
+        glass.setRestGeometry(this._opening?.running ? [rest[0] - p, rest[1] - p, w + p * 2, h + p * 2] : null);
         glass.setGlassGeometry(x - p, y - p, gw + p * 2, gh + p * 2);
         // While the panel itself is scaling, it shows whole; otherwise it is
         // clipped to the glass shape (which springs when results change).

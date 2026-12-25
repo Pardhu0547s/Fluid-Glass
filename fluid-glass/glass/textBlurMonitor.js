@@ -2,7 +2,8 @@ import GLib from 'gi://GLib';
 import { liveBackdropGlasses } from './rendering/glassRegistry.js';
 import { readBackdropCopy } from './backdropSampling.js';
 import { getTransformedRect, isActorValid } from './actors.js';
-import { textFraction } from './textDetect.js';
+import { isShellMoving } from './animation.js';
+import { scanForText } from './textDetect.js';
 import { log } from '../core/log.js';
 
 // Blur text that shows through the glass.
@@ -16,9 +17,12 @@ import { log } from '../core/log.js';
 // The detector itself is in textDetect.js.
 
 const TICK_MS = 400;
-// Image pixels to examine per tick: ~240k px is about 5 ms of CPU, so the
-// check never makes the shell stutter. A large menu is ~200k px, a tile ~25k.
+// While something moves, the check waits and looks again this soon.
+const MOVING_RETRY_MS = 50;
+// Image pixels to read per tick. A large menu is ~200k px, a tile ~25k.
 const PIXEL_BUDGET_PER_TICK = 240000;
+// Looking for text in a picture works in slices this long, between frames.
+const SLICE_US = 2000;
 const READ_MAX_EDGE = 640;
 const ON_FRACTION = 0.03;
 const OFF_FRACTION = 0.012;
@@ -44,6 +48,7 @@ export class TextBlurMonitor {
         this._state = new WeakMap();
         this._boosted = new Set();
         this._cursor = 0;
+        this._scans = new Set();
         this._settingId = 0;
     }
 
@@ -60,6 +65,8 @@ export class TextBlurMonitor {
             this._settingId = 0;
         }
         this._stopTimer();
+        this._scans.forEach(id => GLib.Source.remove(id));
+        this._scans.clear();
         this._clearAll();
         this._settings = null;
     }
@@ -79,18 +86,24 @@ export class TextBlurMonitor {
 
     _sync() {
         if (this._strength() > 0) {
-            if (!this._timerId) {
-                this._timerId = GLib.timeout_add(GLib.PRIORITY_LOW, TICK_MS, () => {
-                    this._tick();
-                    return GLib.SOURCE_CONTINUE;
-                });
-            }
+            if (!this._timerId)
+                this._schedule(TICK_MS);
             for (const glass of this._boosted)
                 this._apply(glass, true);
         } else {
             this._stopTimer();
             this._clearAll();
         }
+    }
+
+    _schedule(ms) {
+        this._timerId = GLib.timeout_add(GLib.PRIORITY_LOW, ms, () => {
+            const moving = isShellMoving();
+            if (!moving)
+                this._tick();
+            this._schedule(moving ? MOVING_RETRY_MS : TICK_MS);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _stopTimer() {
@@ -156,14 +169,12 @@ export class TextBlurMonitor {
     _stateOf(glass) {
         let st = this._state.get(glass);
         if (!st) {
-            st = { busy: false, fresh: true };
+            st = { busy: false, fresh: true, serial: 0 };
             this._state.set(glass, st);
         }
         return st;
     }
 
-    // Starts one read of the backdrop behind `glass`; returns the image pixels
-    // it will examine (0 when nothing was read).
     // A debug line (with "output-logs" on) at most every 2 s per surface.
     _debug(glass, st, msg) {
         const now = GLib.get_monotonic_time();
@@ -173,6 +184,30 @@ export class TextBlurMonitor {
         log.debug(`[text blur] ${glass._owner ?? 'glass'}: ${msg}`);
     }
 
+    // Resolves to the share of `shot` that looks like text. The glass actor can
+    // be far bigger than the copy behind it (a full-screen actor drawing one
+    // menu), so this takes the scale the copy was read at.
+    _findText(shot) {
+        const scan = scanForText(shot, shot.scale);
+        return new Promise(resolve => {
+            const id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                const end = GLib.get_monotonic_time() + SLICE_US;
+                let row;
+                do
+                    row = scan.next();
+                while (!row.done && GLib.get_monotonic_time() < end);
+                if (!row.done)
+                    return GLib.SOURCE_CONTINUE;
+                this._scans.delete(id);
+                resolve(row.value);
+                return GLib.SOURCE_REMOVE;
+            });
+            this._scans.add(id);
+        });
+    }
+
+    // Starts one read of the backdrop behind `glass`; returns the image pixels
+    // it will examine (0 when nothing was read).
     _check(glass) {
         const st = this._stateOf(glass);
         if (st.busy)
@@ -184,6 +219,9 @@ export class TextBlurMonitor {
             this._debug(glass, st, 'no backdrop copy yet');
             return 0;
         }
+        // Nothing behind it was drawn since the last look.
+        if (!st.fresh && copy.serial === st.serial)
+            return 0;
         const [x, y, w, h] = getTransformedRect(glass);
         if (w < MIN_SIDE_PX || h < MIN_SIDE_PX) {
             stats.tooSmall++;
@@ -197,36 +235,42 @@ export class TextBlurMonitor {
             return 0;
         const k = Math.min(1, READ_MAX_EDGE / Math.max(aw, ah));
         st.fresh = false;
+        st.serial = copy.serial;
         st.busy = true;
-        readBackdropCopy(copy, rect, READ_MAX_EDGE).then(shot => {
-            st.busy = false;
-            if (!shot) {
-                this._debug(glass, st, `reading the backdrop failed (copy ${copy.rect.map(Math.round)}, texture ${copy.texture?.get_width?.()}x${copy.texture?.get_height?.()})`);
-                return;
-            }
-            if (!this._timerId || !isActorValid(glass))
-                return;
-            // The glass actor can be far bigger than the copy behind it (a
-            // full-screen actor drawing one menu), so take the scale the copy
-            // was read at, not one worked out from the actor's size.
-            const fraction = textFraction(shot, shot.scale ?? 1);
-            stats.reads++;
-            stats.fraction = fraction;
-            this._debug(glass, st, `text ${(fraction * 100).toFixed(1)}% of ${shot.width}x${shot.height} px (on above ${ON_FRACTION * 100}%), floor ${this._boosted.has(glass) ? 'on' : 'off'}`);
-            const was = this._boosted.has(glass);
-            const now = was ? fraction > OFF_FRACTION : fraction > ON_FRACTION;
-            if (now === was)
-                return;
-            if (now)
-                this._boosted.add(glass);
-            else
-                this._boosted.delete(glass);
-            stats.boosted = now;
-            this._apply(glass, now);
-        }).catch(e => {
-            st.busy = false;
+        this._look(glass, st, copy, rect).catch(e => {
+            st.serial = 0;
             this._debug(glass, st, `reading the backdrop threw: ${e}`);
+        }).finally(() => {
+            st.busy = false;
         });
         return Math.max(1, Math.round(aw * k) * Math.round(ah * k));
+    }
+
+    async _look(glass, st, copy, rect) {
+        const shot = await readBackdropCopy(copy, rect, READ_MAX_EDGE);
+        if (!shot) {
+            st.serial = 0;
+            this._debug(glass, st, `reading the backdrop failed (copy ${copy.rect.map(Math.round)}, texture ${copy.texture?.get_width?.()}x${copy.texture?.get_height?.()})`);
+            return;
+        }
+        if (!this._timerId)
+            return;
+        const fraction = await this._findText(shot);
+        if (!this._timerId || !isActorValid(glass))
+            return;
+        const stats = statsOf(glass);
+        stats.reads++;
+        stats.fraction = fraction;
+        this._debug(glass, st, `text ${(fraction * 100).toFixed(1)}% of ${shot.width}x${shot.height} px (on above ${ON_FRACTION * 100}%), floor ${this._boosted.has(glass) ? 'on' : 'off'}`);
+        const was = this._boosted.has(glass);
+        const now = was ? fraction > OFF_FRACTION : fraction > ON_FRACTION;
+        if (now === was)
+            return;
+        if (now)
+            this._boosted.add(glass);
+        else
+            this._boosted.delete(glass);
+        stats.boosted = now;
+        this._apply(glass, now);
     }
 }

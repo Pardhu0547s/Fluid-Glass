@@ -445,7 +445,7 @@ export const ToggleBackdropGlass = safeRegisterClass(paintNodeWithContext(class 
         const copy = this.reader?.copier?.lastCopy;
         if (!copy?.rect || copy.serial <= this._serialAtMap)
             return null;
-        return { texture: copy.texture, rect: copy.rect };
+        return { texture: copy.texture, rect: copy.rect, serial: copy.serial };
     }
 
     vfunc_unmap() {

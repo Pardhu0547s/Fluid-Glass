@@ -194,6 +194,9 @@ export class MenuGlass {
         const pad = this._glassExpand + SHADER_PADDING;
         const monitor = this._getMenuMonitorGeometry();
         const monitorX = monitor?.x ?? 0, monitorY = monitor?.y ?? 0;
+        const rest = this._tickId ? this._menuBodyRect() : null;
+        this.glass.setRestGeometry(rest && [rest[0] - monitorX - SHADER_PADDING, rest[1] - monitorY - SHADER_PADDING,
+            rest[2] + SHADER_PADDING * 2, rest[3] + SHADER_PADDING * 2]);
         if (Number.isFinite(x) && Number.isFinite(y))
             this._applyGlassBounds(this.glass, x - pad, y - pad, w + pad * 2, h + pad * 2, monitorX, monitorY,
                 Math.max(1, monitor?.width ?? 1), Math.max(1, monitor?.height ?? 1));

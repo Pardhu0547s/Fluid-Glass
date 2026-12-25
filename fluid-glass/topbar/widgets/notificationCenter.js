@@ -22,7 +22,7 @@ import {
 } from './ncWidgets.js';
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {AdaptiveText, ClassPainter, restingRect} from '../../glass/adaptiveText.js';
-import {motionAllowed} from '../../glass/animation.js';
+import {motionAllowed, noteMotion} from '../../glass/animation.js';
 import { log, reportError } from '../../core/log.js';
 
 const COLUMN_WIDTH = 345;
@@ -1081,6 +1081,7 @@ export class FluidGlassNotificationCenter {
             this.close(false);
             return;
         }
+        noteMotion(OPEN_DURATION_MS);
         this._column.ease({
             opacity: 255,
             translation_x: 0,
@@ -1141,6 +1142,7 @@ export class FluidGlassNotificationCenter {
         }
 
         this._root.reactive = false;
+        noteMotion(CLOSE_DURATION_MS);
         this._column.ease({
             opacity: 0,
             translation_x: 28,

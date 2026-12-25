@@ -226,6 +226,8 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
 
     setGlassGeometry(x, y, w, h) { this._renderer.setGlassGeometry(x, y, w, h); }
 
+    setRestGeometry(rect) { this._renderer.geometry.restRect = rect; }
+
     setMultiRegionMode(enabled) { this._renderer.setMultiRegionMode(enabled); }
 
     setShapeTexture(texture, range, band) {
@@ -287,7 +289,7 @@ export const BackdropGlass = safeRegisterClass(paintNodeWithContext(class Backdr
         const copy = this._copier.lastCopy;
         if (!copy?.rect || copy.serial <= this._serialAtMap)
             return null;
-        return { texture: copy.texture, rect: copy.rect };
+        return { texture: copy.texture, rect: copy.rect, serial: copy.serial };
     }
 
     _onShadersLoaded() {

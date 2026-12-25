@@ -50,33 +50,36 @@ function rowScore(l) {
         smoothstep(2.5, 4.0, Math.max(nearHi, nearLo));
 }
 
+// Points to look at in one picture: enough to tell, whatever its size.
+const MAX_POINTS = 24000;
+
 // Share of sample points in `shot` that look like text (0..1). `scale` is
-// shot pixels per screen pixel, so the taps stay ~3 screen px apart.
-export function textFraction(shot, scale = 1) {
-    const { data, width, height, stride, channels } = shot;
-    if (!data || width < 8 || height < 4)
-        return 0;
+// shot pixels per screen pixel, so the taps stay ~3 screen px apart. Pauses
+// after each row, so that a caller can spread the work over several frames.
+export function* scanForText({ data, width, height, stride, channels }, scale = 1) {
     const sp = Math.max(1, 3 * scale);
     const reach = 3.5 * sp;
     const x0 = Math.ceil(reach), x1 = Math.floor(width - 1 - reach);
-    if (x1 <= x0)
+    if (!data || width < 8 || height < 4 || x1 <= x0)
         return 0;
     const stepX = Math.max(1, Math.round(2 * scale));
-    const stepY = Math.max(1, Math.round(3 * scale));
+    const perRow = Math.floor((x1 - x0) / stepX) + 1;
+    const stepY = Math.max(1, Math.round(3 * scale), Math.ceil(height * perRow / MAX_POINTS));
+    const taps = Array.from({ length: 8 }, (_, i) => (i - 3.5) * sp);
+    const levels = new Float32Array(width);
     const l = new Float32Array(8);
     let hits = 0, total = 0;
     for (let y = 0; y < height; y += stepY) {
-        const row = y * stride;
+        for (let x = 0, o = y * stride; x < width; x++, o += channels)
+            levels[x] = (0.2126 * data[o] + 0.7152 * data[o + 1] + 0.0722 * data[o + 2]) / 255;
         for (let x = x0; x <= x1; x += stepX) {
-            for (let i = 0; i < 8; i++) {
-                const px = Math.round(x + (i - 3.5) * sp);
-                const o = row + px * channels;
-                l[i] = (0.2126 * data[o] + 0.7152 * data[o + 1] + 0.0722 * data[o + 2]) / 255;
-            }
+            for (let i = 0; i < 8; i++)
+                l[i] = levels[Math.round(x + taps[i])];
             total++;
             if (rowScore(l) > 0.5)
                 hits++;
         }
+        yield;
     }
-    return total > 0 ? hits / total : 0;
+    return hits / total;
 }

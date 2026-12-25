@@ -26,7 +26,6 @@ import { OpeningSpring } from './openingSpring.js';
 const SHADOW_MARGIN = 60;
 const CORNER_RADIUS = 28.0;
 const SHAPE_MS = 180;
-const OPEN_FADE_MS = 170;
 const CLOSE_FADE_MS = 130;
 const TICK_MS = 45;
 
@@ -79,6 +78,8 @@ export class LaunchWindow {
         this._searchQuery = '';
         this._currentAppsList = [];
         this._tiles = [];
+        this._pages = [];
+        this._fillId = 0;
         this._selectedIndex = -1;
         this._cols = 7;
         this._currentPage = 0;
@@ -575,6 +576,7 @@ export class LaunchWindow {
             );
             closeTracker.connect('begin', tracker => {
                 root.remove_all_transitions();
+                this._opening?.stopFading();
                 tracker.confirmSwipe(Math.max(200, monitor.height * 0.42), [0, 1], 1, 1);
             });
             closeTracker.connect('update', (_tracker, progress) => {
@@ -601,12 +603,6 @@ export class LaunchWindow {
             honourFreeze: true,
             errorTag: 'LaunchWindow',
             step: () => this._syncGlass(),
-        });
-
-        root.ease({
-            opacity: 255,
-            duration: OPEN_FADE_MS,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
         });
     }
 
@@ -766,7 +762,7 @@ export class LaunchWindow {
         if (!this._shapeStarted) {
             this._shapeStarted = true;
             this._shape.start(rest, rest, now);
-            this._opening = new OpeningSpring(panel, now);
+            this._opening = new OpeningSpring(root, panel, now);
         } else {
             this._shape.setTarget(rest, now);
         }
@@ -782,6 +778,7 @@ export class LaunchWindow {
         glass.set_position(0, 0);
         glass.set_size(root.width, root.height);
         glass.setResolution(root.width, root.height);
+        glass.setRestGeometry(this._opening?.running ? [rest[0] - p, rest[1] - p, w + p * 2, h + p * 2] : null);
         glass.setGlassGeometry(x - p, y - p, gw + p * 2, gh + p * 2);
 
         this._keepTicking();
@@ -858,6 +855,7 @@ export class LaunchWindow {
         }
 
         this._closing = true;
+        this._opening?.stopFading();
         const root = this._root;
         root.remove_all_transitions();
         root.ease({
@@ -872,7 +870,7 @@ export class LaunchWindow {
 
     _destroyImmediate() {
         this._cancelActiveDrag();
-        this._destroyPageSwipeTracker();
+        this._leavePages();
 
         if (this._toastTimeoutId) {
             GLib.Source.remove(this._toastTimeoutId);

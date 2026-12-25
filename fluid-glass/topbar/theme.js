@@ -6,9 +6,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {sanitizeFontFamily, sanitizeFontWeight} from './cssValues.js';
 import {resolveAccentColor} from '../core/distroColors.js';
-import {isHighContrast} from '../glass/appearance.js';
+import {isHighContrast, subscribeAppearance} from '../glass/appearance.js';
 import {readStage} from '../glass/backdropSampling.js';
-import {backingOpacity, meanLuminance, wantsDarkText} from '../glass/luminance.js';
+import {meanLuminance, wantsDarkText} from '../glass/luminance.js';
 import {subscribeSceneEvents} from '../glass/sceneEvents.js';
 import {log} from '../core/log.js';
 
@@ -18,8 +18,6 @@ const SECTION_DARK_CLASS = 'fluid-glass-bar-dark';
 const SECTION_LIGHT_CLASS = 'fluid-glass-bar-light';
 // Longest side of the picture of what is behind the bar, in pixels.
 const BAR_READ_EDGE = 640;
-// A backing fainter than this is not worth drawing.
-const MIN_BACKING = 0.06;
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
@@ -38,10 +36,9 @@ export class ThemeManager {
         this._desktopAccentId = 0;
         this._contrastId = 0;
         this._contrastSerial = 0;
-        this._autoTextIsDark = null;
-        this._backing = 0;
         this._sectionDark = {left: null, center: null, right: null};
         this._unsubscribeScene = null;
+        this._unsubscribeAppearance = null;
         this._themeContext = null;
         this._themeChangedId = 0;
         this._overviewShowingId = 0;
@@ -79,9 +76,7 @@ export class ThemeManager {
         if (this._glassSettings?.settings_schema?.has_key('top-bar-enable-adaptive-text-color')) {
             this._glassSettingsId = this._glassSettings.connect(
                 'changed::top-bar-enable-adaptive-text-color', () => {
-                    this._autoTextIsDark = null;
                     this._clearSectionContrastClasses();
-                    this._rebuild();
                     this.requestContrastUpdate(80);
                 });
         }
@@ -106,10 +101,8 @@ export class ThemeManager {
                 this._rebuild();
             });
 
-        this._unsubscribeScene = subscribeSceneEvents(() => {
-            this._rebuild();
-            this.requestContrastUpdate(0);
-        });
+        this._unsubscribeScene = subscribeSceneEvents(() => this.requestContrastUpdate(0));
+        this._unsubscribeAppearance = subscribeAppearance(() => this._rebuild());
 
         this._themeContext = St.ThemeContext.get_for_stage(global.stage);
         this._themeChangedId = this._themeContext.connect('changed', () => {
@@ -214,7 +207,6 @@ export class ThemeManager {
     }
 
     _clearSectionContrastClasses() {
-        this._backing = 0;
         this._sectionDark = {left: null, center: null, right: null};
         const p = Main.panel;
         if (!p)
@@ -258,36 +250,20 @@ export class ThemeManager {
         if (!this._enabled || serial !== this._contrastSerial || overall === null)
             return;
 
-        const sections = Object.entries({
+        for (const [slot, box] of Object.entries({
             left: panel._leftBox, center: panel._centerBox, right: panel._rightBox,
-        }).filter(([, box]) => box?.mapped && box.width > 0).map(([slot, box]) => {
-            const x = box.get_transformed_position()[0] - rect.x;
-            const column = px => Math.round(clamp01(px / rect.width) * image.width);
-            const span = [column(x), column(x + box.width)];
-            const luminance = meanLuminance(image, ...span) ?? overall;
-            return {slot, box, span, dark: wantsDarkText(luminance, 'auto', this._sectionDark[slot])};
-        });
-        const darkText = wantsDarkText(overall, 'auto', this._autoTextIsDark);
-        // Where no text color is readable by itself (a busy or mid-tone
-        // wallpaper), the whole bar takes one color on a faint backing, as
-        // strong as that needs and no stronger.
-        const needed = dark => Math.max(0, ...sections.map(s => backingOpacity(image, dark ?? s.dark, ...s.span)));
-        let backing = 0;
-        if (needed(null) >= MIN_BACKING) {
-            backing = Math.ceil(needed(darkText) * 20) / 20;
-            for (const section of sections)
-                section.dark = darkText;
+        })) {
+            if (!box)
+                continue;
+            let luminance = overall;
+            if (box.mapped && box.width > 0) {
+                const x = box.get_transformed_position()[0] - rect.x;
+                const column = px => Math.round(clamp01(px / rect.width) * image.width);
+                luminance = meanLuminance(image, column(x), column(x + box.width)) ?? overall;
+            }
+            this._sectionDark[slot] = wantsDarkText(luminance, 'auto', this._sectionDark[slot]);
+            this._applySectionClass(box, this._sectionDark[slot]);
         }
-        for (const {slot, box, dark} of sections) {
-            this._sectionDark[slot] = dark;
-            this._applySectionClass(box, dark);
-        }
-
-        if (darkText === this._autoTextIsDark && backing === this._backing)
-            return;
-        this._autoTextIsDark = darkText;
-        this._backing = backing;
-        this._rebuild();
     }
 
     _generate() {
@@ -310,17 +286,16 @@ export class ThemeManager {
         const lightFg = hc ? '255, 255, 255' : '245, 245, 247';
         const darkFg = hc ? '0, 0, 0' : '29, 29, 31';
 
-        const useDarkFg = Boolean(this._usesAdaptiveContrast() && this._autoTextIsDark);
-        const fg = useDarkFg ? darkFg : lightFg;
+        // The text color of a section _sampleContrast() has not judged. The
+        // light and dark classes below then change it without a new stylesheet:
+        // loading one restyles the whole shell and drops frames.
+        const fg = lightFg;
 
         const lines = [];
         const panel = [];
 
-        const backing = this._backing > 0
-            ? `background-color: rgba(${useDarkFg ? '255, 255, 255' : '0, 0, 0'}, ${this._backing});`
-            : 'background-color: transparent;';
         if (appearance === 'tahoe-transparent')
-            panel.push(backing);
+            panel.push('background-color: transparent;');
         else if (appearance === 'translucent') {
             panel.push('background-color: rgba(22, 28, 38, 0.45);');
             panel.push('border-bottom: 1px solid rgba(255, 255, 255, 0.18);');
@@ -370,7 +345,7 @@ export class ThemeManager {
         lines.push('#panel.fluid-glass { text-shadow: none; }');
         lines.push('#panel.fluid-glass StIcon { icon-shadow: none; }');
 
-        lines.push(`#panel.fluid-glass.${OVERVIEW_CLASS} { ${backing} }`);
+        lines.push(`#panel.fluid-glass.${OVERVIEW_CLASS} { background-color: transparent; }`);
 
         const pad = gi('h-padding', 10);
         const spacing = gi('item-spacing', 0);
@@ -558,6 +533,10 @@ export class ThemeManager {
         if (this._unsubscribeScene) {
             this._unsubscribeScene();
             this._unsubscribeScene = null;
+        }
+        if (this._unsubscribeAppearance) {
+            this._unsubscribeAppearance();
+            this._unsubscribeAppearance = null;
         }
         if (this._contrastId) {
             GLib.Source.remove(this._contrastId);

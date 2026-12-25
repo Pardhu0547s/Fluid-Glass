@@ -1,12 +1,15 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import { isShellMoving } from './animation.js';
 import { subscribeAppearance } from './appearance.js';
 import { reportError } from '../core/log.js';
 
 // Tells listeners when what lies behind the shell's surfaces may have changed
 // (windows, workspace, overview, wallpaper, monitors, appearance). A burst of
-// changes is reported once, after it settles.
+// changes is reported once, after it settles and nothing moves any more.
+
+const MOVING_RETRY_MS = 50;
 
 const listeners = new Set();
 let connections = [];
@@ -29,6 +32,10 @@ function changed(settleMs) {
         GLib.Source.remove(settleId);
     settleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, settleMs, () => {
         settleId = 0;
+        if (isShellMoving()) {
+            changed(MOVING_RETRY_MS);
+            return GLib.SOURCE_REMOVE;
+        }
         emit();
         return GLib.SOURCE_REMOVE;
     });

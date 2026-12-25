@@ -567,7 +567,15 @@ test('workspace previews are trimmed on the dock side only when they stay big en
 
 // ------------------------------------------------- text behind the glass
 print('glass/textDetect.js');
-const {textFraction} = await load('glass/textDetect.js');
+const {scanForText} = await load('glass/textDetect.js');
+const textFraction = (shot, scale) => {
+    const scan = scanForText(shot, scale);
+    let row;
+    do
+        row = scan.next();
+    while (!row.done);
+    return row.value;
+};
 const {default: GdkPixbuf} = await import('gi://GdkPixbuf');
 const {default: Pango} = await import('gi://Pango');
 const {default: PangoCairo} = await import('gi://PangoCairo');
@@ -649,9 +657,19 @@ test('wallpaper-like backdrops are not text (gradient, blobs, outlines)', () => 
     }
 });
 
+test('looking for text stays cheap in a large picture', () => {
+    const width = 640, height = 400;
+    const scan = scanForText({data: new Uint8Array(width * height * 3), width, height, stride: width * 3, channels: 3}, 0.6);
+    let rows = 0;
+    while (!scan.next().done)
+        rows++;
+    if (rows * width > 26000)
+        throw new Error(`${rows} rows of ${width} points`);
+});
+
 // --------------------------------------------------------------- luminance
 {
-    const {LIGHT_TEXT, DARK_TEXT, linearChannel, meanLuminance, backingOpacity, wantsDarkText, weightedMean} = await load('glass/luminance.js');
+    const {LIGHT_TEXT, DARK_TEXT, linearChannel, meanLuminance, wantsDarkText, weightedMean} = await load('glass/luminance.js');
     const flat = (...rgb) => ({data: Uint8Array.from([...rgb, ...rgb]), width: 2, height: 1, stride: 6, channels: 3});
     const grey = v => Math.round(Math.max(0, Math.min(1, v)) * 255);
     const luminanceOf = hex => meanLuminance(flat(...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))));
@@ -669,18 +687,6 @@ test('wallpaper-like backdrops are not text (gradient, blobs, outlines)', () => 
     test('wantsDarkText: keeps its answer near the pivot', () => {
         eq([wantsDarkText(1), wantsDarkText(0)], [true, false]);
         eq([wantsDarkText(0.2, 'auto', false), wantsDarkText(0.2, 'auto', true)], [false, true]);
-    });
-    test('backingOpacity: every grey gets 4.5:1, plain backdrops get nothing', () => {
-        eq([backingOpacity(flat(0, 0, 0), false), backingOpacity(flat(255, 255, 255), true)], [0, 0]);
-        for (let v = 0; v < 256; v++) {
-            for (const dark of [false, true]) {
-                const a = backingOpacity(flat(v, v, v), dark);
-                const shown = linearChannel(grey(v / 255 * (1 - a) + (dark ? a : 0)));
-                const got = contrast(shown, luminanceOf(dark ? DARK_TEXT : LIGHT_TEXT));
-                if (got < 4.5)
-                    throw new Error(`grey ${v}, ${dark ? 'dark' : 'light'} text: ${got.toFixed(2)}`);
-            }
-        }
     });
     test('glass shader limits leave 4.5:1 for both text colors, also under a hover highlight', () => {
         const [, bytes] = GLib.file_get_contents(`${EXT}/shaders/glass.frag`);

@@ -727,7 +727,8 @@ export let Dock = GObject.registerClass(
             if (!this._pauseBounce || this._pauseBounce <= 0) {
                 while (this._fast_forward && this._fast_forward-- > 0) {
                     this.animate(dt);
-                    this.dash.opacity = 0;
+                    // Gone while the display layout changes.
+                    if (this.dash) this.dash.opacity = 0;
                 }
             }
             this.simulated_pointer = null;

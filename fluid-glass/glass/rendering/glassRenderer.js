@@ -447,6 +447,8 @@ export class GlassGeometry {
     }
 
     rect = [0, 0, 0, 0];
+    // Where the glass is when its opening or closing animation is not running.
+    restRect = null;
     regions = [];
     multiRegion = false;
     blurEnabled;
@@ -496,19 +498,18 @@ export class GlassGeometry {
     }
 
     // The surface's resolution and the box around the glass on it, or null.
-    _drawnArea() {
+    _drawnArea(rects = this.multiRegion ? this.regions : [this.rect]) {
         const resW = this._uniforms.get('resolution_x') ?? 0;
         const resH = this._uniforms.get('resolution_y') ?? 0;
         if (!(resW >= 1) || !(resH >= 1))
             return null;
-        const body = this._glassBodyUnion();
+        const body = this._glassBodyUnion(rects);
         return body && { resW, resH, body };
     }
 
-    _glassBodyUnion() {
+    _glassBodyUnion(rects) {
         const pad = Math.max(this._uniforms.get('padding') ?? 0, 0);
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        const rects = this.multiRegion ? this.regions : [this.rect];
         for (const r of rects) {
             const [rx, ry, rw, rh] = r;
             if (!(rw > 0) || !(rh > 0))
@@ -535,10 +536,14 @@ export class GlassGeometry {
         return Math.min(0.30 * minRes, GlassGeometry.EDGE_LENS_REACH * (1 + chroma) + GlassGeometry.EDGE_FOOTPRINT_SPREAD);
     }
 
+    // The part of the backdrop to sample. It always covers the resting place, so
+    // that it keeps one size (and one set of textures) while the glass grows.
     blurRect() {
         if (!this.blurEnabled)
             return null;
-        const drawn = this._drawnArea();
+        const drawn = this.restRect && !this.multiRegion
+            ? this._drawnArea([this.rect, this.restRect])
+            : this._drawnArea();
         if (!drawn)
             return null;
         const { resW, resH } = drawn;

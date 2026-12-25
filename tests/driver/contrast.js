@@ -21,6 +21,9 @@ const SECONDARY_ALPHA = 0.9;
 const CODE = Array.from({length: 90}, (_, i) =>
     `${i} export function sample${i}(value) { return value * ${i} + offset; } // the quick brown fox jumps over the lazy dog, twice`).join('\n');
 
+// The two text colors, as in glass/luminance.js.
+const LIGHT = [245, 245, 247], DARK = [29, 29, 31];
+
 const BACKDROPS = {
     white: wall => wall.set_style('background-color: #ffffff;'),
     black: wall => wall.set_style('background-color: #000000;'),
@@ -151,7 +154,7 @@ async function surfaces(extension, topbar, sleep) {
     const showVolume = () => Main.osdWindowManager.showAll(Gio.ThemedIcon.new('audio-volume-high-symbolic'), 'Speakers', 0.5, 1);
     let dialog = null;
     return [
-        {name: 'top bar', open: () => global.display.emit('restacked'), root: () => Main.panel, close() {}},
+        {name: 'top bar', open: () => global.display.emit('restacked'), root: () => Main.panel, close() {}, clear: true},
         {
             // Looked up each time: changing the Control Center mode makes a new one.
             name: 'system menu', open: () => area['fluid-glass-system-menu'].menu.open(false),
@@ -186,7 +189,7 @@ async function surfaces(extension, topbar, sleep) {
             root: () => Main.messageTray._bannerBin.get_first_child(), close: () => Main.messageTray._hideNotification(false),
         },
         {
-            name: 'top bar in the overview', open: () => Main.overview.show(), root: () => Main.panel, close: () => Main.overview.hide(),
+            name: 'top bar in the overview', open: () => Main.overview.show(), root: () => Main.panel, close: () => Main.overview.hide(), clear: true,
         },
         {
             name: 'banner in the overview', root: () => Main.messageTray._bannerBin.get_first_child(),
@@ -266,6 +269,19 @@ export async function runContrast({extension, topbar, log, check, sleep, screens
             };
             for (const text of texts)
                 text.contrast = contrastOf(text, picture, pixbuf.width / global.stage.width);
+            if (surface.clear) {
+                // The bar has no glass to hold the backdrop back, so on a busy
+                // one no color reads everywhere: it must use the better one. (Near
+                // the middle it keeps the one it has, which costs up to 20%.)
+                const scale = pixbuf.width / global.stage.width;
+                const pairs = texts.map(t => [t.contrast, contrastOf({...t, color: luminance(...t.color) > 0.5 ? DARK : LIGHT}, picture, scale)])
+                    .filter(pair => pair.every(Number.isFinite));
+                const [used, unused] = [0, 1].map(k => pairs.reduce((sum, pair) => sum + pair[k], 0) / pairs.length);
+                check(used >= Math.min(4.5, unused * 0.8), `${where}: uses the more readable text color (${pairs.length} texts, ${used.toFixed(1)}:1, the other ${unused.toFixed(1)}:1)`);
+                await surface.close();
+                await sleep(350);
+                continue;
+            }
             const faint = texts.filter(t => t.contrast < t.wanted).sort((a, b) => a.contrast - b.contrast);
             const worst = Math.min(...texts.map(t => t.contrast));
             check(faint.length === 0, `${where}: text is readable (${texts.length} texts, lowest ${worst.toFixed(1)}:1)${

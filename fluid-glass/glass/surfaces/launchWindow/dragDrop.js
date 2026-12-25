@@ -212,7 +212,7 @@ export const DragDropMethods = {
     // Dragging an app over another on the same page.
     _highlightTile(st, stageX, stageY) {
         const tile = this._tiles.find(t =>
-            (t.page === undefined || t.page === this._currentPage) &&
+            t && (t.page === undefined || t.page === this._currentPage) &&
             this._actorContainsStagePoint(t.actor, stageX, stageY));
         if (tile && tile.index !== st.fromIndex) {
             tile.actor.add_style_class_name('lw-app-tile-drop-target');

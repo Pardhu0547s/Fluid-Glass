@@ -1,5 +1,6 @@
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Mtk from 'gi://Mtk';
 import Shell from 'gi://Shell';
 import { isActorValid } from './actors.js';
@@ -10,6 +11,32 @@ import { linearChannel } from './luminance.js';
 // Reads small, scaled-down images of what is behind a surface. Rectangles are
 // {x, y, width, height} in stage pixels; images are {data, width, height,
 // stride, channels}.
+
+// Reading a picture back stops the shell until the graphics card has drawn it.
+// After this long it normally has.
+const DRAWN_MS = 40;
+// Timeouts of the reads that are waiting, each with the function that ends its
+// wait: true to go on, false to give up.
+const waiting = new Map();
+
+function waitUntilDrawn() {
+    return new Promise(resolve => {
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DRAWN_MS, () => {
+            waiting.delete(id);
+            resolve(true);
+            return GLib.SOURCE_REMOVE;
+        });
+        waiting.set(id, resolve);
+    });
+}
+
+export function cancelWaitingReads() {
+    for (const [id, resolve] of waiting) {
+        GLib.Source.remove(id);
+        resolve(false);
+    }
+    waiting.clear();
+}
 
 let pipelineTemplate = null;
 let pipelineContext = null;
@@ -40,11 +67,12 @@ function readTexture(texture, width, height) {
     });
 }
 
-// Draw the [s0, t0, s1, t1] part of a texture at width x height and read it.
-function readScaled(texture, [s0, t0, s1, t1], width, height) {
+// Draw the [s0, t0, s1, t1] part of a texture at width x height and read it,
+// at once or, with `patient`, when that no longer stops the shell.
+async function readScaled(texture, [s0, t0, s1, t1], width, height, patient = false) {
     const target = createTarget(width, height);
     if (!target)
-        return Promise.resolve(null);
+        return null;
     const pipeline = readPipeline();
     pipeline.set_layer_texture(0, texture);
     const fb = target.framebuffer;
@@ -52,6 +80,8 @@ function readScaled(texture, [s0, t0, s1, t1], width, height) {
     fb.clear4f(Cogl.BufferBit.COLOR, 0, 0, 0, 0);
     fb.draw_textured_rectangle(pipeline, 0, 0, width, height, s0, t0, s1, t1);
     fb.flush();
+    if (patient && !await waitUntilDrawn())
+        return null;
     return readTexture(target.texture, width, height);
 }
 
@@ -78,7 +108,7 @@ export async function readBackdropCopy(copy, rect, maxEdge) {
     const image = await readScaled(copy.texture, [
         (area.x - x0) / (x1 - x0), (area.y - y0) / (y1 - y0),
         (area.x + area.width - x0) / (x1 - x0), (area.y + area.height - y0) / (y1 - y0),
-    ], Math.max(1, Math.round(area.width * scale)), Math.max(1, Math.round(area.height * scale)));
+    ], Math.max(1, Math.round(area.width * scale)), Math.max(1, Math.round(area.height * scale)), true);
     return image && { ...image, scale };
 }
 
