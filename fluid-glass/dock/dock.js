@@ -1,6 +1,5 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Fav from 'resource:///org/gnome/shell/ui/appFavorites.js';
-import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
@@ -56,7 +55,12 @@ export let Dock = GObject.registerClass(
             this._monitorIndex = Main.layoutManager.primaryIndex;
 
             this._background = new DockBackground({ name: 'fluidGlassDockBackground' });
-            this.add_child(this._background);
+            // The background and the icons move on every animation frame. Without
+            // `no_layout` each move would lay out the whole shell again.
+            const backgroundLayer = new Clutter.Actor();
+            backgroundLayer.set_no_layout(true);
+            backgroundLayer.add_child(this._background);
+            this.add_child(backgroundLayer);
 
             this._slider = {
                 get_child: () => {
@@ -81,6 +85,7 @@ export let Dock = GObject.registerClass(
                 reactive: false,
                 track_hover: false,
             });
+            this.renderArea.set_no_layout(true);
             this.renderArea.opacity = 0;
             this.add_child(this.renderArea);
 
@@ -157,7 +162,6 @@ export let Dock = GObject.registerClass(
             this._hidden = false;
             this.opacity = 0;
             this.renderArea.opacity = 0;
-            this._dockGlass?.resetCachedBounds?.();
             this.add_child(this.createDash());
             this._icons = null;
             this._trashIcon = null;
@@ -192,8 +196,7 @@ export let Dock = GObject.registerClass(
                     const glassSettings = this.extension.getGlassSettings();
                     if (glassSettings) {
                         const path = this.extension.getExtensionPath?.() ?? '';
-                        this._dockGlass = new DockGlass(path, this, glassSettings, logger);
-                        this._dockGlass.setup();
+                        this._dockGlass = new DockGlass(path, this, this._background, glassSettings, logger);
                     }
                 } catch (e) {
                     log.error('Dock glass initialization error:', e);
@@ -411,9 +414,6 @@ export let Dock = GObject.registerClass(
 
             Main.layoutManager.addChrome(this.struts, {
                 affectsStruts: !this.extension.autohide_dash,
-                ...(Config.PACKAGE_VERSION[0] == '4'
-          ? { affectsInputRegion: true }
-          : {}),
                 trackFullscreen: false,
             });
 
@@ -582,7 +582,6 @@ export let Dock = GObject.registerClass(
             iconSize = Math.floor(iconSize / 2) * 2;
             iconSizeSpaced = Math.floor(iconSizeSpaced / 2) * 2;
 
-            this._margin = iconMargins;
             return { iconSize, iconSizeSpaced, iconStyle, scaleDown };
         }
 
@@ -671,7 +670,9 @@ export let Dock = GObject.registerClass(
                 (Main.overview.visible || this.extension._inOverview) &&
         this.extension.overview_transparent_background;
 
-            this._background.opacity = transparent ? 0 : 255;
+            // The glass is drawn in its place.
+            const opacity = transparent || this._dockGlass?.glass ? 0 : 255;
+            if (this._background.opacity !== opacity) this._background.opacity = opacity;
 
             if (this.animator._bms && this.animator._bms.first_child) {
                 this.animator._bms.first_child.visible =

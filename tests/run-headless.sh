@@ -7,6 +7,8 @@
 #                                            last-run-<part>.log)
 #   FG_TEST_PART=smooth tests/run-headless.sh  time the frames of every
 #                                            animation (needs an idle machine)
+#   FG_TEST_PART=load tests/run-headless.sh  measure processor time and memory
+#                                            (needs an idle machine)
 #   FG_TEST_CONTROL=1 tests/run-headless.sh  same suite without Fluid Glass,
 #                                            to see the shell's own noise
 #
@@ -29,6 +31,9 @@ export XDG_RUNTIME_DIR="${SANDBOX}/run"
 mkdir -p "${XDG_DATA_HOME}/gnome-shell/extensions" "${XDG_CONFIG_HOME}" "${XDG_CACHE_HOME}" "${XDG_RUNTIME_DIR}"
 chmod 700 "${XDG_RUNTIME_DIR}"
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
+# Only the sandbox's own settings, not this machine's system-wide defaults.
+echo "user-db:user" > "${SANDBOX}/dconf-profile"
+export DCONF_PROFILE="${SANDBOX}/dconf-profile"
 
 EXT_DIR="${XDG_DATA_HOME}/gnome-shell/extensions"
 cp -r "${REPO}/fluid-glass" "${EXT_DIR}/${UUID}"

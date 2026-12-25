@@ -8,7 +8,7 @@ import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
 import { GlassRenderer } from './glassRenderer.js';
 import { liveBackdropGlasses } from './glassRegistry.js';
-import { coglContext, paintNodeWithContext, canCloneSource, undoCloneScale, newRootNode, offscreenFormat, safeRegisterClass } from '../shellVersion.js';
+import { coglContext, newRootNode, safeRegisterClass } from '../platform.js';
 import { windowMayCover, UnpickableActor, setTranslationIfChanged, setScaleIfChanged } from '../actors.js';
 
 export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Actor {
@@ -22,13 +22,10 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         this._liveGeometryHook = null;
         this._inLiveGeometry = false;
         this._shaderLoad = new Gio.Cancellable();
-        this._blurRuns = 0;
-        this._blurSkips = 0;
         this._renderer = new GlassRenderer({
             settings: params.settings,
             logger: params.logger,
             repaint: () => this._queueRepaint(),
-            shapeTexture: params.shapeTexture,
             outline: params.outline,
             carriesText: params.carriesText,
         });
@@ -123,22 +120,18 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         return ctx;
     }
 
-    _runBlur(root, ctx, texture, blurRect, key) {
+    _runBlur(root, ctx, copy, blurRect) {
         const blur = this._renderer.blur;
-        if (blur.passCount <= 0)
+        if (!blur.active)
             return;
         const w = Math.max(1, Math.round(blurRect[2]));
         const h = Math.max(1, Math.round(blurRect[3]));
-        if (blur.width === w && blur.height === h && blur.canReuse(key)) {
-            this._blurSkips++;
+        if (blur.fits(w, h) && blur.holds(copy.texture, copy.serial))
             return;
-        }
-        if (blur.width !== w || blur.height !== h)
+        if (!blur.fits(w, h))
             blur.resize(ctx, w, h);
-        if (!blur.ready)
-            return;
-        blur.render(root, texture, [0, 0, 1, 1], key);
-        this._blurRuns++;
+        if (blur.ready)
+            blur.render(root, copy.texture, copy.serial);
     }
 
     _composite(root, backdrop, blurRect, kx, ky, resW, resH) {
@@ -186,29 +179,13 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         return this._renderer.getResolution();
     }
 
-    setBlurRectEnabled(enabled) { this._renderer.setBlurRectEnabled(enabled); }
-
-    setCompositeRectEnabled(enabled) { this._renderer.setCompositeRectEnabled(enabled); }
-
-    setEdgeTapsEnabled(enabled) { this._renderer.setEdgeTapsEnabled(enabled); }
-
-    setEarlyExitEnabled(enabled) { this._renderer.setEarlyExitEnabled(enabled); }
-
-    setDebugView(mode) { this._renderer.setDebugView(mode); }
-
     setIsDock(isDock) { this._renderer.setIsDock(isDock); }
-
-
 
     setPadding(pad) { this._renderer.setPadding(pad); }
 
     setShadowMaxRadius(radius) { this._renderer.setShadowMaxRadius(radius); }
 
-    setBlurMethod(method) { this._renderer.setBlurMethod(method); }
-
     setBlurRadius(radius) { this._renderer.setBlurRadius(radius); }
-
-    reloadShaders() { this._renderer.reloadShaders(); }
 
     get carriesText() { return this._renderer.carriesText; }
 
@@ -230,10 +207,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
 
     setMultiRegionMode(enabled) { this._renderer.setMultiRegionMode(enabled); }
 
-    setShapeTexture(texture, range, band) {
-        this._renderer.setShapeTexture(texture, range, band);
-    }
-
     setGlassRegions(regions) { this._renderer.setGlassRegions(regions); }
 
     setBrightness(brightness) { this._renderer.setBrightness(brightness); }
@@ -251,7 +224,7 @@ const STATIONARY_RELAY_SYNC_US = 120000;
 const STATIONARY_BLUR_IDLE_US = 250000;
 const STATIONARY_CAPTURE_INTERVAL_US = 33000;
 
-export const BackdropGlass = safeRegisterClass(paintNodeWithContext(class BackdropGlass extends GlassActor {
+export const BackdropGlass = safeRegisterClass(class BackdropGlass extends GlassActor {
     _init(params = {}) {
         super._init(params);
         this._relays = new RelaySet(this);
@@ -343,7 +316,7 @@ export const BackdropGlass = safeRegisterClass(paintNodeWithContext(class Backdr
         const canThrottle = !covered && !this._copyDoubtful &&
             (now - this._lastMovedUs > STATIONARY_BLUR_IDLE_US) &&
             (this._lastPaintSceneGen === _sceneGeneration) &&
-            (this._renderer.blur.passCount === 0 || this._renderer.blur.result !== null);
+            (!this._renderer.blur.active || this._renderer.blur.result !== null);
         const { copy, missed, fresh } = this._copier.take(this, root, paintContext, stageRect, covered, canThrottle ? now : 0);
         this._lastPaintSceneGen = _sceneGeneration;
         if (covered)
@@ -357,7 +330,7 @@ export const BackdropGlass = safeRegisterClass(paintNodeWithContext(class Backdr
         const blurRect = this._stageToShader(copy.rect, kx, ky);
         if (!blurRect)
             return;
-        this._runBlur(root, ctx, copy.texture, blurRect, [copy.texture, copy.serial]);
+        this._runBlur(root, ctx, copy, blurRect);
         this._composite(root, copy.texture, blurRect, kx, ky, resW, resH);
     }
 
@@ -366,7 +339,7 @@ export const BackdropGlass = safeRegisterClass(paintNodeWithContext(class Backdr
         this._relays.clear();
         this._copier.clear();
     }
-}));
+});
 
 export const SAMPLE_MARGIN = 32;
 const SAMPLE_BASE = 256;
@@ -396,33 +369,19 @@ const BackdropRelay = safeRegisterClass(class BackdropRelay extends Clutter.Clon
     vfunc_get_paint_volume(volume) {
         if (!volume.set_from_allocation(this))
             return false;
-        undoCloneScale(this, volume);
         return true;
     }
 });
 
-const holders = new WeakSet();
-
-export function relayHolder() {
-    const holder = new UnpickableActor({ name: 'fluid-glass-relay-holder' });
-    holders.add(holder);
-    return holder;
-}
-
 export class RelaySet {
     _owner;
-    _exclude;
-    _holder;
     area;
     _relays = new Map();
-    changes = 0;
 
-    constructor(_owner, _exclude = () => false, _holder = _owner) {
+    constructor(_owner) {
         this._owner = _owner;
-        this._exclude = _exclude;
-        this._holder = _holder;
         this.area = new UnpickableActor({ name: 'fluid-glass-sample-area', width: SAMPLE_BASE, height: SAMPLE_BASE });
-        _holder.add_child(this.area);
+        _owner.add_child(this.area);
     }
 
     sync(rect) {
@@ -443,22 +402,20 @@ export class RelaySet {
                 this._relays.delete(source);
                 continue;
             }
-            const show = (relay.visible ? (reach & 2) !== 0 : (reach & 1) !== 0) && canCloneSource(source);
+            const show = (relay.visible ? (reach & 2) !== 0 : (reach & 1) !== 0);
             if (relay.visible !== show) {
                 relay.visible = show;
                 changed = true;
             }
         }
         for (const [source, reach] of sources) {
-            if (this._relays.has(source) || (reach & 1) === 0 || !canCloneSource(source))
+            if (this._relays.has(source) || (reach & 1) === 0)
                 continue;
             const relay = new BackdropRelay({ source, opacity: 0, width: SAMPLE_BASE, height: SAMPLE_BASE });
             this.area.add_child(relay);
             this._relays.set(source, relay);
             changed = true;
         }
-        if (changed)
-            this.changes++;
         return changed;
     }
 
@@ -481,13 +438,8 @@ export class RelaySet {
         });
     }
 
-    areaRect() {
-        return [this.area.translation_x, this.area.translation_y,
-            this.area.scale_x * SAMPLE_BASE, this.area.scale_y * SAMPLE_BASE].map(v => Math.round(v));
-    }
-
     _localToStage(x0, y0, x1, y1) {
-        return localToStage(this._holder, x0, y0, x1, y1);
+        return localToStage(this._owner, x0, y0, x1, y1);
     }
 
     _collectSources(near, keep) {
@@ -496,7 +448,7 @@ export class RelaySet {
         let parent = child.get_parent();
         while (parent) {
             for (let s = parent.get_first_child(); s && s !== child; s = s.get_next_sibling()) {
-                if (!s.mapped || s.opacity === 0 || holders.has(s) || this._exclude(s))
+                if (!s.mapped || s.opacity === 0)
                     continue;
                 if (s === global.window_group)
                     this._collectWindowGroup(s, near, keep, wanted);
@@ -615,10 +567,6 @@ export function trackViewPaints() {
     }
 }
 
-export function isPaintingView() {
-    return paintingView !== null;
-}
-
 export function untrackViewPaints() {
     for (const id of paintSignalIds)
         global.stage.disconnect(id);
@@ -637,10 +585,6 @@ export class StageCopier {
     _copies = new Map();
     _serial = 0;
     lastCopy = null;
-    copyCount = 0;
-    reuseCount = 0;
-    offStageCount = 0;
-    missCount = 0;
 
     constructor(_logger) {
         this._logger = _logger;
@@ -660,13 +604,11 @@ export class StageCopier {
     take(actor, root, paintContext, stageRect, keep = false, throttleNowUs = 0) {
         const view = StageCopier.liveView(actor, paintContext);
         if (!view) {
-            this.offStageCount++;
             return { copy: this.lastCopy, missed: false, fresh: false };
         }
         const fb = view.get_framebuffer();
         let copy = this._copies.get(view) ?? null;
         if (keep && copy?.rect) {
-            this.reuseCount++;
             return { copy, missed: false, fresh: false };
         }
         const layout = view.layout;
@@ -690,7 +632,6 @@ export class StageCopier {
             (throttleNowUs - copy.capturedUs < STATIONARY_CAPTURE_INTERVAL_US) &&
             Math.abs(copy.rect[0] - rect[0]) < 1 && Math.abs(copy.rect[1] - rect[1]) < 1 &&
             Math.abs(copy.rect[2] - rect[2]) < 1 && Math.abs(copy.rect[3] - rect[3]) < 1) {
-            this.reuseCount++;
             return { copy, missed: false, fresh: false };
         }
         const clip = paintContext.get_redraw_clip();
@@ -706,13 +647,11 @@ export class StageCopier {
         }
         if (!inClip) {
             if (copy?.rect) {
-                this.reuseCount++;
                 return { copy, missed: false, fresh: false };
             }
-            this.missCount++;
             return { copy: null, missed: true, fresh: false };
         }
-        const format = fb instanceof Cogl.Offscreen ? offscreenFormat(fb) : null;
+        const format = fb instanceof Cogl.Offscreen ? fb.get_texture().get_format() : null;
         copy = this._target(view, copy, fx1 - fx0, fy1 - fy0, format);
         if (!copy)
             return { copy: null, missed: false, fresh: false };
@@ -721,7 +660,6 @@ export class StageCopier {
         copy.serial = ++this._serial;
         copy.capturedUs = throttleNowUs || GLib.get_monotonic_time();
         this.lastCopy = copy;
-        this.copyCount++;
         return { copy, missed: false, fresh: true };
     }
 

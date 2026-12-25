@@ -15,8 +15,6 @@ landed on `main`.
 - The login-screen sync checks every value against its setting's type and
   skips bad ones, so one bad value can no longer stop the login screen
   updating (TD-07).
-- The Glass Clock draws its digits again: its bundled fonts had been lost
-  when the extension moved folders (TD-15).
 - Dock: mounted drives each get their own icon (they all shared one);
   a typo that broke multi-monitor dock settings; a key press in a dock
   list no longer throws (TD-03).
@@ -30,6 +28,17 @@ landed on `main`.
 - ESLint and ShellCheck in the checks and CI (TD-03).
 
 ### Changed
+- **Liquid Glass slider** (Settings → General): one slider for all glass, the
+  Dock included, from clear to frosted. It starts in the middle and replaces
+  Menu Frost.
+- The glass is drawn by a new, shorter shader with fewer samples per pixel, a
+  darker edge and brighter highlights. The blur has one method.
+- The Dock's glass is synced by a quarter of the former code.
+- Less work while idle: the Wi-Fi and Bluetooth lists are only rebuilt while
+  their menu is open, and moving Dock icons no longer lays out the whole shell.
+- The system menu has no icons beside its items, and menus are one sheet
+  unless Separate Tiles is on.
+- Dark Glass also darkens surfaces with a strong light tint of their own.
 - The login screen keeps GDM's own background; notifications follow the clock;
   the top-bar Fluid Glass menu is gone (use Settings or the Control Center).
 - Only GNOME Shell 51 is supported (TD-08).
@@ -37,8 +46,15 @@ landed on `main`.
 - One logging helper: warnings and errors always reach the log; detailed
   output only with the "output-logs" setting. A normal session logs nothing
   (TD-15).
-- The most complex code (icon symbol layer, dock animation, glass placement)
+- The most complex code (dock animation, glass placement)
   is split into named steps; ESLint keeps new functions simple (TD-06).
+
+### Removed
+- The desktop Glass Clock with its fonts and helper process.
+- Settings that had no switch anywhere: icon restyling, the second blur
+  method, glass on the top bar, glass per Quick Settings toggle, and the
+  shader's fine-tuning values.
+- Code for GNOME 46 to 50 and for other docks.
 
 ## 2026-12-15
 - Other apps' top-bar menus fit their content; Settings → Top Bar → Other

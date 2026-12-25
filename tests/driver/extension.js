@@ -10,6 +10,7 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {runSmoothness} from './smoothness.js';
+import {runLoad} from './load.js';
 import {runContrast} from './contrast.js';
 
 const UUID = 'fluid-glass@pardhu0547s.github.io';
@@ -584,6 +585,8 @@ async function checkPrefsAndPresets() {
                     await sleep(50);
                 return tiled() === want ? Math.round((GLib.get_monotonic_time() - t0) / 1000) : null;
             };
+            const separate = glassSettings.get_boolean('menu-tiles');
+            glassSettings.set_boolean('menu-tiles', true);
             const wasTiled = await within(true);
             // On a still screen, only the switch itself can cause that redraw.
             await sleep(1000);
@@ -594,6 +597,7 @@ async function checkPrefsAndPresets() {
             const again = await within(true);
             check([wasTiled, merged, again].every(ms => ms !== null),
                 `menu tiles separate and merge (ms until shown: tiled=${wasTiled}, merged=${merged}, again=${again})`);
+            glassSettings.set_boolean('menu-tiles', separate);
             sysMenu.menu.close(false);
             await sleep(300);
         }
@@ -788,7 +792,7 @@ async function checkTextBlur() {
                 }
             }
         }
-        const boosted = [...liveBackdropGlasses].filter(g => g.mapped && !['dock', 'desktop-clock'].includes(g._owner) && (g._renderer?._textBlurFloor ?? 0) > 0);
+        const boosted = [...liveBackdropGlasses].filter(g => g.mapped && g._owner !== 'dock' && (g._renderer?._textBlurFloor ?? 0) > 0);
         check(boosted.length > 0, `text behind ${name} frosts its glass (${boosted.length} of ${lines.length} surfaces boosted)`);
         menu.close(false);
         await sleep(500);
@@ -838,13 +842,14 @@ async function checkFeatures(master) {
     {
         const glassSettings = settingsFor('org.gnome.shell.extensions.fluid-glass.glass');
         const glasses = [...(await import(`file://${Main.extensionManager.lookup(UUID).path}/glass/rendering/glassRegistry.js`)).liveBackdropGlasses];
-        const isDark = g => g.uniformValues.get('tint_strength') >= 0.2 && g._renderer.blur.radius >= 16;
+        const isDark = g => g.uniformValues.get('tint_strength') >= 0.2 && g.uniformValues.get('tint_r') < 0.2 && g._renderer.blur.radius >= 16;
         const before = glassSettings.get_boolean('glass-dark');
-        const was = glasses.map(g => [g._renderer._baseTint, g._renderer._baseBlur ?? 24]);
+        glassSettings.set_boolean('glass-dark', false);
+        const was = glasses.map(g => g.uniformValues.get('tint_strength'));
         glassSettings.set_boolean('glass-dark', true);
         const light = glasses.filter(g => !isDark(g));
         glassSettings.set_boolean('glass-dark', false);
-        const stuck = glasses.filter((g, i) => g.uniformValues.get('tint_strength') !== was[i][0]);
+        const stuck = glasses.filter((g, i) => g.uniformValues.get('tint_strength') !== was[i]);
         glassSettings.set_boolean('glass-dark', before);
         const owners = list => list.map(g => g._owner).join(', ');
         check(glasses.some(g => g._owner === 'dock') && light.length === 0 && stuck.length === 0,
@@ -1078,7 +1083,7 @@ async function checkFeatures(master) {
                 const menuGlasses = [...liveBackdropGlasses].filter(g => g.mapped && /^(menu:|uiPopup)/.test(g._owner)).map(g => g._owner);
                 check(layer._menu.isOpen && menuGlasses.length === 1, `a widget's menu has one glass (${menuGlasses.join(', ')})`);
                 layer._menu.close(false);
-                const schemes = layer._cards().map(card => card.glass._renderer._lightScheme);
+                const schemes = [...layer._items.values()].map(card => card.glass._renderer._lightScheme);
                 check(new Set(schemes).size === 1, `desktop widgets share one text color (light glass: ${schemes.join(', ')})`);
                 ds.set_strv('desktop-widgets', ['weather', 'events']);
                 await sleep(800);
@@ -1273,6 +1278,11 @@ async function runSuite() {
         await runSmoothness({extension, log, check, sleep});
         return;
     }
+    if (PART === 'load') {
+        const here = Main.extensionManager.lookup('fg-test-driver@local').path;
+        await runLoad({extension, log, check, sleep, here});
+        return;
+    }
     if (PART === 'contrast') {
         await runContrast({extension, topbar: settingsFor(SCHEMAS[1]), log, check, sleep, screenshot});
         return;
@@ -1312,23 +1322,6 @@ async function runSuite() {
         const docks = walkAll(global.stage).filter(a => a.name === 'dashtodockContainer' && a.mapped);
         log('INFO', `monitors: ${Main.layoutManager.monitors.map(m => `${m.x},${m.y} ${m.width}x${m.height}`).join(' | ')}`);
         log('INFO', `docks: ${docks.map(d => Main.layoutManager.findIndexForActor(d)).join(', ')}`);
-        log('DONE', 'failures=0');
-        global.context.terminate();
-        return;
-    }
-
-    // FG_TEST_IDLE=<s>: measure the shell's CPU time while nothing happens.
-    const idle = Number(GLib.getenv('FG_TEST_IDLE') ?? 0);
-    if (idle > 0) {
-        const cpu = () => {
-            const f = new TextDecoder().decode(GLib.file_get_contents('/proc/self/stat')[1]).split(') ')[1].split(' ');
-            return (Number(f[11]) + Number(f[12])) / 100; // utime + stime, seconds
-        };
-        Main.overview.hide();
-        await sleep(3000);
-        const c0 = cpu();
-        await sleep(idle * 1000);
-        log('INFO', `idle cpu: ${((cpu() - c0) / idle * 100).toFixed(2)}% of one core over ${idle}s`);
         log('DONE', 'failures=0');
         global.context.terminate();
         return;

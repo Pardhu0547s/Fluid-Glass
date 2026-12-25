@@ -1,3 +1,4 @@
+import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -5,7 +6,7 @@ import Mtk from 'gi://Mtk';
 import Shell from 'gi://Shell';
 import { isActorValid } from './actors.js';
 import { createTarget } from './rendering/backdropGlass.js';
-import { coglContext, paintStageToContent } from './shellVersion.js';
+import { coglContext } from './platform.js';
 import { linearChannel } from './luminance.js';
 
 // Reads small, scaled-down images of what is behind a surface. Rectangles are
@@ -123,7 +124,7 @@ export async function readStage(rect, maxEdge, hidden) {
         actor.opacity = 0;
     let texture;
     try {
-        texture = paintStageToContent(new Mtk.Rectangle({ x: Math.floor(rect.x), y: Math.floor(rect.y), width, height }), scale)?.get_texture();
+        texture = global.stage.paint_to_content(new Mtk.Rectangle({ x: Math.floor(rect.x), y: Math.floor(rect.y), width, height }), scale, null, Clutter.PaintFlag.NO_CURSORS)?.get_texture();
     } catch {
         return null;
     } finally {

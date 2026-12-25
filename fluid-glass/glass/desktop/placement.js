@@ -41,23 +41,6 @@ export function fractionOf(pos, area, size) {
     return [Math.min(Math.max(fx, 0), 1), Math.min(Math.max(fy, 0), 1)];
 }
 
-export function resizeRect(rect, hx, hy, dx, dy, min) {
-    const out = { ...rect };
-    if (hx > 0)
-        out.width = Math.max(rect.width + dx, min);
-    if (hx < 0) {
-        out.width = Math.max(rect.width - dx, min);
-        out.x = rect.x + rect.width - out.width;
-    }
-    if (hy > 0)
-        out.height = Math.max(rect.height + dy, min);
-    if (hy < 0) {
-        out.height = Math.max(rect.height - dy, min);
-        out.y = rect.y + rect.height - out.height;
-    }
-    return out;
-}
-
 // The entries of a JSON object that `read` accepts (it returns undefined for
 // the others); empty when the text is not a JSON object.
 function parseEntries(json, read) {

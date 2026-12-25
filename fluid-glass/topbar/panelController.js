@@ -17,10 +17,9 @@ import {FluidGlassClock} from './widgets/clock.js';
 import {FluidGlassNotificationCenter} from './widgets/notificationCenter.js';
 import {ThemeManager} from './theme.js';
 import {FullscreenReveal} from './fullscreenReveal.js';
-import {TopBarManager, ExtraTopBarManager} from './topBarGlass.js';
 import {shutdownSystemStats} from './services/systemStats.js';
 import {shutdownWeather} from './services/weather.js';
-import { log, logger } from '../core/log.js';
+import { log } from '../core/log.js';
 
 const PANEL_STYLE_CLASS = 'fluid-glass';
 const SYSTEM_MENU_ROLE = 'fluid-glass-system-menu';
@@ -70,8 +69,6 @@ export class PanelController {
         this._sessionModeId = 0;
         this._monitorsId = 0;
         this._reapplyId = 0;
-        this._topBarGlass = null;
-        this._extraTopBarGlass = null;
         this._enabled = false;
     }
 
@@ -131,29 +128,9 @@ export class PanelController {
         this._fullscreenReveal.enable();
 
         this._applyBannerPosition();
-
-        if (!this._topBarGlass && this._extension?.getGlassSettings) {
-            try {
-                const glassSettings = this._extension.getGlassSettings();
-                if (glassSettings) {
-                    const path = this._extension.path;
-                    this._topBarGlass = new TopBarManager(path, glassSettings, logger);
-                    this._topBarGlass.setup();
-                    this._extraTopBarGlass = new ExtraTopBarManager(path, glassSettings, logger);
-                    this._extraTopBarGlass.setup();
-                }
-            } catch (glassErr) {
-                log.error('Topbar glass setup error:', glassErr);
-            }
-        }
     }
 
     restoreOriginalState() {
-        this._topBarGlass?.cleanup();
-        this._topBarGlass = null;
-        this._extraTopBarGlass?.cleanup();
-        this._extraTopBarGlass = null;
-
         const panel = PanelAdapter.actor;
         if (panel)
             panel.remove_style_class_name(PANEL_STYLE_CLASS);

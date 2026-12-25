@@ -10,7 +10,7 @@ The unified, combined work is distributed under the terms of the **GNU General P
 - **Upstream Author**: Ryohsuke (`ryohsuke1231`)
 - **Source**: https://github.com/ryohsuke1231/liquid-glass
 - **License**: GNU General Public License v2.0 or later (GPL-2.0-or-later)
-- **Bundled components**: Real-time GPU refraction and dual-kawase blur shader engine, backdrop glass actor pipeline, and window/dock glass management (`fluid-glass/glass/`, `fluid-glass/shaders/`).
+- **Bundled components**: Real-time GPU refraction shader engine, backdrop glass actor pipeline, and window/dock glass management (`fluid-glass/glass/`, `fluid-glass/shaders/`).
 
 ---
 

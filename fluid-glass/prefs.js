@@ -321,9 +321,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             posRow.connect('notify::selected', r => s.set_string('desktop-widgets-position', places[r.get_selected()][0]));
             widgetsRow.add_row(posRow);
         }
-
-        this._switchRow(group, s, 'enable-glass-clock',
-            _('Glass Clock'), _('A clock with glass digits on the desktop'));
     }
 
     _switchRow(group, settings, key, title, subtitle) {
@@ -469,6 +466,13 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             this.sTopbar.connect('changed::system-menu-icon', updateAccentSubtitle);
 
         if (this.sGlass) {
+            this._scaleRow(groupLook, {
+                title: _('Liquid Glass'),
+                subtitle: _('Left: clear. Right: frosted'),
+                min: 0, max: 1, step: 0.05, digits: 2,
+                value: this.sGlass.get_double('glass-frost'),
+                onChange: v => this.sGlass.set_double('glass-frost', Number(v.toFixed(2))),
+            });
             this._switchRow(groupLook, this.sGlass, 'glass-dark',
                 _('Dark Glass'),
                 _('Dark, frosted glass behind text so it reads on any wallpaper. Off: clear glass'));
@@ -570,13 +574,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 onChange: v => setAll('saturation', Number(v.toFixed(2))),
             });
             this._scaleRow(groupShaders, {
-                title: _('Menu Frost'),
-                subtitle: _('Frost behind menus so their text stays readable over busy windows (0 = clear)'),
-                min: 0, max: 1, step: 0.05, digits: 2,
-                value: this.sGlass.get_double('glass-menu-frost'),
-                onChange: v => this.sGlass.set_double('glass-menu-frost', Number(v.toFixed(2))),
-            });
-            this._scaleRow(groupShaders, {
                 title: _('Blur Text Behind Glass'),
                 subtitle: _('When text shows through a menu or panel, frost it (0 = off)'),
                 min: 0, max: 1, step: 0.05, digits: 2,
@@ -599,11 +596,8 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 });
                 adaptiveRow.connect('notify::active', r => {
                     const enabled = r.get_active();
-                    setAll('enable-adaptive-text-color', k => this.sGlass.set_boolean(k, enabled));
-                    for (const extra of ['desktop-widget-enable-adaptive-text-color', 'launcher-enable-adaptive-text-color']) {
-                        if (this._hasKey(this.sGlass, extra))
-                            this.sGlass.set_boolean(extra, enabled);
-                    }
+                    setAll('enable-adaptive-text-color', enabled);
+                    this.sGlass.set_boolean('top-bar-enable-adaptive-text-color', enabled);
                 });
                 groupShaders.add(adaptiveRow);
             }

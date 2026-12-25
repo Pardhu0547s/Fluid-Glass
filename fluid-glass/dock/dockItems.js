@@ -411,7 +411,6 @@ export const DockBackground = GObject.registerClass(
                 if (this.y !== by) this.y = by;
                 if (!isNaN(bw) && this.width !== bw) this.width = bw;
                 if (!isNaN(bh) && this.height !== bh) this.height = bh;
-                if (this.opacity !== 255) this.opacity = 255;
                 if (dock.dash.opacity !== 255) dock.dash.opacity = 255;
             }
         }

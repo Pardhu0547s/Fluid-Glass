@@ -7,7 +7,6 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SwipeTracker from 'resource:///org/gnome/shell/ui/swipeTracker.js';
-import { verticalBoxParams } from '../../shellVersion.js';
 import { isShellMoving, noteMotion } from '../../animation.js';
 import { reportError } from '../../../core/log.js';
 
@@ -82,7 +81,7 @@ export const GridMethods = {
             y_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
         emptyBox.add_child(new St.Label({
             text: this._searchQuery ? 'No matching applications' : 'No applications in this folder',
@@ -115,7 +114,7 @@ export const GridMethods = {
             x_expand: true,
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.START,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
 
         const folders = this._getVisibleFolders(false);
@@ -168,7 +167,7 @@ export const GridMethods = {
             x_align: Clutter.ActorAlign.FILL,
             y_align: Clutter.ActorAlign.START,
             style: `padding: 14px 0 18px 0; spacing: ${rowGap}px;`,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
 
         const totalRows = Math.ceil(apps.length / cols);
@@ -209,7 +208,7 @@ export const GridMethods = {
             y_expand: true,
             x_align: Clutter.ActorAlign.FILL,
             y_align: Clutter.ActorAlign.FILL,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
 
         const dotsReserve = nPages > 1 ? 30 : 8;
@@ -298,7 +297,7 @@ export const GridMethods = {
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.START,
             style: `width: ${pageLogicalW}px; height: ${Math.max(120, pageLogicalH - 14)}px; padding: 14px 0 0 0; spacing: ${rowGap}px;`,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
     },
 
@@ -474,7 +473,7 @@ export const GridMethods = {
             style_class: 'lw-list-text-col',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
 
         const nameLbl = new St.Label({
@@ -528,7 +527,7 @@ export const GridMethods = {
             y_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.START,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
 
         const iconWrap = new St.Bin({

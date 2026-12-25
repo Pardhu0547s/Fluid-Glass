@@ -5,7 +5,6 @@ import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { isActorValid, ensureGlassAllocated, getTransformedRect, resolveMonitorGeometry, setClipIfChanged, stackGlassBelow } from '../actors.js';
 import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop, springIn } from '../animation.js';
 import { AdaptiveText, TextPainter } from '../adaptiveText.js';
-import { BANNER_TRANSPARENT_CLASS } from '../shellVersion.js';
 import { SHADER_PADDING } from '../actors.js';
 import { applyMaterial, materialKeys } from '../material.js';
 
@@ -151,7 +150,7 @@ export class NotificationManager {
     }
 
     _setupBannerEffect(targetActor) {
-        targetActor.add_style_class_name(BANNER_TRANSPARENT_CLASS);
+        targetActor.add_style_class_name('fluid-glass-transparent');
         // Same opening spring as the Control Center, growing from the corner
         // by the clock; GNOME's own slide/fade still runs alongside it.
         // Grow from the top edge, at the side the banner is aligned to.
@@ -315,7 +314,7 @@ export class NotificationManager {
             this.tray._bannerBin.translation_y = this._originalBannerOffset;
         }
         if (this.currentBanner) {
-            this.currentBanner.remove_style_class_name(BANNER_TRANSPARENT_CLASS);
+            this.currentBanner.remove_style_class_name('fluid-glass-transparent');
             this.currentBanner = null;
         }
         stopStageLoop(this._frameSignalSlot, this._frameSlot);

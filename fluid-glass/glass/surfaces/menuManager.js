@@ -1,5 +1,5 @@
 import { MenuGlass, SHADER_PADDING } from './menuGlass.js';
-import { Spring, hexToColorArray, rgbToHex } from '../animation.js';
+import { Spring, rgbToHex } from '../animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
@@ -7,8 +7,7 @@ import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { AdaptiveText, ClassPainter, TextPainter, restingRect } from '../adaptiveText.js';
-import { UnpickableWidget, getAllocatedSize, isActorValid, resolveGlassOrigin, stackGlassBelow } from '../actors.js';
-import { MENU_NO_ANIMATION, accentColors } from '../shellVersion.js';
+import { getAllocatedSize, isActorValid, resolveGlassOrigin, stackGlassBelow } from '../actors.js';
 import { applyMaterial, materialKeys } from '../material.js';
 const TILE_OUTSET = 4;
 const TILE_RADIUS = 13;
@@ -146,20 +145,8 @@ export class MenuManager extends MenuGlass {
     }
 
     _resolveAccentColors() {
-        const accent = accentColors();
-        if (accent)
-            return [rgbToHex(accent[0].red, accent[0].green, accent[0].blue),
-                rgbToHex(accent[1].red, accent[1].green, accent[1].blue)];
-        const parent = new UnpickableWidget({ style_class: 'calendar' });
-        const child = new UnpickableWidget({ style_class: 'calendar-day calendar-today' });
-        child.add_style_pseudo_class('selected');
-        parent.add_child(child);
-        Main.layoutManager.uiGroup.add_child(parent);
-        child.ensure_style();
-        const bgColor = child.get_theme_node().get_background_color();
-        Main.layoutManager.uiGroup.remove_child(parent);
-        parent.destroy();
-        return [rgbToHex(bgColor.red, bgColor.green, bgColor.blue), '#ffffff'];
+        return St.ThemeContext.get_for_stage(global.stage).get_accent_color()
+            .map(color => rgbToHex(color.red, color.green, color.blue));
     }
 
     _applySystemAccentColor() {
@@ -287,10 +274,10 @@ export class MenuManager extends MenuGlass {
             if (restored)
                 return;
             restored = true;
-            menu.close(MENU_NO_ANIMATION);
+            menu.close({ animate: false });
             actor.opacity = opacity;
         };
-        menu.open(MENU_NO_ANIMATION);
+        menu.open({ animate: false });
         actor.opacity = 0;
         this._restoreQuickSettings = restore;
         this._settleHeight(menu, height => {
@@ -387,20 +374,11 @@ export class MenuManager extends MenuGlass {
         uiGroup.set_child_below_sibling(this.glass, root);
     }
 
-    // The menu's own material, with at least the frost chosen for all menus.
     _applyMaterial() {
         if (!this.glass)
             return;
         applyMaterial(this.glass, this._settings, this._keyPrefix);
         this._cornerRadius = this._settings.get_double(this._key('corner-radius'));
-        const frost = this._settings.settings_schema.has_key('glass-menu-frost')
-            ? this._settings.get_double('glass-menu-frost') : 0;
-        this.glass.setBlurRadius(Math.max(this._settings.get_int(this._key('blur-radius')), Math.round(24 * frost)));
-        const minStrength = 0.36 * frost;
-        if (this._settings.get_double(this._key('tint-strength')) < minStrength) {
-            this.glass.setTintColor(...hexToColorArray('#1c1c1e'));
-            this.glass.setTintStrength(minStrength);
-        }
     }
 
     _readMotion() {
@@ -419,10 +397,7 @@ export class MenuManager extends MenuGlass {
         });
         this._connectSetting(this._motionKey ?? this._animationKey(), () => this._readMotion());
         this._bindSpring();
-        const keys = materialKeys(this._settings, this._keyPrefix);
-        if (this._settings.settings_schema.has_key('glass-menu-frost'))
-            keys.push('glass-menu-frost');
-        for (const key of keys)
+        for (const key of materialKeys(this._settings, this._keyPrefix))
             this._connectSetting(key, () => this._applyMaterial());
         this._connectSetting(this._key('glass-expand'), () => {
             this._glassExpand = this._settings.get_int(this._key('glass-expand'));

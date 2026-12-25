@@ -493,21 +493,18 @@ export default class FluidGlassDockExt extends Extension {
     }
 
     _enableSettings() {
-        try {
-            this._interfaceSettings = new Gio.Settings({
-                schema_id: 'org.gnome.desktop.interface',
-            });
-            this._interfaceSettings.connectObject(
-                'changed::color-scheme',
-                () => {
-                    this.animate({ refresh: true });
-                },
-                this
-            );
-        } catch (err) {
-            log.warn(err);
-            this._interfaceSettings = null;
-        }
+        this._interfaceSettings = new Gio.Settings({
+            schema_id: 'org.gnome.desktop.interface',
+        });
+        this._colorScheme = this._interfaceSettings.get_string('color-scheme');
+        this._interfaceSettings.connectObject(
+            'changed::color-scheme',
+            () => {
+                this._colorScheme = this._interfaceSettings.get_string('color-scheme');
+                this.animate({ refresh: true });
+            },
+            this
+        );
 
         this._settings = this.getSettings(schemaId);
         this._settingsKeys = SettingsKeys();
@@ -771,28 +768,11 @@ export default class FluidGlassDockExt extends Extension {
         this.animate();
     }
 
+    // Asked for on every animation frame, so `_colorScheme` holds the setting.
     _getPreferredColorScheme() {
-        let scheme = 'light';
-
-        if (this._interfaceSettings) {
-            try {
-                scheme = this._interfaceSettings.get_string('color-scheme') || 'light';
-            } catch (err) {
-                log.warn(err);
-            }
-        } else if (Main.panel?.has_style_pseudo_class?.('dark')) {
-            return 'dark';
-        }
-
-        if (scheme === 'prefer-dark') {
-            return 'dark';
-        }
-
-        if (scheme === 'default' && Main.panel?.has_style_pseudo_class?.('dark')) {
-            return 'dark';
-        }
-
-        return 'light';
+        const dark = this._colorScheme === 'prefer-dark' ||
+            (this._colorScheme === 'default' && Main.panel?.has_style_pseudo_class?.('dark'));
+        return dark ? 'dark' : 'light';
     }
 
     _updateAnimationFPS() {

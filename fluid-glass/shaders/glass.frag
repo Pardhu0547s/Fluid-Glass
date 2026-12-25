@@ -1,40 +1,34 @@
-uniform sampler2D cogl_sampler0;
-uniform sampler2D cogl_sampler1;
+// The look of the glass. EDGE_FEATHER and SHADOW_RADIUS are also in
+// glassRenderer.js, which works out the area to draw.
+#define EDGE_SMOOTHING 1.0
+#define EDGE_FEATHER 0.75
+#define PROFILE_N 3.6
+#define IOR 2.45
+#define CORNER_SMOOTHING 0.6
+#define RIM_WIDTH 2.6
+#define RIM_INTENSITY 0.85
+#define SHEEN_INTENSITY 0.05
+#define EDGE_SHADE 0.65
+#define EDGE_SHADE_WIDTH 1.0
+#define SHADOW_RADIUS 50.0
+#define SHADOW_INTENSITY 0.07
+// Where the light comes from: 230 degrees.
+#define LIGHT_2D vec2(-0.6427876, -0.7660444)
 
 uniform float resolution_x;
 uniform float resolution_y;
 uniform float corner_radius;
 uniform float max_z;
 uniform float displacement_scale;
-uniform float edge_smoothing;
-uniform float profile_shape_n;
-uniform float ior;
 uniform float chroma_strength;
 uniform float tint_strength;
 uniform float tint_r;
 uniform float tint_g;
 uniform float tint_b;
-uniform float specular_intensity;
-uniform float rim_width;
-uniform float rim_intensity;
-uniform float rim_directional_power;
-uniform float rim_power;
-uniform float rim_light_color_intensity;
-uniform float sheen_intensity;
-uniform float shininess;
 uniform float outline_width;
 uniform float outline_r;
 uniform float outline_g;
 uniform float outline_b;
-uniform float surface_light_enabled;
-uniform float highlight_backdrop_color;
-uniform float corner_smoothing;
-uniform float corner_smoothing_enabled;
-uniform float ao_intensity;
-uniform float ao_radius;
-uniform float light_angle_deg;
-uniform float shadow_radius;
-uniform float shadow_intensity;
 uniform float shadow_max_radius;
 uniform float padding;
 uniform float isDock;
@@ -51,10 +45,6 @@ uniform float blur_tex_h;
 #define EDGE_LENS_REACH 96.0
 
 #define EDGE_LENS_BAND 24.0
-
-uniform float edge_taps_enabled;
-uniform float early_exit_enabled;
-uniform float debug_view;
 
 uniform float brightness;
 uniform float contrast;
@@ -77,20 +67,12 @@ uniform float region_x[MAX_GLASS_REGIONS];
 uniform float region_y[MAX_GLASS_REGIONS];
 uniform float region_w[MAX_GLASS_REGIONS];
 uniform float region_h[MAX_GLASS_REGIONS];
-uniform float region_tint_r[MAX_GLASS_REGIONS];
-uniform float region_tint_g[MAX_GLASS_REGIONS];
-uniform float region_tint_b[MAX_GLASS_REGIONS];
 uniform float region_base_strength[MAX_GLASS_REGIONS];
 uniform float region_r[MAX_GLASS_REGIONS];
 
 uniform float tooltip_pointer_side;
 uniform float tooltip_pointer_size;
 uniform float tooltip_pointer_offset;
-
-#ifdef LG_SHAPE_TEXTURE
-uniform float shape_range;
-uniform float shape_band;
-#endif
 
 float sdCircleRoundRect(vec2 p, vec2 b, float r) {
     vec2 d = abs(p) - b + vec2(r);
@@ -99,8 +81,7 @@ float sdCircleRoundRect(vec2 p, vec2 b, float r) {
 
 vec2 cornerShape(vec2 b, float r) {
     r = min(r, min(b.x, b.y));
-    float s = clamp(corner_smoothing, 0.0, 1.0) * corner_smoothing_enabled;
-    float k = min(1.0 + s, max(min(b.x, b.y) / max(r, 1.0e-3), 1.0));
+    float k = min(1.0 + CORNER_SMOOTHING, max(min(b.x, b.y) / max(r, 1.0e-3), 1.0));
     float n = -1.0 / log2(1.0 - 0.29289322 / k);
     return vec2(r * k, n);
 }
@@ -135,11 +116,10 @@ float regionCornerRadius(vec2 b, float fallbackR) {
     return halfMin;
 }
 
-void findActiveRegion(vec2 pixel_coord, float pad, out vec2 outLocalPos, out vec2 outBoxSize, out vec3 outTint, out float outBaseStrength, out float outCornerRadius) {
+void findActiveRegion(vec2 pixel_coord, float pad, out vec2 outLocalPos, out vec2 outBoxSize, out float outBaseStrength, out float outCornerRadius) {
     float bestD = 1.0e6;
     outLocalPos = vec2(1.0e6);
     outBoxSize = vec2(1.0);
-    outTint = vec3(1.0);
     outBaseStrength = 0.0;
     outCornerRadius = corner_radius;
 
@@ -168,26 +148,10 @@ void findActiveRegion(vec2 pixel_coord, float pad, out vec2 outLocalPos, out vec
             bestD = d;
             outLocalPos = rLocal;
             outBoxSize = rBox;
-            outTint = vec3(region_tint_r[i], region_tint_g[i], region_tint_b[i]);
             outBaseStrength = region_base_strength[i];
             outCornerRadius = r;
         }
     }
-}
-
-float normalizedDepth(float d, vec2 b, float r) {
-    float maxDepth = max(r, 1.0);
-
-    float interiorDepth = max(-d, 0.0);
-    return clamp(interiorDepth / maxDepth, 0.0, 1.0);
-}
-
-float profileHeight(float t, float zScale) {
-    float n = max(profile_shape_n, 1.01);
-    float invT = clamp(1.0 - t, 0.0, 1.0);
-    float inner = max(1.0 - pow(invT, n), 0.0);
-    float h = pow(inner, 1.0 / n);
-    return h * zScale;
 }
 
 float sminPoly(float a, float b, float k) {
@@ -249,18 +213,13 @@ float sdSurface(vec2 p, vec2 b, vec2 corner) {
     return sdRoundRect(p, b, corner);
 }
 
-float getHeight(vec2 p, vec2 b, vec2 corner, float band, float zScale) {
-    float d = sdSurface(p, b, corner);
-
-    float smoothZone = max(edge_smoothing, 1.0);
-    if (d > smoothZone)
+// Height of the glass where the distance to its edge is `d` (negative inside).
+float heightAt(float d, float band, float zScale) {
+    if (d > EDGE_SMOOTHING)
         return 0.0;
-
-    float t = normalizedDepth(d, b, band);
-    float h = profileHeight(t, zScale);
-
-    float fade = 1.0 - smoothstep(-smoothZone, smoothZone, d);
-    return h * fade;
+    float t = clamp(-d / band, 0.0, 1.0);
+    float h = pow(max(1.0 - pow(1.0 - t, PROFILE_N), 0.0), 1.0 / PROFILE_N);
+    return h * zScale * (1.0 - smoothstep(-EDGE_SMOOTHING, EDGE_SMOOTHING, d));
 }
 
 float lensBandFor(float halfMin) {
@@ -285,111 +244,33 @@ vec2 sdRoundRectDir(vec2 p, vec2 b, vec2 corner) {
     return sign(p) * normalize(pow(u, vec2(corner.y - 1.0)) + vec2(1e-6));
 }
 
-vec2 sdSurfaceDir(vec2 p, vec2 b, vec2 corner) {
+// Which way is out, at a point `d` px from the edge.
+vec2 surfaceDir(vec2 p, vec2 b, vec2 corner, float d) {
     if (tooltip_pointer_side > 0.5 && multi_region_mode < 0.5) {
-        const float e = 0.5;
-        vec2 g = vec2(
-            sdTooltipBubble(p + vec2(e, 0.0), b) - sdTooltipBubble(p - vec2(e, 0.0), b),
-            sdTooltipBubble(p + vec2(0.0, e), b) - sdTooltipBubble(p - vec2(0.0, e), b)
-        );
+        vec2 g = vec2(sdTooltipBubble(p + vec2(0.5, 0.0), b), sdTooltipBubble(p + vec2(0.0, 0.5), b)) - d;
         float len = length(g);
         return len > 1.0e-5 ? g / len : vec2(0.0, 1.0);
     }
     return sdRoundRectDir(p, b, corner);
 }
 
-vec2 heightGradient(vec2 p, vec2 b, vec2 corner, float band, float zScale, vec2 resolution) {
-    vec2 dir = sdSurfaceDir(p, b, corner);
+// Along `surfaceDir` the distance grows by one per pixel, so the slope needs
+// no further distances.
+vec2 heightGradient(vec2 dir, float d, float band, float zScale, vec2 resolution) {
     float e = gradientStep(resolution);
-
-    float hOut = getHeight(p + dir * e, b, corner, band, zScale);
-    float hIn  = getHeight(p - dir * e, b, corner, band, zScale);
-
-    return dir * ((hOut - hIn) / (2.0 * e));
+    return dir * ((heightAt(d + e, band, zScale) - heightAt(d - e, band, zScale)) / (2.0 * e));
 }
 
 vec3 getNormal(vec2 gradH) {
     return normalize(vec3(-gradH.x, -gradH.y, 1.0));
 }
 
-#ifdef LG_SHAPE_TEXTURE
-float shapeDistanceAt(vec2 texel, vec2 texSize) {
-    vec2 c = texture2D(cogl_sampler2, texel / texSize).rg;
-    return mix(-shape_range, shape_range, (c.r * 65280.0 + c.g * 255.0) / 65535.0);
-}
-
-float shapeTextureSD(vec2 p) {
-    vec2 size = max(vec2(dock_w, dock_h), vec2(1.0));
-    vec2 st = p / size + 0.5;
-    vec2 beyond = max(abs(st - 0.5) - 0.5, 0.0) * size;
-    vec2 texel = clamp(st * size, vec2(0.5), size - 0.5);
-    return shapeDistanceAt(texel, size * vec2(1.0, 2.0)) + length(beyond);
-}
-
-float shapeLensSD(vec2 p) {
-    vec2 size = max(vec2(dock_w, dock_h), vec2(1.0));
-    vec2 st = p / size + 0.5;
-    vec2 beyond = max(abs(st - 0.5) - 0.5, 0.0) * size;
-    vec2 t = clamp(st, vec2(0.0), vec2(1.0)) * size - 0.5;
-    vec2 i = floor(t);
-    vec2 f = t - i;
-    vec2 f2 = f * f;
-    vec2 f3 = f2 * f;
-    vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
-    vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
-    vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
-    vec2 w3 = f3 / 6.0;
-    vec2 g0 = w0 + w1;
-    vec2 g1 = w2 + w3;
-    vec2 lo = vec2(0.5, size.y + 0.5);
-    vec2 hi = vec2(size.x - 0.5, size.y * 2.0 - 0.5);
-    vec2 h0 = clamp(i - 0.5 + w1 / g0 + vec2(0.0, size.y), lo, hi);
-    vec2 h1 = clamp(i + 1.5 + w3 / g1 + vec2(0.0, size.y), lo, hi);
-    vec2 texSize = size * vec2(1.0, 2.0);
-    float d = g0.y * (g0.x * shapeDistanceAt(h0, texSize) + g1.x * shapeDistanceAt(vec2(h1.x, h0.y), texSize)) +
-              g1.y * (g0.x * shapeDistanceAt(vec2(h0.x, h1.y), texSize) + g1.x * shapeDistanceAt(h1, texSize));
-    return d + length(beyond);
-}
-#endif
-
-#ifdef LG_SHAPE_TEXTURE
-vec2 shapeDir(vec2 p) {
-    const float e = 0.5;
-    vec2 g = vec2(shapeLensSD(p + vec2(e, 0.0)) - shapeLensSD(p - vec2(e, 0.0)),
-                  shapeLensSD(p + vec2(0.0, e)) - shapeLensSD(p - vec2(0.0, e)));
-    float len = length(g);
-    return len > 1.0e-5 ? g / len : vec2(1.0, 0.0);
-}
-
-float heightAtDistance(float d, vec2 b, float band, float zScale) {
-    float smoothZone = max(edge_smoothing, 1.0);
-    if (d > smoothZone)
-        return 0.0;
-    float t = normalizedDepth(d, b, band);
-    float h = profileHeight(t, zScale * lensScaleFor(band));
-    float fade = 1.0 - smoothstep(-smoothZone, smoothZone, d);
-    return h * fade;
-}
-
-vec2 shapeHeightGradient(vec2 p, vec2 b, float zScale, vec2 resolution) {
-    float e = gradientStep(resolution);
-    const float g = 0.5;
-    vec2 grad = vec2(shapeLensSD(p + vec2(g, 0.0)) - shapeLensSD(p - vec2(g, 0.0)),
-                     shapeLensSD(p + vec2(0.0, g)) - shapeLensSD(p - vec2(0.0, g))) / (2.0 * g);
-    float d = shapeTextureSD(p);
-    float band = max(shape_band, 1.0);
-    float slope = (heightAtDistance(d + e, b, band, zScale) - heightAtDistance(d - e, b, band, zScale)) / (2.0 * e);
-    return grad * slope;
-}
-#endif
-
 vec2 getDisplacement(float d, vec3 normal, vec2 resolution) {
     if (d > 0.0)
         return vec2(0.0);
 
     vec3 viewDir = vec3(0.0, 0.0, -1.0);
-    float eta = 1.0 / max(ior, 1.001);
-    vec3 refractedRay = refract(viewDir, normal, eta);
+    vec3 refractedRay = refract(viewDir, normal, 1.0 / IOR);
 
     if (length(refractedRay) < 0.0001)
         return vec2(0.0);
@@ -443,30 +324,27 @@ vec2 blurUV(vec2 fullUV, vec2 resolution) {
     return uv;
 }
 
-vec3 sampleBackdrop(vec2 uvc, vec2 ext, vec2 texel, vec2 resolution) {
-    vec2 o1 = vec2( 0.375, -0.125) * texel;
-    vec2 o2 = vec2( 0.125,  0.375) * texel;
-    vec2 o3 = vec2(-0.375,  0.125) * texel;
-    vec2 o4 = vec2(-0.125, -0.375) * texel;
+vec3 backdropAt(vec2 uv, vec2 resolution) {
+    return texture2D(cogl_sampler0, blurUV(uv, resolution)).rgb;
+}
 
-    vec3 sum =
-        texture2D(cogl_sampler1, blurUV(uvc + o1, resolution)).rgb +
-        texture2D(cogl_sampler1, blurUV(uvc + o2, resolution)).rgb +
-        texture2D(cogl_sampler1, blurUV(uvc + o3, resolution)).rgb +
-        texture2D(cogl_sampler1, blurUV(uvc + o4, resolution)).rgb;
-
-    if (dot(ext, ext) <= 0.0)
-        return sum * 0.25;
-
-    sum +=
-        texture2D(cogl_sampler1, blurUV(uvc + ext * 0.90 + o1, resolution)).rgb +
-        texture2D(cogl_sampler1, blurUV(uvc + ext * 0.55 + o2, resolution)).rgb +
-        texture2D(cogl_sampler1, blurUV(uvc + ext * 0.22 + o3, resolution)).rgb +
-        texture2D(cogl_sampler1, blurUV(uvc - ext * 0.22 + o4, resolution)).rgb +
-        texture2D(cogl_sampler1, blurUV(uvc - ext * 0.55 + o1, resolution)).rgb +
-        texture2D(cogl_sampler1, blurUV(uvc - ext * 0.90 + o2, resolution)).rgb;
-
-    return sum * 0.1;
+// The backdrop as bent by the glass, averaged along the bend (`ext`) where
+// that squeezes many pixels into one, and split into its colors by `chroma`.
+// Green, which the eye sees best, gets the most samples.
+vec3 sampleBackdrop(vec2 uv, vec2 ext, vec2 chroma, vec2 texel, vec2 resolution) {
+    vec3 a = backdropAt(uv + ext * 0.75 + vec2(0.375, -0.125) * texel, resolution);
+    vec3 b = backdropAt(uv + ext * 0.25 + vec2(0.125, 0.375) * texel, resolution);
+    vec3 c = backdropAt(uv - ext * 0.25 + vec2(-0.375, 0.125) * texel, resolution);
+    vec3 d = backdropAt(uv - ext * 0.75 + vec2(-0.125, -0.375) * texel, resolution);
+    vec3 middle = (a + b + c + d) * 0.25;
+    if (dot(chroma * resolution, chroma * resolution) <= 1.0e-4)
+        return middle;
+    vec2 near = ext * 0.5;
+    vec2 redUV = stabilizedUV(uv - chroma, uv);
+    vec2 blueUV = stabilizedUV(uv + chroma, uv);
+    float red = backdropAt(redUV + near, resolution).r + backdropAt(redUV, resolution).r + backdropAt(redUV - near, resolution).r;
+    float blue = backdropAt(blueUV + near, resolution).b + backdropAt(blueUV, resolution).b + backdropAt(blueUV - near, resolution).b;
+    return vec3(red / 3.0, middle.g, blue / 3.0);
 }
 
 float ditherLSB(vec2 p) {
@@ -567,259 +445,107 @@ vec3 lightScheme(vec3 color) {
 void main() {
     vec2 resolution = vec2(resolution_x, resolution_y);
     vec2 uv = cogl_tex_coord_in[0].st;
-
     vec2 pixel_coord = uv * resolution;
-
-    float edgeFeather = max(edge_smoothing, 0.75);
+    bool regions = multi_region_mode > 0.5;
 
     vec2 local_pos;
     vec2 box_size;
-    vec3 activeTint;
-    float activeBaseStrength = 0.0;
-    float activeCornerRadius = corner_radius;
-
-    if (multi_region_mode > 0.5) {
-        findActiveRegion(pixel_coord, padding, local_pos, box_size, activeTint, activeBaseStrength, activeCornerRadius);
+    float regionStrength = 0.0;
+    float cornerRadius = corner_radius;
+    if (regions) {
+        findActiveRegion(pixel_coord, padding, local_pos, box_size, regionStrength, cornerRadius);
     } else {
-        vec2 dock_center = vec2(dock_x + dock_w * 0.5, dock_y + dock_h * 0.5);
-        local_pos = pixel_coord - dock_center;
-
-        if (isDock > 0.5) {
-            vec2 actual_size = vec2(dock_w, dock_h) - vec2(padding * 2.0) - vec2(edgeFeather * 2.0);
-            box_size = max(actual_size * 0.5, vec2(1.0));
-        } else {
-            vec2 actual_size = vec2(dock_w, dock_h) - vec2(padding * 2.0);
-            box_size = max(actual_size * 0.5, vec2(1.0));
-        }
-
-        activeTint = vec3(tint_r, tint_g, tint_b);
+        local_pos = pixel_coord - vec2(dock_x + dock_w * 0.5, dock_y + dock_h * 0.5);
+        float inset = padding + (isDock > 0.5 ? EDGE_FEATHER : 0.0);
+        box_size = max(vec2(dock_w, dock_h) * 0.5 - vec2(inset), vec2(1.0));
     }
 
-    float effCornerRadius = (multi_region_mode > 0.5)
-        ? activeCornerRadius
-        : corner_radius;
-    vec2 corner = cornerShape(box_size, effCornerRadius);
+    vec2 corner = cornerShape(box_size, cornerRadius);
     float d = sdSurface(local_pos, box_size, corner);
+    float shadowReach = regions ? 0.0 : min(SHADOW_RADIUS, max(shadow_max_radius, 5.0));
+    if (d >= max(shadowReach, EDGE_FEATHER)) {
+        cogl_color_out = vec4(0.0);
+        return;
+    }
+
+    float outside = smoothstep(-EDGE_FEATHER, EDGE_FEATHER, d);
+    float inside = 1.0 - outside;
+
+    float shadow = 0.0;
+    if (!regions && outside > 0.0) {
+        // A little wider and darker on the side away from the light.
+        float away = 0.85 + 0.15 * max(dot(normalize(local_pos + vec2(1.0e-4)), vec2(-LIGHT_2D.x, LIGHT_2D.y)), 0.0);
+        float t = clamp(d / max(min(SHADOW_RADIUS * away, shadowReach), 0.001), 0.0, 1.0);
+        float falloff = 0.18 * erfcPositive(t * 2.619) + 1.17 * erfcPositive(t * 0.895);
+        float window = 1.0 - t * t;
+        shadow = clamp(falloff * window * window * window * outside * SHADOW_INTENSITY * away, 0.0, 1.0);
+        if (shadow > 0.0)
+            shadow = max(shadow + ditherLSB(pixel_coord + vec2(37.0, 17.0)), 0.0);
+    }
+    vec3 shadowColor = vec3(0.03, 0.04, 0.08);
+    if (inside <= 0.0) {
+        cogl_color_out = vec4(max(shadowColor + ditherLSB(pixel_coord), 0.0) * shadow, shadow) * cogl_color_in;
+        return;
+    }
 
     float halfMin = min(box_size.x, box_size.y);
-    if (tooltip_pointer_side > 0.5 && multi_region_mode < 0.5) {
+    if (tooltip_pointer_side > 0.5 && !regions) {
         float pt = clamp(tooltip_pointer_size, 0.0, 24.0);
         halfMin = (tooltip_pointer_side < 2.5)
             ? min(box_size.x, max(box_size.y - 0.5 * pt, 1.0))
             : min(max(box_size.x - 0.5 * pt, 1.0), box_size.y);
     }
     float lensBand = lensBandFor(halfMin);
-
-#ifdef LG_SHAPE_TEXTURE
-    d = shapeTextureSD(local_pos);
-    lensBand = max(shape_band, 1.0);
-#endif
     float lensScale = lensScaleFor(lensBand);
 
-    float outsideTransition = smoothstep(-edgeFeather, edgeFeather, d);
-    float insideMask = 1.0 - outsideTransition;
-    float outsideMask = outsideTransition;
-
-    float shadowReach = (multi_region_mode > 0.5 || shadow_intensity <= 0.0 || shadow_radius <= 0.0)
-        ? 0.0
-        : min(shadow_radius, max(shadow_max_radius, 5.0));
-    if (early_exit_enabled > 0.5 && debug_view < 0.5 && d >= max(shadowReach, edgeFeather)) {
-        cogl_color_out = vec4(0.0);
-        return;
-    }
-
-    float smoothZoneEarly = max(edge_smoothing, 1.0);
-    float interiorThreshold = max(
-        max(lensBand + gradientStep(resolution) + smoothZoneEarly,
-            edgeFeather * 4.0),
-        max(max(ao_radius, rim_width), outline_width + 1.0));
-
-    float lightAngleRad = radians(light_angle_deg);
-    float shadowAlpha = 0.0;
-    if (multi_region_mode < 0.5 && shadow_intensity > 0.0 && shadow_radius > 0.0 && outsideMask > 0.0) {
-        vec2 lightDir2D = vec2(cos(lightAngleRad), -sin(lightAngleRad));
-        vec2 shadowDir   = -lightDir2D;
-
-#ifdef LG_SHAPE_TEXTURE
-        vec2 outwardDir = shapeDir(local_pos);
-#else
-        vec2 outwardDir = normalize(local_pos + vec2(1e-4));
-#endif
-        float lightAlignment = max(dot(outwardDir, shadowDir), 0.0);
-
-        float dirRadius    = 0.85 + lightAlignment * 0.15;
-        float dirIntensity = 0.85 + lightAlignment * 0.15;
-
-        float maxRadius = shadowReach;
-        float effectiveRadius    = min(shadow_radius * dirRadius, maxRadius);
-
-        float radiusEnable = smoothstep(0.0, 0.75, shadow_radius);
-        float effectiveIntensity = shadow_intensity * dirIntensity * radiusEnable;
-
-        float safeRadius = max(effectiveRadius, 0.001);
-
-        float shadow_t = clamp(d / safeRadius, 0.0, 1.0);
-        float edgeShadow = 0.18 * erfcPositive(shadow_t * 2.619) +
-            1.17 * erfcPositive(shadow_t * 0.895);
-        float shadowWindow = 1.0 - shadow_t * shadow_t;
-        shadowWindow = shadowWindow * shadowWindow * shadowWindow;
-
-        shadowAlpha = clamp(
-            edgeShadow * shadowWindow * outsideMask * effectiveIntensity,
-            0.0, 1.0
-        );
-
-        if (shadowAlpha > 0.0)
-            shadowAlpha = max(shadowAlpha + ditherLSB(pixel_coord + vec2(37.0, 17.0)), 0.0);
-    }
-
-    if (debug_view > 0.5) {
-        float dbgShadow = (debug_view < 1.5) ? pow(shadowAlpha, 0.35) : shadowAlpha;
-        float dbgInside = (debug_view < 1.5) ? pow(insideMask, 0.35) : insideMask;
-        cogl_color_out = vec4(dbgShadow, dbgInside, 0.0, 1.0) * cogl_color_in;
-        return;
-    }
-
-    vec3 shadowColor = vec3(0.03, 0.04, 0.08);
-
-    if (early_exit_enabled > 0.5 && insideMask <= 0.0) {
-        vec3 finalRgb = max(shadowColor * shadowAlpha + ditherLSB(pixel_coord) * shadowAlpha, 0.0);
-        cogl_color_out = vec4(finalRgb, shadowAlpha) * cogl_color_in;
-        return;
-    }
-
-    vec3 normal;
-    vec2 disp;
-    vec3 refractedRgb;
-    if (early_exit_enabled > 0.5 && -d >= interiorThreshold) {
-        normal = vec3(0.0, 0.0, 1.0);
-        disp = vec2(0.0);
-        vec2 uvFlat = stabilizedUV(uv, uv);
-        refractedRgb = texture2D(cogl_sampler1, blurUV(uvFlat, resolution)).rgb;
+    vec3 normal = vec3(0.0, 0.0, 1.0);
+    vec3 refracted;
+    // Away from its edge the glass is flat: one sample is enough.
+    if (-d >= max(lensBand + gradientStep(resolution) + EDGE_SMOOTHING, outline_width + 1.0)) {
+        refracted = backdropAt(stabilizedUV(uv, uv), resolution);
     } else {
-#ifdef LG_SHAPE_TEXTURE
-        vec2 gradH = shapeHeightGradient(local_pos, box_size, max_z, resolution);
-#else
-        vec2 gradH = heightGradient(local_pos, box_size, corner, lensBand, max_z * lensScale, resolution);
-#endif
-        normal = getNormal(gradH);
+        vec2 dir = surfaceDir(local_pos, box_size, corner, d);
+        normal = getNormal(heightGradient(dir, d, lensBand, max_z * lensScale, resolution));
 
-        disp = getDisplacement(d, normal, resolution);
+        float edgeT = clamp(1.0 - max(-d, 0.0) / lensBand, 0.0, 1.0);
+        vec2 bend = getDisplacement(d, normal, resolution) * resolution * pow(edgeT, EDGE_LENS_FALLOFF) * lensScale;
+        float bendPx = length(bend);
+        vec2 bendDir = bend / max(bendPx, 1.0e-4);
+        bendPx = min(bendPx, EDGE_LENS_REACH);
+        vec2 shift = bendDir * bendPx / resolution;
 
-        float bevelPx = max(lensBand, 0.001);
-        float depthPx = max(-d, 0.0);
-        float edgeT = clamp(1.0 - depthPx / bevelPx, 0.0, 1.0);
-
-        float lensShape = pow(edgeT, EDGE_LENS_FALLOFF);
-
-        vec2 dispPx = disp * resolution * lensShape * lensScale;
-        float dispLenPx = length(dispPx);
-        vec2 dispDirPx = dispPx / max(dispLenPx, 1.0e-4);
-        if (dispLenPx > EDGE_LENS_REACH) {
-            dispLenPx = EDGE_LENS_REACH;
-            dispPx = dispDirPx * EDGE_LENS_REACH;
-        }
-
-        disp = dispPx / max(resolution, vec2(1.0));
-
-        float shapeRate = EDGE_LENS_FALLOFF * pow(edgeT, EDGE_LENS_FALLOFF - 1.0) / bevelPx;
-        float footprintPx = 2.0 * dispLenPx * (shapeRate + 1.0 / bevelPx);
-        vec2 footprintExt = (footprintPx > 2.0 && edge_taps_enabled > 0.5)
-            ? dispDirPx * (min(footprintPx, 64.0) * 0.5) / resolution
-            : vec2(0.0);
-
-        vec2 refractedUv = stabilizedUV(uv + disp, uv);
-
-        vec2 chromaVec = disp * clamp(chroma_strength, 0.0, 1.0);
-        vec2 uvG = refractedUv;
-
-        vec2 chromaPx = chromaVec * resolution;
-        bool chromaActive = dot(chromaPx, chromaPx) > 1.0e-4;
-
-        float edgeProximity = 1.0 - smoothstep(0.0, edgeFeather * 4.0, -d);
-        float aa_spread = mix(0.75, 2.5, edgeProximity);
-        vec2 texel = vec2(aa_spread) / resolution;
-
-        if (chromaActive) {
-            vec2 uvR = stabilizedUV(refractedUv - chromaVec, refractedUv);
-            vec2 uvB = stabilizedUV(refractedUv + chromaVec, refractedUv);
-
-            refractedRgb = vec3(
-                sampleBackdrop(uvR, footprintExt, texel, resolution).r,
-                sampleBackdrop(uvG, footprintExt, texel, resolution).g,
-                sampleBackdrop(uvB, footprintExt, texel, resolution).b
-            );
-        } else {
-            refractedRgb = sampleBackdrop(uvG, footprintExt, texel, resolution);
-        }
+        float squeeze = 2.0 * bendPx * (EDGE_LENS_FALLOFF * pow(edgeT, EDGE_LENS_FALLOFF - 1.0) + 1.0) / lensBand;
+        vec2 ext = squeeze > 2.0 ? bendDir * (min(squeeze, 64.0) * 0.5) / resolution : vec2(0.0);
+        vec2 texel = vec2(mix(2.5, 0.75, smoothstep(0.0, EDGE_FEATHER * 4.0, -d))) / resolution;
+        refracted = sampleBackdrop(stabilizedUV(uv + shift, uv), ext, shift * clamp(chroma_strength, 0.0, 1.0), texel, resolution);
     }
 
-    vec3 adjustedRefracted = applySCB(refractedRgb, brightness, contrast, saturation);
-
-    vec3 insideBaseColor = mix(adjustedRefracted, activeTint, activeBaseStrength);
-    insideBaseColor = mix(insideBaseColor, vec3(tint_r, tint_g, tint_b), tint_strength);
+    vec3 color = applySCB(refracted, brightness, contrast, saturation);
+    color = mix(color, vec3(1.0), regionStrength);
+    color = mix(color, vec3(tint_r, tint_g, tint_b), tint_strength);
     if (carries_text > 0.5)
-        insideBaseColor = mix(darkScheme(insideBaseColor), lightScheme(insideBaseColor), light_scheme);
+        color = mix(darkScheme(color), lightScheme(color), light_scheme);
 
-    vec3 baseColor = insideBaseColor;
+    // The edge: a dark line, except where the light falls on it.
+    vec3 lightDir = normalize(vec3(LIGHT_2D, 0.38));
+    float lightMask = pow(abs(dot(normal, lightDir)), 1.7);
+    color *= 1.0 - (1.0 - smoothstep(0.0, EDGE_SHADE_WIDTH, -d)) * EDGE_SHADE * (1.0 - lightMask);
 
-    float aoMask = 1.0 - smoothstep(0.0, max(ao_radius, 0.001), -d);
+    float edgeBand = 1.0 - smoothstep(0.0, RIM_WIDTH, abs(d));
+    float tilt = 1.0 - max(normal.z, 0.0);
+    float rim = mix(pow(edgeBand, 0.85), tilt * tilt * tilt, 0.55) * edgeBand * lightMask * RIM_INTENSITY;
+    float sheen = pow(max(dot(normal, lightDir), 0.0), 1.65) * mix(1.0, 0.55, edgeBand) * SHEEN_INTENSITY;
+    float light = rim + sheen + edgeBand * 0.008;
 
-    vec3 lightDir = normalize(vec3(cos(lightAngleRad), sin(lightAngleRad), 0.38));
-    vec3 viewDir = vec3(0.0, 0.0, 1.0);
-    vec3 reflectDir = reflect(-lightDir, normal);
-    float response = 1.0;
+    vec3 lit = min(color + light - color * light, vec3(1.0));
+    if (edgeBand > 0.0)
+        lit = backdropHighlight(color, lit, light);
 
-    float safeRimWidth = max(rim_width, 0.001);
-    float edgeBand = (1.0 - smoothstep(0.0, safeRimWidth, abs(d))) * step(0.0005, rim_width);
+    if (outline_width > 0.0 && !regions)
+        lit = mix(lit, vec3(outline_r, outline_g, outline_b), smoothstep(-outline_width - 0.5, -outline_width + 0.5, d));
 
-    float rimDot = 1.0 - max(dot(normal, viewDir), 0.0);
-    float rimFresnel = pow(max(rimDot, 0.0), max(rim_power, 0.001));
-    float lightMask = pow(abs(dot(normal, lightDir)), max(rim_directional_power, 1.0));
-
-    float aoLight = mix(1.0, 1.0 - lightMask, surface_light_enabled);
-    baseColor *= (1.0 - aoMask * ao_intensity * aoLight);
-
-    float rimShape = mix(pow(edgeBand, 0.85), rimFresnel, 0.55) * edgeBand;
-    float finalRimLight = rimShape * lightMask * rim_intensity * rim_light_color_intensity * response;
-
-    float specularDot = max(dot(reflectDir, viewDir), 0.0);
-    float specularLight = pow(specularDot, max(shininess, 1.0)) * specular_intensity * response;
-    float specMask = mix(0.25, 1.0, insideMask) * edgeBand;
-    specularLight *= specMask;
-
-    float idleRim = edgeBand * 0.008;
-
-    float sheenFacing = max(dot(normal, lightDir), 0.0);
-    float surfaceSheen = pow(sheenFacing, 1.65);
-    surfaceSheen *= mix(1.0, 0.55, edgeBand);
-    float sheenLight = surfaceSheen * sheen_intensity;
-
-    float alpha = insideMask;
-
-    float addedLight = (specularLight + finalRimLight + idleRim + sheenLight) * surface_light_enabled;
-
-    vec3 litColor = baseColor + addedLight - (baseColor * addedLight);
-
-    float maxChannel = max(litColor.r, max(litColor.g, litColor.b));
-    if (maxChannel > 1.0) {
-        litColor /= maxChannel;
-    }
-    litColor = max(litColor, 0.0);
-
-    if (highlight_backdrop_color > 0.5 && addedLight > 0.0 && alpha > 0.0)
-        litColor = backdropHighlight(baseColor, litColor, addedLight);
-
-    if (outline_width > 0.0 && multi_region_mode < 0.5) {
-        float outlineMask = smoothstep(-outline_width - 0.5, -outline_width + 0.5, d);
-        litColor = mix(litColor, vec3(outline_r, outline_g, outline_b), outlineMask);
-    }
-
-    float shadowContribution = shadowAlpha * (1.0 - alpha);
-    vec3 finalRgb   = litColor * alpha + shadowColor * shadowContribution;
-    float finalAlpha = alpha + shadowContribution;
-
-    finalRgb = max(finalRgb + ditherLSB(pixel_coord) * finalAlpha, 0.0);
-
-    cogl_color_out = vec4(finalRgb, finalAlpha) * cogl_color_in;
+    float shadowPart = shadow * outside;
+    float alpha = inside + shadowPart;
+    vec3 rgb = max(lit * inside + shadowColor * shadowPart + ditherLSB(pixel_coord) * alpha, 0.0);
+    cogl_color_out = vec4(rgb, alpha) * cogl_color_in;
 }

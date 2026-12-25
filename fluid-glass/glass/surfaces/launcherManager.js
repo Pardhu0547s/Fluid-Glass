@@ -12,7 +12,6 @@ import { ContentLens } from '../rendering/pipelines.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
 import { startSyncLoop, stopStageLoop, RectTween, RectSpring } from '../animation.js';
 import { AdaptiveText, TextPainter } from '../adaptiveText.js';
-import { verticalBoxParams } from '../shellVersion.js';
 import { SHADER_PADDING } from '../actors.js';
 import { applyMaterial } from '../material.js';
 import { OpeningSpring } from './openingSpring.js';
@@ -48,14 +47,12 @@ export class Launcher {
     _path;
     _settings;
     _logger;
-    _icons;
     static instance = null;
     _settingsIds = [];
     _materialIds = [];
     _keybinding = false;
     _root = null;
     _panel = null;
-    _iconBackdropHost = null;
     _entry = null;
     _list = null;
     _resultsBox = null;
@@ -87,11 +84,10 @@ export class Launcher {
     _terms = [];
     _text;
 
-    constructor(_path, _settings, _logger, _icons) {
+    constructor(_path, _settings, _logger) {
         this._path = _path;
         this._settings = _settings;
         this._logger = _logger;
-        this._icons = _icons;
         this._text = new AdaptiveText({
             settings: _settings,
             prefix: 'launcher',
@@ -148,7 +144,7 @@ export class Launcher {
         const width = this._panelWidth(false, monitor.width);
         const panel = new St.BoxLayout({
             style_class: 'fluid-glass-launcher', reactive: true, can_focus: true, width,
-            x: Math.round((monitor.width - width) / 2), y: this._panelTop(monitor.height), ...verticalBoxParams()
+            x: Math.round((monitor.width - width) / 2), y: this._panelTop(monitor.height), orientation: Clutter.Orientation.VERTICAL
         });
         panel.connect('key-press-event', (_actor, event) => this._onPinnedKey(event));
         root.connect('button-press-event', (_actor, event) => {
@@ -170,13 +166,13 @@ export class Launcher {
             primary_icon: new St.Icon({ icon_name: 'edit-find-symbolic', style_class: 'lg-launcher-entry-icon' })
         });
         entry.hint_actor.opacity = HINT_OPACITY;
-        const list = new St.BoxLayout({ style_class: 'lg-launcher-list', x_expand: true, ...verticalBoxParams() });
+        const list = new St.BoxLayout({ style_class: 'lg-launcher-list', x_expand: true, orientation: Clutter.Orientation.VERTICAL });
         const resultsBox = new St.ScrollView({
             style_class: 'lg-launcher-results', x_expand: true, visible: false,
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true
         });
         resultsBox.set_child(list);
-        const searchBox = new St.BoxLayout({ style_class: 'lg-launcher-page', x_expand: true, ...verticalBoxParams() });
+        const searchBox = new St.BoxLayout({ style_class: 'lg-launcher-page', x_expand: true, orientation: Clutter.Orientation.VERTICAL });
         searchBox.add_child(entry);
         searchBox.add_child(resultsBox);
         const pinnedBox = new St.ScrollView({
@@ -186,14 +182,10 @@ export class Launcher {
         });
         panel.add_child(searchBox);
         panel.add_child(pinnedBox);
-        const iconBackdropHost = new St.Widget({ name: 'fluid-glass-launcher-icons', width: monitor.width, height: monitor.height });
-        root.add_child(iconBackdropHost);
-        this._icons.prepareLauncherHost(iconBackdropHost);
         root.add_child(panel);
         Main.layoutManager.uiGroup.add_child(root);
         this._root = root;
         this._panel = panel;
-        this._iconBackdropHost = iconBackdropHost;
         this._entry = entry;
         this._list = list;
         this._resultsBox = resultsBox;
@@ -247,7 +239,6 @@ export class Launcher {
         const glass = this._glass;
         this._glass = null;
         this._panel = null;
-        this._iconBackdropHost = null;
         this._entry = null;
         this._list = null;
         this._resultsBox = null;
@@ -698,10 +689,7 @@ export class Launcher {
 
     _resultIcon(result, size) {
         const gicon = result.provider?.appInfo?.get_icon();
-        const icon = result.meta.createIcon(size) ?? (gicon ? new St.Icon({ gicon, icon_size: size }) : null);
-        if (icon instanceof St.Icon && result.provider?.id === 'applications')
-            this._icons.styleLauncherIcon(icon, result.meta.id, this._iconBackdropHost);
-        return icon;
+        return result.meta.createIcon(size) ?? (gicon ? new St.Icon({ gicon, icon_size: size }) : null);
     }
 
     _pinOf(result, icon) {
@@ -753,7 +741,7 @@ export class Launcher {
             box.add_child(new St.Widget({ style_class: 'lg-launcher-pin', width: PIN_ICON_SIZE }));
             row.connect('clicked', activate);
         }
-        const text = new St.BoxLayout({ y_align: Clutter.ActorAlign.CENTER, x_expand: true, ...verticalBoxParams() });
+        const text = new St.BoxLayout({ y_align: Clutter.ActorAlign.CENTER, x_expand: true, orientation: Clutter.Orientation.VERTICAL });
         const name = new St.Label({ text: title, style_class: 'lg-launcher-name' });
         name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         text.add_child(name);
@@ -774,11 +762,8 @@ export class Launcher {
     _pinIcon(pin, size) {
         if (pin.provider === 'applications' && pin.id.endsWith('.desktop')) {
             const app = Shell.AppSystem.get_default().lookup_app(pin.id);
-            if (app) {
-                const icon = app.create_icon_texture(size);
-                this._icons.styleLauncherIcon(icon, pin.id, this._iconBackdropHost);
-                return icon;
-            }
+            if (app)
+                return app.create_icon_texture(size);
         }
         let gicon = null;
         try {
@@ -794,7 +779,7 @@ export class Launcher {
     _showPinned() {
         const view = this._pinnedBox;
         view.get_child()?.destroy();
-        const page = new St.BoxLayout({ style_class: 'lg-launcher-page', x_expand: true, ...verticalBoxParams() });
+        const page = new St.BoxLayout({ style_class: 'lg-launcher-page', x_expand: true, orientation: Clutter.Orientation.VERTICAL });
         const header = new St.BoxLayout({ style_class: 'lg-launcher-header' });
         const back = new St.Button({
             style_class: 'lg-launcher-back', can_focus: false, accessible_name: 'Back to the search',
@@ -833,7 +818,7 @@ export class Launcher {
                 const button = new St.Button({ style_class: 'lg-launcher-tile', can_focus: false, width: tile });
                 const content = new St.BoxLayout({
                     style_class: 'lg-launcher-tile-box', x_align: Clutter.ActorAlign.CENTER,
-                    y_align: Clutter.ActorAlign.CENTER, x_expand: true, y_expand: true, ...verticalBoxParams()
+                    y_align: Clutter.ActorAlign.CENTER, x_expand: true, y_expand: true, orientation: Clutter.Orientation.VERTICAL
                 });
                 const icon = this._pinIcon(pin, iconSize);
                 icon.x_align = Clutter.ActorAlign.CENTER;
@@ -860,7 +845,7 @@ export class Launcher {
         this._tileCount = this._items.length;
         if (rest.length) {
             page.add_child(new St.Label({ text: 'Files', style_class: 'lg-launcher-section' }));
-            const list = new St.BoxLayout({ style_class: 'lg-launcher-list', ...verticalBoxParams() });
+            const list = new St.BoxLayout({ style_class: 'lg-launcher-list', orientation: Clutter.Orientation.VERTICAL });
             for (const pin of rest) {
                 const provider = this._providers().find(p => p.id === pin.provider);
                 const row = this._row(this._pinIcon(pin, ICON_SIZE), pin.name, pin.description || provider?.appInfo?.get_name() || '', pin, () => this._activatePin(pin), refresh);

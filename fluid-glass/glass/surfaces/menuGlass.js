@@ -6,13 +6,10 @@ import St from 'gi://St';
 
 import { applyGlassScale, ensureGlassAllocated, getAllocatedSize, isActorValid, placeScreenGlass, resolveMonitorGeometry, GLASS_SHADOW_MAX_RADIUS, SHADER_PADDING } from '../actors.js';
 import { addFrameTicker, applyMenuFrame, motionAllowed, normalizeAnimationIntervalMs, removeFrameTicker, showMenuAtRest, startSyncLoop, stepMenuSpring, stopStageLoop } from '../animation.js';
-import { MENU_NO_ANIMATION } from '../shellVersion.js';
 export { SHADER_PADDING };
 
 // How many frames to wait for a menu to appear before showing it at rest.
-export const INTRO_WAIT_FRAMES = 30;
 // GNOME's own menu animation properties, which the glass animation replaces.
-export const BOXPOINTER_EASED = ['opacity', 'translation-x', 'translation-y', 'scale-x', 'scale-y'];
 
 export class MenuGlass {
     _frameSyncId = 0;
@@ -219,7 +216,7 @@ export class MenuGlass {
             actor.opacity = 255;
         }
         if (menu.isOpen)
-            menu.close(MENU_NO_ANIMATION);
+            menu.close({ animate: false });
     }
 
     _destroyGlass() {

@@ -1,5 +1,5 @@
 export const GLASS_SURFACES = [
-    'dock', 'panel-menu', 'menu', 'quick-settings', 'top-bar', 'notification', 'osd',
+    'dock', 'panel-menu', 'menu', 'quick-settings', 'notification', 'osd',
     'launchwindow', 'launcher', 'desktop-widget',
 ];
 
@@ -59,7 +59,9 @@ export function setOnAllSurfaces(glassSettings, property, value) {
         if (!hasKey(glassSettings, key))
             continue;
         const type = glassSettings.settings_schema.get_key(key).get_value_type().dup_string();
-        if (type === 'i')
+        if (type === 'b')
+            glassSettings.set_boolean(key, value);
+        else if (type === 'i')
             glassSettings.set_int(key, Math.round(value));
         else
             glassSettings.set_double(key, value);

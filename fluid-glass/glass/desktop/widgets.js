@@ -12,7 +12,6 @@ import { formatTime } from 'resource:///org/gnome/shell/misc/dateUtils.js';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
 import { addFrameTicker, removeFrameTicker } from '../animation.js';
-import { verticalBoxParams } from '../shellVersion.js';
 import { ContentLens } from '../rendering/pipelines.js';
 import { SHADER_PADDING } from '../actors.js';
 import { MPRIS_PREFIX, MPRIS_PATH, PLAYER_IFACE } from '../../core/dbusNames.js';
@@ -72,7 +71,7 @@ export class GlassCard {
         this.glass.setPadding(SHADER_PADDING);
         this.glass.setShadowMaxRadius(SHADOW_MARGIN - 8);
         this.actor.add_child(this.glass);
-        this.box = new St.BoxLayout({ style_class: 'fluid-glass-desktop-card', width, ...verticalBoxParams() });
+        this.box = new St.BoxLayout({ style_class: 'fluid-glass-desktop-card', width, orientation: Clutter.Orientation.VERTICAL });
         this.actor.add_child(this.box);
         connectClicks(this.actor, () => this.activate(), (x, y) => env.menu(this, x, y));
         const watch = (key, fn) => this._settingsIds.push(env.settings.connect(`changed::${key}`, fn));
@@ -162,7 +161,7 @@ export class EventsWidget extends GlassCard {
     constructor(env) {
         super('events', env, CARD_WIDTH);
         this._title = new St.Label({ style_class: 'lg-title', text: 'Up Next' });
-        this._list = new St.BoxLayout({ style_class: 'lg-list', ...verticalBoxParams() });
+        this._list = new St.BoxLayout({ style_class: 'lg-list', orientation: Clutter.Orientation.VERTICAL });
         this.box.add_child(this._title);
         this.box.add_child(this._list);
         this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
@@ -417,7 +416,7 @@ export class WeatherWidget extends GlassCard {
         this._summary.text = report.range ? `${report.summary}\n${report.range}` : report.summary;
         this._hours.destroy_all_children();
         for (const hour of report.hours) {
-            const column = new St.BoxLayout({ style_class: 'lg-hour', x_expand: true, ...verticalBoxParams() });
+            const column = new St.BoxLayout({ style_class: 'lg-hour', x_expand: true, orientation: Clutter.Orientation.VERTICAL });
             column.add_child(new St.Label({ text: hour.label, style_class: 'lg-small', x_align: Clutter.ActorAlign.CENTER }));
             column.add_child(new St.Icon({ icon_name: hour.icon, icon_size: 18, x_align: Clutter.ActorAlign.CENTER }));
             column.add_child(new St.Label({ text: hour.temp, style_class: 'lg-small', x_align: Clutter.ActorAlign.CENTER }));
@@ -610,7 +609,7 @@ export class MediaWidget extends GlassCard {
         const rounded = new ContentLens();
         this._art.add_effect(rounded);
         this._art.connect('notify::allocation', () => rounded.shape([0, 0, this._art.width, this._art.height], 1, ART_RADIUS, 0));
-        const text = new St.BoxLayout({ y_align: Clutter.ActorAlign.CENTER, x_expand: true, ...verticalBoxParams() });
+        const text = new St.BoxLayout({ y_align: Clutter.ActorAlign.CENTER, x_expand: true, orientation: Clutter.Orientation.VERTICAL });
         this._title = new St.Label({ style_class: 'lg-title' });
         this._artist = new St.Label({ style_class: 'lg-dim' });
         for (const label of [this._title, this._artist])

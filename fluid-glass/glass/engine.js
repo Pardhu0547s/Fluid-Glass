@@ -11,7 +11,6 @@ import {OsdManager} from './surfaces/osdManager.js';
 import {DialogManager} from './surfaces/dialogManager.js';
 import {DesktopLayer} from './desktop/desktopLayer.js';
 import {Launcher} from './surfaces/launcherManager.js';
-import {IconStyler} from './iconStyle/iconStyler.js';
 import {AppGridManager} from './surfaces/appGridManager.js';
 import {LaunchWindow} from './surfaces/launchWindowManager.js';
 import {cancelWaitingReads} from './backdropSampling.js';
@@ -52,19 +51,15 @@ export class GlassEngine {
             this._desktopLayer = new DesktopLayer(path, settings, logger, this._openPreferences);
             this._desktopLayer.setup();
 
-            this._iconStyler = new IconStyler(path, settings, logger);
-            this._iconStyler.setup();
-
             this._appGridManager = new AppGridManager(path, settings, logger);
             this._appGridManager.setup();
 
             this._launchWindow = new LaunchWindow(path, settings, logger, this._openPreferences);
             this._launchWindow.setup();
 
-            this._launcher = new Launcher(path, settings, logger, this._iconStyler);
+            this._launcher = new Launcher(path, settings, logger);
             this._launcher.setup();
         }
-
 
         this._notificationManager = new NotificationManager(path, settings, logger);
         this._notificationManager.setup();
@@ -107,7 +102,6 @@ export class GlassEngine {
         this._launcher?.cleanup();
         this._launcher = null;
 
-
         this._menuManager?.cleanup();
         this._menuManager = null;
 
@@ -122,9 +116,6 @@ export class GlassEngine {
 
         this._appGridManager?.cleanup();
         this._appGridManager = null;
-
-        this._iconStyler?.cleanup();
-        this._iconStyler = null;
 
         this._notificationManager?.cleanup();
         this._notificationManager = null;

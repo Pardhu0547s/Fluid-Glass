@@ -197,7 +197,6 @@ export const Services = class {
             return false;
         }
 
-        this.last_mounted = mount;
         this.setupMountIcon(mount);
         this.extension.animate();
         return true;

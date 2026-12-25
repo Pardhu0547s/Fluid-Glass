@@ -7,7 +7,6 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import { isActorValid } from '../../actors.js';
-import { verticalBoxParams } from '../../shellVersion.js';
 import {APP_FOLDER_CHILD_SCHEMA, slugifyFolderId} from './appFolders.js';
 
 export const MenusMethods = {
@@ -73,7 +72,7 @@ export const MenusMethods = {
         const menu = new St.BoxLayout({
             style_class: 'lw-popup-menu',
             reactive: true,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
 
         if (parentItems) {
@@ -464,14 +463,14 @@ export const MenusMethods = {
         const card = new St.BoxLayout({
             style_class: 'lw-modal-card',
             reactive: true,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
         const subtitle = new St.Label({ text, style_class: 'lw-modal-subtitle' });
         subtitle.clutter_text.set({ line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR });
         const actions = new St.BoxLayout({
             style_class: vertical ? 'lw-modal-actions-vertical' : 'lw-modal-actions',
             x_expand: true,
-            ...vertical ? verticalBoxParams() : {},
+            ...vertical ? { orientation: Clutter.Orientation.VERTICAL } : {},
         });
         const made = buttons.map(([label, kind, action]) => {
             const button = new St.Button({

@@ -14,7 +14,6 @@ import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extensi
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
 import { startSyncLoop, stopStageLoop, RectTween, springIn } from '../animation.js';
-import { verticalBoxParams } from '../shellVersion.js';
 import { APP_FOLDERS_SCHEMA } from './launchWindow/appFolders.js';
 import { GridMethods } from './launchWindow/grid.js';
 import { FoldersMethods } from './launchWindow/folders.js';
@@ -468,7 +467,7 @@ export class LaunchWindow {
             width: geom.stageW,
             height: geom.stageH,
             style: `width: ${geom.logicalW}px; height: ${geom.logicalH}px;`,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
 
         this._buildHeader(panel);
@@ -480,7 +479,7 @@ export class LaunchWindow {
             y_expand: true,
             x_align: Clutter.ActorAlign.FILL,
             y_align: Clutter.ActorAlign.FILL,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
         panel.add_child(bodyBin);
 
@@ -688,7 +687,7 @@ export class LaunchWindow {
         const chipsWrap = new St.BoxLayout({
             style_class: 'lw-chips-wrap',
             x_expand: true,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
 
         const chipsScroll = new St.ScrollView({

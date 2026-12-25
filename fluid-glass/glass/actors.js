@@ -4,7 +4,7 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { safeRegisterClass } from './shellVersion.js';
+import { safeRegisterClass } from './platform.js';
 const _gobjectToString = GObject.Object.prototype.toString;
 
 export function isActorValid(actor) {

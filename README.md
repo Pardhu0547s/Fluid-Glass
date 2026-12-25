@@ -15,10 +15,11 @@ It comes in three parts, and the installer sets up all of them:
 ## What you get
 
 - **Glass everywhere.** Menus, panels and the dock blur and bend whatever is behind them, like real glass. Text on the glass switches between light and dark on its own so it stays readable.
+- **Liquid Glass slider.** One slider in Settings sets how clear or frosted all the glass is.
 - **Dark Glass.** One switch (in the Control Center or in Settings) makes the glass darker and more frosted, so text is easy to read on any wallpaper.
 - **Control Center.** Floating glass tiles for Wi-Fi, Bluetooth, sound, display brightness, dark mode, Night Light, airplane mode, now playing and more. Open it with `Super+S`. Use **Edit Controls** to add, remove, move and resize tiles.
 - **Notification Center.** Slides out with widgets: calendar, weather, screen time, system monitor, battery, now playing, up next and a clock. Use **Edit Widgets** to change them.
-- **Top bar menus.** The system menu and the Wi-Fi, Bluetooth, battery and app menus are glass too. Each item can be its own tile, or turn **Separate Tiles** off in Settings to get one sheet per menu.
+- **Top bar menus.** The system menu and the Wi-Fi, Bluetooth, battery and app menus are glass too. Each menu is one sheet of glass; turn on **Separate Tiles** in Settings to give each item its own tile.
 - **Applications window.** A floating window with all your apps. It has search, category buttons (make your own with **+** and drag apps onto them), and pages you can turn with a swipe, the mouse wheel or Page Up / Page Down.
 - **Dock.** Icons grow as your pointer passes over them. The dock can hide on its own and moves out of the way of windows. It also shows the trash, folders and plugged-in drives.
 - **macOS or Ubuntu look.** One switch (Settings → **Desktop Style**) changes your apps and icons between the macOS look and Ubuntu's Yaru. Nothing is deleted, and the glass top bar, dock and menus stay either way.
@@ -99,9 +100,8 @@ Near the end, the installer asks for your password once. It needs it to copy Flu
 
 ## Change settings
 
-Open the Fluid Glass settings in any of these ways:
+Open the Fluid Glass settings in either of these ways:
 
-- **System menu → Fluid Glass Settings…**
 - The **Extensions** or **Extension Manager** app
 - This command:
 

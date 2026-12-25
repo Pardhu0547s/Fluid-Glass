@@ -84,7 +84,9 @@ export const FluidGlassBluetoothMenu = GObject.registerClass({
         this._toggleBinding.sync();
         this._toggle.sensitive = available;
         this._deviceHeading.visible = this._bluetooth.enabled;
-        this._rebuildDevices();
+        // A closed menu needs no list; opening it syncs again.
+        if (this.menu.isOpen)
+            this._rebuildDevices();
     }
 
     _rebuildDevices() {

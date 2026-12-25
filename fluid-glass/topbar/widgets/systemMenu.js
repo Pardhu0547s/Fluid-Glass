@@ -537,7 +537,6 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         };
 
         const aboutItem = addUserOnly(this._addProgramItem(_('About This System'),
-            'computer-symbolic',
             'gnome-control-center', ['system', 'about']));
         if (aboutItem) {
             const separator = new PopupMenu.PopupSeparatorMenuItem();
@@ -547,10 +546,8 @@ export const FluidGlassSystemMenu = GObject.registerClass({
             addUserOnly(separator);
         }
         addUserOnly(this._addProgramItem(_('System Settings…'),
-            'preferences-system-symbolic',
             'gnome-control-center'));
         addUserOnly(this._addItem(_('App Center…'),
-            this._menuIcon('app-store', 'org.gnome.Software-symbolic'),
             () => this._launchAppCenter()));
 
         const sep1 = new PopupMenu.PopupSeparatorMenuItem();
@@ -558,20 +555,19 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         addUserOnly(sep1);
 
         this._forceQuitItem = addUserOnly(this._addItem(_('Force Quit…'),
-            'process-stop-symbolic',
             () => this._forceQuitFocused()));
 
         const sep3 = new PopupMenu.PopupSeparatorMenuItem();
         this.menu.addMenuItem(sep3);
         addUserOnly(sep3);
 
-        addLockHidden(this._addActionItem(_('Sleep'), 'weather-clear-night-symbolic',
+        addLockHidden(this._addActionItem(_('Sleep'),
             'canSuspend', 'can-suspend',
             () => this._systemActions.activateSuspend()));
-        addLockHidden(this._addActionItem(_('Restart…'), 'view-refresh-symbolic',
+        addLockHidden(this._addActionItem(_('Restart…'),
             'canRestart', 'can-restart',
             () => this._systemActions.activateRestart()));
-        addLockHidden(this._addActionItem(_('Shut Down…'), 'system-shutdown-symbolic',
+        addLockHidden(this._addActionItem(_('Shut Down…'),
             'canPowerOff', 'can-power-off',
             () => this._systemActions.activatePowerOff()));
 
@@ -579,29 +575,18 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         this.menu.addMenuItem(sep4);
         addUserOnly(sep4);
 
-        addUserOnly(this._addActionItem(_('Lock Screen'), 'system-lock-screen-symbolic',
+        addUserOnly(this._addActionItem(_('Lock Screen'),
             'canLockScreen', 'can-lock-screen',
             () => this._systemActions.activateLockScreen()));
         addUserOnly(this._addActionItem(_('Log Out %s…').format(this._displayName()),
-            'avatar-default-symbolic',
             'canLogout', 'can-logout',
             () => this._systemActions.activateLogout()));
     }
 
-    _menuIcon(name, fallback) {
-        const file = this._extension?.dir
-            ?.get_child('icons')
-            ?.get_child('systemMenu')
-            ?.get_child(`${name}-symbolic.svg`);
-        if (file?.query_exists(null))
-            return new Gio.FileIcon({file});
-        return Gio.icon_new_for_string(fallback);
-    }
-
-    _addProgramItem(label, iconName, program, args = []) {
+    _addProgramItem(label, program, args = []) {
         if (!GLib.find_program_in_path(program))
             return;
-        return this._addItem(label, iconName, () => {
+        return this._addItem(label, () => {
             try {
                 Util.spawn([program, ...args]);
             } catch (e) {
@@ -657,8 +642,8 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         }
     }
 
-    _createItem(label, iconName, activate) {
-        const item = new PopupMenu.PopupImageMenuItem(label, iconName, {
+    _createItem(label, activate) {
+        const item = new PopupMenu.PopupMenuItem(label, {
             style_class: 'fluid-glass-system-menu-item',
         });
         item.label.x_expand = true;
@@ -667,14 +652,14 @@ export const FluidGlassSystemMenu = GObject.registerClass({
         return item;
     }
 
-    _addItem(label, iconName, activate) {
-        const item = this._createItem(label, iconName, activate);
+    _addItem(label, activate) {
+        const item = this._createItem(label, activate);
         this.menu.addMenuItem(item);
         return item;
     }
 
-    _addActionItem(label, iconName, canGetter, canProp, activate) {
-        const item = this._addItem(label, iconName, () => {
+    _addActionItem(label, canGetter, canProp, activate) {
+        const item = this._addItem(label, () => {
             try {
                 activate();
             } catch (e) {

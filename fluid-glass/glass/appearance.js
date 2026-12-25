@@ -1,14 +1,16 @@
 import Gio from 'gi://Gio';
 import { reportError } from '../core/log.js';
 
-// The two switches every glass surface follows: Dark Glass (the extension's
-// `glass-dark` setting) and the system's high contrast.
+// What every glass surface follows: the Liquid Glass slider (`glass-frost`),
+// Dark Glass (`glass-dark`), the system's dark style and its high contrast.
 
 const listeners = new Set();
 let glassSettings = null;
-let glassId = 0;
+let glassIds = [];
 let a11y = null;
 let a11yId = 0;
+let desktop = null;
+let desktopId = 0;
 
 function emit() {
     for (const listener of [...listeners]) {
@@ -21,22 +23,23 @@ function emit() {
 }
 
 function attach() {
-    if (glassSettings && !glassId)
-        glassId = glassSettings.connect('changed::glass-dark', emit);
+    if (glassSettings && glassIds.length === 0)
+        glassIds = ['glass-dark', 'glass-frost'].map(key => glassSettings.connect(`changed::${key}`, emit));
     if (!a11y) {
         a11y = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
         a11yId = a11y.connect('changed::high-contrast', emit);
+        desktop = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+        desktopId = desktop.connect('changed::color-scheme', emit);
     }
 }
 
 function detach() {
-    if (glassId)
-        glassSettings.disconnect(glassId);
-    glassId = 0;
-    if (a11yId)
-        a11y.disconnect(a11yId);
-    a11yId = 0;
+    glassIds.forEach(id => glassSettings.disconnect(id));
+    glassIds = [];
+    a11y?.disconnect(a11yId);
     a11y = null;
+    desktop?.disconnect(desktopId);
+    desktop = null;
 }
 
 export function setGlassSettings(settings) {
@@ -50,7 +53,7 @@ export function setGlassSettings(settings) {
     emit();
 }
 
-// Calls `listener` when either switch changes; returns the unsubscribe function.
+// Calls `listener` when any of them changes; returns the unsubscribe function.
 export function subscribeAppearance(listener) {
     listeners.add(listener);
     attach();
@@ -65,7 +68,16 @@ export function isDarkGlass() {
     return glassSettings?.get_boolean('glass-dark') ?? false;
 }
 
-// Only meaningful while something is subscribed.
+// How frosted all glass is: 0 = clear, 1 = nearly solid.
+export function glassFrost() {
+    return glassSettings?.get_double('glass-frost') ?? 0;
+}
+
+// The next two are only meaningful while something is subscribed.
+export function isDarkStyle() {
+    return desktop?.get_string('color-scheme') === 'prefer-dark';
+}
+
 export function isHighContrast() {
     return a11y?.get_boolean('high-contrast') ?? false;
 }

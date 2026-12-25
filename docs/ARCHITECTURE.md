@@ -34,7 +34,7 @@ extension.js                 enable(): starts three subsystems, each on its own 
 | `fluid-glass/login/` | Login screen: settings snapshot (`greeterSync.js`), the root sync script (`sync-gdm.sh`) |
 | `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, material settings, text colors (`adaptiveText.js`) |
 | `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings; `launchWindow/` holds the Applications window's grid, folders, drag and drop, and menus; `appGridBackground.js` and `appGridFolderDialog.js` belong to the custom app grid |
-| `fluid-glass/glass/desktop/`, `iconStyle/`, `rendering/`, `workers/` | Desktop widgets, icon styling (`iconAnalysis.js` finds plates; `shapeFit`, `colorFit`, `colorAreas`, `symbolLayer` do the parts), GPU pipelines, background workers |
+| `fluid-glass/glass/desktop/`, `rendering/` | Desktop widgets; the glass itself: `backdropGlass.js` copies what is behind a surface, `pipelines.js` blurs it, `glassRenderer.js` sets the shader's values |
 | `fluid-glass/topbar/` | Top bar: `widgets/` (menus, Control Center with `controlCenter/` for its editor and icon, Notification Center with `nc/` for its widgets), `services/` (Wi-Fi, battery, weather, …), `compat/` (GNOME internals), `adapters/` (other extensions) |
 | `fluid-glass/dock/` | The dock: `dock.js` (layout, animation), `dockIcons.js` (finding and inspecting icons), `dockWindows.js` (click and scroll actions on windows), `position.js` (edge and alignment); `settings/` is its settings store, `appIcons/` draws live icons (clock, calendar) |
 | `fluid-glass/schemas/` | Settings (`fluid-glass`, `.topbar`, `.glass`, `.dock`) |
@@ -66,8 +66,8 @@ text on light glass.
 
 `textBlurMonitor.js` frosts a surface while text shows through it. The top bar
 has no glass: `topbar/theme.js` gives each of its sections light or dark text,
-whichever reads better on the wallpaper. Glass without text (dock,
-icons, desktop clock) passes `carriesText: false` and stays clear.
+whichever reads better on the wallpaper. Glass without text (the
+dock) passes `carriesText: false` and stays clear.
 
 ## Where to put a change
 
@@ -130,9 +130,9 @@ Checking that a refactor changes nothing:
   The trace runs the dock at the bottom, left (with icon spacing), right and
   top, and records the dock's layout, every icon, badges and the tooltip;
   it does not cover separators, autohide or dragging.
-- **Icon analysis**: run `analyzeIcon` and `buildStyleMap` over a fixed list
-  of icons and compare checksums of the output (done for the splits of
-  `iconAnalysis.js` and `symbolLayer`).
+- **Processor time and memory**: `FG_TEST_PART=load tests/run-headless.sh`
+  measures a still screen, a pointer moving over the bar and the dock, and a
+  window that redraws all the time. Run it alone, before and after a change.
 
 ## Known large files (candidates for splitting later)
 
@@ -154,12 +154,11 @@ ESLint fails any function with a cyclomatic complexity over 30. The backlog
 of older functions over it is empty since 2026-12-17; do not add exceptions.
 Split a function only with a check that its behaviour did not change.
 
-Already split, with no change in output: `symbolLayer` (162 → at most 28,
-same result on 212 icons), the dock's `animate` (83, plus a 105 inner
+Already split, with no change in output: the dock's `animate` (83, plus a 105 inner
 callback → phases of at most 30, same dock trace) and the glass placement in
 `glassEffect.js` (103 and 42 → helpers; the Control Center region check
 covers it). Later: the login-screen sync (`tests/greeter-snapshot.js`), the
-wttr.in parser (unit tests), the clock's edge field, and the dock's `layout`
+wttr.in parser (unit tests), and the dock's `layout`
 and tooltip (dock trace), the dock's settings handler (now a table in
 `dock/settingsReactions.js`, unit-tested key by key) and the overview's dock
 clearance (`dock/overviewClearance.js`, compared with the old code on 200,000

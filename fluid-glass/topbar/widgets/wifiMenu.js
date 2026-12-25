@@ -90,7 +90,9 @@ export const FluidGlassWifiMenu = GObject.registerClass({
             ? null
             : _('Unavailable'));
         this._networkHeading.visible = this._wifi.enabled;
-        this._rebuildNetworks();
+        // Signal strengths change all the time; a closed menu needs no list.
+        if (this.menu.isOpen)
+            this._rebuildNetworks();
     }
 
     _rebuildNetworks() {

@@ -175,19 +175,6 @@
     background-color: transparent !important;
 }
 
-.fluid-glass-system-menu-content .popup-menu-icon,
-.fluid-glass-system-menu-content.fluid-glass-dark .popup-menu-icon {
-    icon-size: 14px;
-    min-width: 14px;
-    color: rgba(255, 255, 255, 0.92);
-}
-
-.fluid-glass-system-menu-content.fluid-glass-light .popup-menu-icon {
-    icon-size: 14px;
-    min-width: 14px;
-    color: rgba(0, 0, 0, 0.88);
-}
-
 .fluid-glass-system-menu-content .popup-menu-arrow,
 .fluid-glass-system-menu-content.fluid-glass-dark .popup-menu-arrow {
     icon-size: 10px;
@@ -2570,7 +2557,6 @@
 }
 
 .fluid-glass-transparent,
-.fluid-glass-transparent-keep-border,
 .fluid-glass-transparent.popup-menu,
 .fluid-glass-transparent .popup-menu-boxpointer,
 .fluid-glass-transparent.popup-menu-boxpointer {
@@ -2590,10 +2576,6 @@
 
 .fluid-glass-transparent {
     border: none !important;
-}
-
-.fluid-glass-transparent-keep-border {
-    border-color: transparent !important;
 }
 
 #dashtodockDashContainer.fluid-glass-transparent,
@@ -2880,22 +2862,10 @@
     background-color: rgba(255, 255, 255, 0.18);
 }
 
-.fluid-glass-clock-date {
-    color: #ffffff;
-    font-weight: bold;
-    text-shadow: none;
-}
-
 .fluid-glass-edit-frame {
     border: 2px solid #3584e4;
     border-radius: 12px;
     background-color: rgba(53, 132, 228, 0.08);
-}
-
-.fluid-glass-edit-handle {
-    border: 2px solid #3584e4;
-    border-radius: 7px;
-    background-color: #ffffff;
 }
 
 .fluid-glass-edit-guide {

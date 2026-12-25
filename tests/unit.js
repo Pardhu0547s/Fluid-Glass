@@ -64,7 +64,7 @@ test('every surface has every material key a preset writes', () => {
     const glass = freshSettings(`${ID}.glass`);
     for (const surface of GLASS_SURFACES) {
         for (const prop of Object.keys(PRESETS[0].material)) {
-            if (!glass.settings_schema.has_key(`${surface}-${prop}`) && !(surface === 'top-bar' && prop === 'saturation'))
+            if (!glass.settings_schema.has_key(`${surface}-${prop}`))
                 print(`       note: ${surface}-${prop} not in schema (skipped by presets)`);
         }
     }
@@ -279,73 +279,6 @@ test('Linear / Quadratic / Cubic endpoints and midpoints', () => {
     near(CubicEaseOut(0), 0); near(CubicEaseOut(1), 1); near(CubicEaseOut(0.5), 0.875);
 });
 
-// ---------------------------------------------------------------- icon analysis
-// A synthetic icon: a blue rounded square (208 px, corner 56) with a white
-// circle (radius 48) in the middle, drawn at 256 px and analysed at 128.
-const {analyzeIcon} = await load('glass/iconStyle/iconAnalysis.js');
-const {buildStyleMap} = await load('glass/iconStyle/styleMap.js');
-const {shapeDistance} = await load('glass/iconStyle/shapeFit.js');
-const {plateColor} = await load('glass/iconStyle/colorFit.js');
-const {drawIcon} = await load('glass/imaging.js');
-async function syntheticIcon() {
-    const path = GLib.build_filenamev([GLib.get_tmp_dir(), `fg-unit-icon-${GLib.random_int()}.png`]);
-    const s = new Cairo.ImageSurface(Cairo.Format.ARGB32, 256, 256);
-    const cr = new Cairo.Context(s);
-    const r = 56, x = 24, y = 24, w = 208, h = 208;
-    cr.newSubPath();
-    cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
-    cr.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
-    cr.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
-    cr.arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI);
-    cr.closePath();
-    cr.setSourceRGB(0.1, 0.4, 0.9);
-    cr.fill();
-    cr.arc(128, 128, 48, 0, 2 * Math.PI);
-    cr.setSourceRGB(1, 1, 1);
-    cr.fill();
-    cr.$dispose();
-    s.writeToPNG(path);
-    try {
-        return [await drawIcon(path, 128), await drawIcon(path, 256)];
-    } finally {
-        GLib.unlink(path);
-    }
-}
-const [icon128, icon256] = await syntheticIcon();
-const analysis = analyzeIcon(icon128);
-test('icon analysis finds the rounded square and the circle on it', () => {
-    eq(analysis.plates.length, 2, 'plates');
-    const [square, circle] = analysis.plates;
-    eq([square.shape.kind, square.parent, circle.parent], ['roundrect', -1, 0], 'kinds and parents');
-    near(square.shape.cx, 64, 'square x', 1); near(square.shape.cy, 64, 'square y', 1);
-    near(square.shape.rx, 52, 'square half width', 1.5);
-    near(square.shape.radius, 27, 'square corner', 3);
-    near(circle.shape.rx, 24, 'circle radius', 1.5);
-    near(circle.shape.radius, circle.shape.rx, 'circle is round', 1);
-    if (!(square.shape.fit > 0.95 && circle.shape.fit > 0.95))
-        throw new Error(`poor fit ${square.shape.fit} ${circle.shape.fit}`);
-});
-test('icon analysis reads the plate colours (OKLab)', () => {
-    const [square, circle] = analysis.plates;
-    const blue = plateColor(square, 64, 64), white = plateColor(circle, 64, 64);
-    near(blue[0], 0.55, 'blue lightness', 0.03);
-    if (!(blue[2] < -0.15))
-        throw new Error(`blue b axis ${blue[2]}`);
-    near(white[0], 1, 'white lightness', 0.02);
-    near(white[1], 0, 'white a', 0.02); near(white[2], 0, 'white b', 0.02);
-});
-test('shapeDistance is negative inside, zero on the edge, positive outside', () => {
-    const circle = {kind: 'roundrect', cx: 0, cy: 0, rx: 10, ry: 10, radius: 10};
-    near(shapeDistance(circle, 0, 0), -10, 'centre', 1e-6);
-    near(shapeDistance(circle, 10, 0), 0, 'edge', 1e-6);
-    near(shapeDistance(circle, 13, 0), 3, 'outside', 1e-6);
-});
-test('the style map for the icon is built', () => {
-    const map = buildStyleMap(analysis, icon256);
-    if (!(map.data.length > 0 && map.lens.length > 0 && map.tone.length === map.data.length))
-        throw new Error(`data ${map.data.length} lens ${map.lens.length} tone ${map.tone.length}`);
-});
-
 // ----------------------------------------------------------------- weather
 print('topbar/services/weatherProviders.js');
 const {parseWttr} = await load('topbar/services/weatherProviders.js');
@@ -391,29 +324,6 @@ test('wttr: a reply without current conditions is an error', () => {
         threw = true;
     }
     eq(threw, true);
-});
-
-// ------------------------------------------------------------ clock fonts
-print('glass/desktop/fonts.js');
-const {BUNDLED_FAMILIES, bundledFontFile} = await load('glass/desktop/fonts.js');
-test('every bundled clock font and weight has its file and licence', () => {
-    const missing = [];
-    for (const [family, file] of Object.entries(BUNDLED_FAMILIES)) {
-        for (const weight of ['Light', 'Regular', 'SemiBold', 'Bold']) {
-            const path = bundledFontFile(EXT, `${family} ${weight}`);
-            if (!path || !GLib.file_test(path, GLib.FileTest.EXISTS))
-                missing.push(path ?? `${family} ${weight}`);
-        }
-        if (!GLib.file_test(`${EXT}/fonts/${file}-OFL.txt`, GLib.FileTest.EXISTS))
-            missing.push(`${file}-OFL.txt`);
-    }
-    eq(missing, [], 'missing');
-});
-test('the default clock font is a bundled one', () => {
-    const font = freshSettings(`${ID}.glass`).get_string('glass-clock-font');
-    const path = bundledFontFile(EXT, font);
-    if (!path || !GLib.file_test(path, GLib.FileTest.EXISTS))
-        throw new Error(`"${font}" -> ${path}`);
 });
 
 // --------------------------------------------------------------- logging

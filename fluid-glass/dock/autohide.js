@@ -126,14 +126,12 @@ export let AutoHide = class {
             return;
         }
         this._dwell = 0;
-        this.frameDelay = 0;
         this._shown = true;
         this.dock.slideIn();
     }
 
     hide() {
         this._dwell = 0;
-        this.frameDelay = 10;
         this._shown = false;
         this.dock.slideOut();
     }

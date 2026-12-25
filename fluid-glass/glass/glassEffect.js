@@ -468,9 +468,6 @@ function itemRegion(item, frame) {
         y: (iy - screen.y) - pad,
         w: iw + (pad * 2),
         h: ih + (pad * 2),
-        tintR: 1.0,
-        tintG: 1.0,
-        tintB: 1.0,
         baseStrength: isActiveCompact ? 0.92 : 0.0,
         cornerRadius: baseR * Math.min(scaleX, scaleY),
     };

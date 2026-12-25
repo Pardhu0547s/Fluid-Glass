@@ -4,7 +4,6 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import { isActorValid } from '../../actors.js';
-import { verticalBoxParams } from '../../shellVersion.js';
 
 const DRAG_THRESHOLD_PX = 9;
 
@@ -88,7 +87,7 @@ export const DragDropMethods = {
         const ghostBox = new St.BoxLayout({
             style_class: 'lw-drag-ghost',
             x_align: Clutter.ActorAlign.CENTER,
-            ...verticalBoxParams(),
+            orientation: Clutter.Orientation.VERTICAL,
         });
         ghostBox.add_child(this._createStyledAppIcon(cand.app, cand.iconSize || 56));
         const lbl = new St.Label({

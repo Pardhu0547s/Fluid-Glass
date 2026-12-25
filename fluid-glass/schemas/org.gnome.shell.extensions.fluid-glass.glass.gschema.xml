@@ -12,10 +12,6 @@
       <default>0</default>
       <summary>Glass expand pixels</summary>
     </key>
-    <key name="dock-margin-bottom" type="i">
-      <default>8</default>
-      <summary>Bottom margin</summary>
-    </key>
     <key name="dock-tint-color" type="s">
       <default>"#ffffff"</default>
       <summary>Tint color (Hex)</summary>
@@ -309,11 +305,6 @@
       <default>true</default>
       <summary>Enable glass effect for Quick Settings</summary>
     </key>
-    <key name="quick-settings-toggle-animation" type="b">
-      <default>false</default>
-      <summary>Animate the buttons as Quick Settings opens in Individual buttons mode</summary>
-      <description>The buttons spring out of the middle of the menu, those nearest the panel button first. Follows the desktop's reduced motion setting.</description>
-    </key>
     <key name="enable-quick-settings-animation" type="b">
       <default>true</default>
       <summary>Enable quick settings animation</summary>
@@ -389,21 +380,6 @@
       <summary>Saturation</summary>
       <description>Adjusts the saturation of the quick settings.</description>
     </key>
-    <key name="quick-settings-apply-to" type="i">
-      <default>0</default>
-      <summary>Apply glass effect to</summary>
-      <description>0 = Background (whole panel), 1 = Toggles (individual toggle buttons only)</description>
-    </key>
-    <key name="quick-settings-toggle-tint-strength" type="d">
-      <default>0.5</default>
-      <summary>Base color strength</summary>
-      <description>How strongly each toggle's own original color is applied, independently of quick-settings-tint-strength. 0 applies none of it, 1 applies it fully. Only used when quick-settings-apply-to is Toggles.</description>
-    </key>
-    <key name="quick-settings-toggle-corner-radius" type="d">
-      <default>18.0</default>
-      <summary>Toggle corner radius</summary>
-      <description>Corner radius applied to each individual toggle's glass shape. Only used when quick-settings-apply-to is Toggles.</description>
-    </key>
 
     <key name="enable-osd-glass" type="b">
       <default>true</default>
@@ -464,46 +440,10 @@
       <description>Apply the liquid glass effect to the menu that opens when you right-click the desktop.</description>
     </key>
 
-    <key name="glass-blur-downscale" type="i">
-      <default>2</default>
-      <summary>Blur resolution</summary>
-      <description>Divisor for the resolution the background blur is computed at. 2 = half resolution (default). 4 = quarter resolution: every blur pass touches a quarter as many pixels and uses a quarter of the texture memory, but the blur becomes visibly coarser and fine detail behind the glass is lost. Any other value is treated as 2.</description>
-    </key>
-
-    <key name="blur-method" type="i">
-      <default>0</default>
-      <summary>Blur method</summary>
-      <description>0 = Gaussian Blur (Recommended), 1 = Dual Kawase (Performance)</description>
-    </key>
-
-    <key name="glass-max-z" type="d">
-      <default>92.0</default>
-      <summary>Maximum Z depth (Thickness)</summary>
-      <description>Controls the physical thickness or depth of the glass effect.</description>
-    </key>
-
     <key name="glass-displacement-scale" type="d">
       <default>13.5</default>
       <summary>Displacement scale</summary>
       <description>Controls the strength of the light refraction distortion.</description>
-    </key>
-
-    <key name="glass-edge-smoothing" type="d">
-      <default>0.5</default>
-      <summary>Edge smoothing</summary>
-      <description>Geometry anti-aliasing feathering width for the glass edges.</description>
-    </key>
-
-    <key name="glass-profile-shape-n" type="d">
-      <default>3.6</default>
-      <summary>Profile shape N</summary>
-      <description>Controls the superellipse profile shape of the glass surface curvature.</description>
-    </key>
-
-    <key name="glass-ior" type="d">
-      <default>2.45</default>
-      <summary>Index of Refraction (IOR)</summary>
-      <description>Simulates the material's optical density (glass is typically 1.5 - 2.4).</description>
     </key>
 
     <key name="glass-chroma-strength" type="d">
@@ -512,70 +452,16 @@
       <summary>Chromatic aberration strength</summary>
       <description>RGB color separation caused by refraction, as a fraction of the refraction's displacement: blue is shifted that much further than green, and red that much less.</description>
     </key>
-
-    <key name="glass-corner-smoothing" type="d">
-      <range min="0.0" max="1.0"/>
-      <default>0.6</default>
-      <summary>Corner smoothing</summary>
-      <description>0 gives circular corners. Higher values give continuous corners whose curve starts up to (1 + value) times the corner radius from the corner, keeping the corner's midpoint in place. Application windows always keep circular corners.</description>
-    </key>
-
-    <key name="glass-backdrop-highlights" type="b">
-      <default>true</default>
-      <summary>Backdrop-colored highlights</summary>
-      <description>Tints the edge light, highlights and sheen with the color behind the glass instead of plain white.</description>
-    </key>
-
-    <key name="glass-specular-intensity" type="d">
-      <default>0.0</default>
-      <summary>Specular intensity</summary>
-      <description>The brightness of specular highlights on the glass surface.</description>
-    </key>
     
-    <key name="glass-shininess" type="d">
-      <default>48.0</default>
-      <summary>Shininess</summary>
-      <description>Controls the sharpness of the specular reflections.</description>
-    </key>
 
-    <key name="glass-rim-width" type="d">
-      <default>2.6</default>
-      <summary>Rim light width</summary>
-      <description>The width of the rim lighting band near the edges.</description>
-    </key>
-
-    <key name="glass-rim-intensity" type="d">
-      <default>0.85</default>
-      <summary>Rim light intensity</summary>
-      <description>The overall brightness of the rim lighting.</description>
-    </key>
-
-    <key name="glass-rim-directional-power" type="d">
-      <default>1.7</default>
-      <summary>Rim directional power</summary>
-      <description>Controls how the light direction affects the rim mask.</description>
-    </key>
-
-    <key name="glass-rim-power" type="d">
-      <default>3.0</default>
-      <summary>Rim Fresnel power</summary>
-      <description>Controls the Fresnel effect falloff for the rim light.</description>
-    </key>
-
-    <key name="glass-rim-light-color-intensity" type="d">
-      <default>1.0</default>
-      <summary>Rim light color intensity</summary>
-      <description>Multiplier for the rim light color brightness.</description>
-    </key>
-
-    <key name="glass-menu-frost" type="d">
+    <key name="glass-frost" type="d">
       <range min="0.0" max="1.0"/>
-      <default>0.0</default>
-      <summary>Menu frost</summary>
-      <description>Minimum blur and dark tint for menus, so text stays readable over busy windows (0 = menus use the glass exactly as configured; 1 = strongly frosted). The dock and other glass are not affected.</description>
+      <default>0.5</default>
+      <summary>Liquid Glass</summary>
+      <description>How frosted all glass is: 0 is clear, 1 is nearly solid. A surface whose own blur or tint is stronger keeps that.</description>
     </key>
     <key name="menu-tiles" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Separate menu tiles</summary>
       <description>Top-bar menus (Wi-Fi, Bluetooth, app icons and the others) are drawn as separate glass tiles, one per group of rows, like the Control Center. Off: each menu is one merged glass sheet.</description>
     </key>
@@ -590,137 +476,15 @@
       <summary>Blur text behind the glass</summary>
       <description>When text shows through a glass surface (a menu, panel, notification...), that surface blurs at least this much until the text is gone, so it reads as frost instead of competing with the glass's own content (0 = off; 0.5 = 24 px; 1 = 40 px). Wallpapers, photos and gradients keep the normal blur. Checked a few times a second on the unblurred backdrop; the dock is never affected.</description>
     </key>
-    <key name="glass-sheen-intensity" type="d">
-      <default>0.05</default>
-      <summary>Sheen intensity</summary>
-      <description>The intensity of the background sheen across the glass surface.</description>
-    </key>
-
-    <key name="glass-light-angle-deg" type="d">
-      <default>230.0</default>
-      <summary>Light angle (Degrees)</summary>
-      <description>The directional angle of the virtual light source illuminating the glass.</description>
-    </key>
-
-    <key name="shadow-radius" type="d">
-      <default>50.0</default>
-      <summary>Drop shadow radius (px)</summary>
-      <description>How far the drop shadow extends past the glass edge. Helps the glass stay visible on light backgrounds (e.g. white). Set to 0 to disable.</description>
-    </key>
-
-    <key name="shadow-intensity" type="d">
-      <default>0.07</default>
-      <summary>Drop shadow intensity</summary>
-      <description>How dark the drop shadow is. 0.0 = invisible, 1.0 = maximum darkness. Helps the glass stay visible on light backgrounds (e.g. white).</description>
-    </key>
-
-    <key name="glass-ao-intensity" type="d">
-      <range min="0.0" max="1.0"/>
-      <default>0.65</default>
-      <summary>Inner edge AO darkening intensity</summary>
-    </key>
-    <key name="glass-ao-radius" type="d">
-      <range min="0.0" max="50.0"/>
-      <default>1.0</default>
-      <summary>Inner edge AO darkening radius (px)</summary>
-    </key>
 
     <key name="output-logs" type="b">
       <default>false</default>
       <summary>Output logs</summary>
       <description>Output logs to the terminal.</description>
     </key>
-
-    <key name="top-bar-style" type="s">
-      <default>"off"</default>
-      <summary>Top bar glass</summary>
-      <description>"off" keeps the top bar as the theme draws it, "pill" puts one glass pill across it, "islands" puts a pill behind each of its three groups of buttons, "center" shrinks the bar to its buttons in the middle of the screen behind one pill.</description>
-    </key>
-    <key name="top-bar-tint-color" type="s">
-      <default>"#ffffff"</default>
-      <summary>Tint color (Hex)</summary>
-    </key>
-    <key name="top-bar-tint-strength" type="d">
-      <default>0.12</default>
-      <summary>Tint strength</summary>
-    </key>
-    <key name="top-bar-blur-radius" type="i">
-      <default>0</default>
-      <summary>Blur radius</summary>
-    </key>
-    <key name="top-bar-corner-radius" type="d">
-      <default>99.0</default>
-      <summary>Corner radius</summary>
-      <description>Anything from half the bar's height up makes round ends.</description>
-    </key>
-    <key name="top-bar-brightness" type="d">
-      <default>1.0</default>
-      <summary>Brightness</summary>
-    </key>
-    <key name="top-bar-contrast" type="d">
-      <default>1.0</default>
-      <summary>Contrast</summary>
-    </key>
-    <key name="top-bar-saturation" type="d">
-      <default>1.0</default>
-      <summary>Saturation</summary>
-    </key>
-    <key name="top-bar-margin-top" type="i">
-      <range min="0" max="100"/>
-      <default>3</default>
-      <summary>Margin top (px)</summary>
-      <description>Space between the pills and the screen's edge; the bar grows to make room for it.</description>
-    </key>
-    <key name="top-bar-margin-bottom" type="i">
-      <range min="0" max="100"/>
-      <default>3</default>
-      <summary>Margin bottom (px)</summary>
-      <description>Space between the pills and the screen's edge; the bar grows to make room for it.</description>
-    </key>
-    <key name="top-bar-margin-left" type="i">
-      <range min="0" max="100"/>
-      <default>6</default>
-      <summary>Margin left (px)</summary>
-      <description>Space between the pills and the screen's edge; the bar grows to make room for it.</description>
-    </key>
-    <key name="top-bar-margin-right" type="i">
-      <range min="0" max="100"/>
-      <default>6</default>
-      <summary>Margin right (px)</summary>
-      <description>Space between the pills and the screen's edge; the bar grows to make room for it.</description>
-    </key>
-    <key name="top-bar-padding-top" type="i">
-      <range min="0" max="100"/>
-      <default>0</default>
-      <summary>Padding top (px)</summary>
-      <description>Space between the pills' edge and the buttons inside them.</description>
-    </key>
-    <key name="top-bar-padding-bottom" type="i">
-      <range min="0" max="100"/>
-      <default>0</default>
-      <summary>Padding bottom (px)</summary>
-      <description>Space between the pills' edge and the buttons inside them.</description>
-    </key>
-    <key name="top-bar-padding-left" type="i">
-      <range min="0" max="100"/>
-      <default>4</default>
-      <summary>Padding left (px)</summary>
-      <description>Space between the pills' edge and the buttons inside them.</description>
-    </key>
-    <key name="top-bar-padding-right" type="i">
-      <range min="0" max="100"/>
-      <default>4</default>
-      <summary>Padding right (px)</summary>
-      <description>Space between the pills' edge and the buttons inside them.</description>
-    </key>
     <key name="top-bar-enable-adaptive-text-color" type="b">
       <default>true</default>
       <summary>Adapt the top bar's text color to what is behind it</summary>
-    </key>
-    <key name="top-bar-adaptive-text-preference" type="s">
-      <default>"auto"</default>
-      <summary>Preferred text color</summary>
-      <description>"light" or "dark" decides when both are equally readable; "auto" favours neither.</description>
     </key>
 
     <key name="enable-desktop-widgets" type="b">
@@ -754,7 +518,7 @@
     </key>
     <key name="desktop-items-first-workspace-only" type="b">
       <default>false</default>
-      <summary>Show the glass clock and the widgets only on the first workspace</summary>
+      <summary>Show the widgets only on the first workspace</summary>
       <description>They slide away with the first workspace when another one is shown.</description>
     </key>
     <key name="weather-place" type="(sdd)">
@@ -812,160 +576,6 @@
       <default>"auto"</default>
       <summary>Preferred text color</summary>
       <description>"light" or "dark" decides when both are equally readable; "auto" favours neither.</description>
-    </key>
-    <key name="enable-glass-clock" type="b">
-      <default>true</default>
-      <summary>Show a clock with glass digits on the desktop</summary>
-    </key>
-    <key name="glass-clock-position" type="s">
-      <default>"center"</default>
-      <summary>Where the glass clock is</summary>
-      <description>"top-left", "top-right", "bottom-left", "bottom-right" or "center" of the primary monitor, unless it was dragged.</description>
-    </key>
-    <key name="glass-clock-font" type="s">
-      <default>"Barlow Condensed Light"</default>
-      <summary>Font of the glass clock</summary>
-      <description>A font description without a size, such as "Cantarell Bold": one of the fonts the extension ships (Antonio, Barlow Condensed, Saira Extra Condensed, Sofia Sans Extra Condensed) with a weight (Light, Regular, SemiBold, Bold), or any installed font. Empty uses the interface font in bold.</description>
-    </key>
-    <key name="glass-clock-size" type="i">
-      <range min="48" max="960"/>
-      <default>400</default>
-      <summary>Size of the glass clock's digits (px)</summary>
-    </key>
-    <key name="glass-clock-stretch" type="d">
-      <range min="0.3" max="4.0"/>
-      <default>1.3</default>
-      <summary>Width of the glass clock's digits, relative to their height</summary>
-    </key>
-    <key name="glass-clock-tall-style" type="s">
-      <choices>
-        <choice value="even"/>
-        <choice value="upright"/>
-      </choices>
-      <default>"upright"</default>
-      <summary>How the glass clock's digits are made taller</summary>
-      <description>"even": the digits grow evenly, every stroke keeping its width. "upright": mostly their straight upright strokes grow, while curves, bars and the colon's dots keep their shape; the parts above and below a join in the middle grow alike.</description>
-    </key>
-    <key name="glass-clock-height" type="d">
-      <range min="1.0" max="3.0"/>
-      <default>2.0</default>
-      <summary>Height of the glass clock's digits, relative to the font</summary>
-      <description>Above 1 the digits are made taller as glass-clock-tall-style says, every stroke keeping its width.</description>
-    </key>
-    <key name="glass-clock-format" type="s">
-      <default>"system"</default>
-      <summary>Time format</summary>
-      <description>"system" follows the clock format in Settings, "24h" or "12h".</description>
-    </key>
-    <key name="glass-clock-show-date" type="b">
-      <default>false</default>
-      <summary>Show the date above the glass clock</summary>
-    </key>
-    <key name="glass-clock-tint-color" type="s">
-      <default>"#ffffff"</default>
-      <summary>Tint color (Hex)</summary>
-    </key>
-    <key name="glass-clock-tint-strength" type="d">
-      <default>0.24</default>
-      <summary>Tint strength</summary>
-    </key>
-    <key name="glass-clock-blur-radius" type="i">
-      <default>0</default>
-      <summary>Blur radius</summary>
-    </key>
-    <key name="glass-clock-brightness" type="d">
-      <default>1.15</default>
-      <summary>Brightness</summary>
-    </key>
-    <key name="glass-clock-contrast" type="d">
-      <default>1.0</default>
-      <summary>Contrast</summary>
-    </key>
-    <key name="glass-clock-saturation" type="d">
-      <default>1.0</default>
-      <summary>Saturation</summary>
-    </key>
-
-    <key name="icon-style-dock" type="b">
-      <default>false</default>
-      <summary>Glass icons in the dock</summary>
-      <description>Redraws application icons in Dash to Dock as glass plates under a one-color symbol.</description>
-    </key>
-    <key name="icon-style-launcher" type="b">
-      <default>false</default>
-      <summary>Glass icons in the launcher</summary>
-      <description>Redraws application icons in the launcher's results as glass plates under a one-color symbol.</description>
-    </key>
-    <key name="icon-style-app-grid" type="b">
-      <default>false</default>
-      <summary>Glass icons in the app grid</summary>
-      <description>Redraws application icons in the overview's app grid, folders included, as glass plates under a one-color symbol.</description>
-    </key>
-    <key name="icon-style-mode" type="s">
-      <choices>
-        <choice value="tinted"/>
-        <choice value="mono"/>
-        <choice value="clear"/>
-      </choices>
-      <default>"tinted"</default>
-      <summary>Icon look</summary>
-      <description>tinted: plates in the icon color; mono: grey plates; clear: nearly transparent plates.</description>
-    </key>
-    <key name="icon-style-use-accent" type="b">
-      <default>true</default>
-      <summary>Icon color from the accent color</summary>
-      <description>Tints the icons in the system accent color (GNOME 47 and later) instead of icon-style-color.</description>
-    </key>
-    <key name="icon-style-color" type="s">
-      <default>"#3584e4"</default>
-      <summary>Icon color (Hex)</summary>
-    </key>
-    <key name="icon-style-tint-variant" type="s">
-      <choices>
-        <choice value="dark"/>
-        <choice value="light"/>
-      </choices>
-      <default>"light"</default>
-      <summary>Tinted icons' variant</summary>
-      <description>"dark": dark glass under a symbol in the color. "light": glass in the color under an almost white symbol.</description>
-    </key>
-    <key name="icon-style-tuning" type="a{sd}">
-      <default>{}</default>
-      <summary>Icon glass tuning</summary>
-      <description>Values that replace the numbers the icon looks are drawn with, by name.</description>
-    </key>
-    <key name="icon-style-tint-strength" type="d">
-      <range min="0" max="1"/>
-      <default>0.0</default>
-      <summary>Tint strength</summary>
-      <description>How much of the color the outer plate of a tinted icon takes, from the dark glass alone (0) to the full color (1).</description>
-    </key>
-    <key name="icon-style-size" type="d">
-      <range min="0.8" max="1.3"/>
-      <default>1.02</default>
-      <summary>Icon size</summary>
-      <description>The redrawn icons' size, as a share of the size the dock or the launcher gives them.</description>
-    </key>
-    <key name="icon-style-symbol-opacity" type="d">
-      <range min="0" max="1"/>
-      <default>1.0</default>
-      <summary>Symbol opacity</summary>
-      <description>How strongly the symbol on the plates shows.</description>
-    </key>
-    <key name="icon-style-all-apps" type="b">
-      <default>true</default>
-      <summary>Style all applications' icons</summary>
-      <description>When on, every icon is styled except those in icon-style-blacklist; when off, only those in icon-style-whitelist.</description>
-    </key>
-    <key name="icon-style-whitelist" type="as">
-      <default>[]</default>
-      <summary>Applications whose icons are styled</summary>
-      <description>Desktop file ids (and "show-apps" for the Show Apps button). Only consulted when icon-style-all-apps is off.</description>
-    </key>
-    <key name="icon-style-blacklist" type="as">
-      <default>[]</default>
-      <summary>Applications whose icons are left as they are</summary>
-      <description>Desktop file ids (and "show-apps" for the Show Apps button). Only consulted when icon-style-all-apps is on.</description>
     </key>
 
     <key name="enable-launcher" type="b">
@@ -1140,20 +750,6 @@
     <key name="osd-outline-color" type="s">
       <default>"#000000"</default>
       <summary>Outline color on Volume and brightness (Hex)</summary>
-    </key>
-    <key name="top-bar-outline-enabled" type="b">
-      <default>false</default>
-      <summary>Outline on Top bar</summary>
-      <description>Draws a line along the visible edge of the glass, inside the shadow, to make it easier to see.</description>
-    </key>
-    <key name="top-bar-outline-width" type="d">
-      <default>1.0</default>
-      <range min="0.5" max="10"/>
-      <summary>Outline width on Top bar</summary>
-    </key>
-    <key name="top-bar-outline-color" type="s">
-      <default>"#000000"</default>
-      <summary>Outline color on Top bar (Hex)</summary>
     </key>
     <key name="desktop-widget-outline-enabled" type="b">
       <default>false</default>
