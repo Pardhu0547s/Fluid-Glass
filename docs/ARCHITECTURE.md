@@ -32,7 +32,7 @@ extension.js                 enable(): starts three subsystems, each on its own 
 | `fluid-glass/core/` | Shared plumbing: presets, error reporting, distro accent colours, greeter settings paths |
 | `fluid-glass/theme/` | Desktop look (macOS ↔ Ubuntu switch), GTK theme sync for older apps |
 | `fluid-glass/login/` | Login screen: settings snapshot (`greeterSync.js`), the root sync script (`sync-gdm.sh`) |
-| `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, contrast sampling |
+| `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, material settings, text colors (`adaptiveText.js`) |
 | `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings; `launchWindow/` holds the Applications window's grid, folders, drag and drop, and menus; `appGridBackground.js` and `appGridFolderDialog.js` belong to the custom app grid |
 | `fluid-glass/glass/desktop/`, `iconStyle/`, `rendering/`, `workers/` | Desktop widgets, icon styling (`iconAnalysis.js` finds plates; `shapeFit`, `colorFit`, `colorAreas`, `symbolLayer` do the parts), GPU pipelines, background workers |
 | `fluid-glass/topbar/` | Top bar: `widgets/` (menus, Control Center with `controlCenter/` for its editor and icon, Notification Center with `nc/` for its widgets), `services/` (Wi-Fi, battery, weather, …), `compat/` (GNOME internals), `adapters/` (other extensions) |
@@ -50,6 +50,24 @@ Outside the extension:
 | `vendor/` | Third-party: the MacTahoe icon theme, kept in the repo on purpose so installing works offline and always gives the same icons (`install.sh --update-icons --icons-ref REF` refreshes it) |
 | `docs/` | This file, the naming guide, README screenshots |
 | `.github/workflows/` | `tests.yml` (checks on every push), `release.yml` (archives on tags) |
+
+## Text on glass
+
+Every surface with text makes one choice: light text on dark glass, or dark
+text on light glass.
+
+1. `sceneEvents.js` reports that what is behind the glass may have changed.
+2. `adaptiveText.js` reads the picture behind the surface
+   (`backdropSampling.js`), takes its brightness (`luminance.js`), and sets the
+   text color or a light/dark style class.
+3. The shader (`darkScheme`, `lightScheme` in `glass.frag`) holds the backdrop on
+   the other side of the text's brightness, so the text stays readable even
+   where one menu covers both a black and a white area.
+
+`textBlurMonitor.js` frosts a surface while text shows through it. The top bar
+has no glass by default; `topbar/theme.js` puts a faint backing behind it only
+when the wallpaper leaves no readable text color. Glass without text (dock,
+icons, desktop clock) passes `carriesText: false` and stays clear.
 
 ## Where to put a change
 
@@ -98,6 +116,10 @@ every surface and checks three things:
 - other apps' tray icons sit centred.
 
 `tests/audit-report.py` adds text contrast, measured from screenshots.
+`FG_TEST_PART=contrast tests/run-headless.sh` measures the contrast of every
+label and symbol on every surface over six backdrops (`tests/driver/contrast.js`;
+`FG_TEST_BACKDROPS=white,browser` picks some). It must stay at 4.5:1, or 3:1
+for large or dimmed text and symbols.
 `tests/run-gdm-sync.sh` checks the login screen sync in a throwaway folder.
 
 Checking that a refactor changes nothing:
@@ -114,13 +136,12 @@ Checking that a refactor changes nothing:
 
 ## Known large files (candidates for splitting later)
 
-No file is over 1,400 lines. The largest left:
+No file is over 1,300 lines. The largest left:
 
 | File | Lines | Possible split |
 |---|---|---|
-| `glass/contrastSampler.js` | ~1390 | four classes (event hub, stage sampler, `AdaptiveTextColor`, `AdaptiveClassContrast`) could each have a file |
-| `glass/surfaces/menuManager.js`, `quickSettingsManager.js` | ~1350 each | already share `menuGlass.js`; the opening animations could move there too |
-| `topbar/widgets/notificationCenter.js` | ~1330 | the notification list and the widget column |
+| `glass/surfaces/launcherManager.js` | ~1090 | the search results and the pinned grid |
+| `topbar/widgets/notificationCenter.js` | ~1240 | the notification list and the widget column |
 
 Split files keep one class: groups of its methods live in a plain object in
 another file and are added with `Object.assign(Class.prototype, …)` (see

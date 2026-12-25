@@ -3,11 +3,9 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Fav from 'resource:///org/gnome/shell/ui/appFavorites.js';
 
-import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import Shell from 'gi://Shell';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import { loadFile } from './utils.js';
 
 import { Timer } from './timer.js';
@@ -169,7 +167,7 @@ export default class FluidGlassDockExt extends Extension {
         try {
             this._getOverviewControlsLayout()?.layout_changed?.();
         } catch (e) {
-            reportError('dock/extension.js:165', e);
+            reportError('dock/extension.js _notifyOverviewLayout', e);
         }
     }
 
@@ -230,7 +228,7 @@ export default class FluidGlassDockExt extends Extension {
             try {
                 this._patchedControlsLayout.layout_changed?.();
             } catch (e) {
-                reportError('dock/extension.js:276', e);
+                reportError('dock/extension.js _unpatchOverviewLayout', e);
             }
         }
         this._patchedControlsLayout = null;
@@ -239,14 +237,6 @@ export default class FluidGlassDockExt extends Extension {
 
     enable() {
         Main.overview.fluidGlassDock = this;
-
-        try {
-            if (!this.uuid) {
-                this._customUuid = GLib.get_user_name();
-            }
-        } catch (e) {
-            reportError('dock/extension.js:287', e);
-        }
 
         this._timer = new Timer('loop timer');
         this._timer.initialize(3500);
@@ -294,7 +284,6 @@ export default class FluidGlassDockExt extends Extension {
         this._updateShrink();
         this._updateIconResolution();
         this._updateStyle();
-        this._updateBlurredBackground();
 
         this._addEvents();
         this._queryDisplay();
@@ -336,7 +325,6 @@ export default class FluidGlassDockExt extends Extension {
         this._timer = null;
         this._hiTimer = null;
         this._loTimer = null;
-        this._diagnosticTimer = null;
         this._iconThemeDebounceSeq = null;
         this._iconSpacingDebounceSeq = null;
         this._debounceStyleSeq = null;
@@ -610,7 +598,6 @@ export default class FluidGlassDockExt extends Extension {
             () => {
                 Main.overview.dash.last_child.visible = false;
                 Main.overview.dash.opacity = 0;
-                this._updateBlurredBackground();
             },
             'monitors-changed',
             () => {
@@ -692,12 +679,12 @@ export default class FluidGlassDockExt extends Extension {
         this._updateStyle();
         if (!this._loTimer) return;
         if (!this._iconThemeDebounceSeq) {
-            this._iconThemeDebounceSeq = this._loTimer.runDebounced(() => {
+            this._iconThemeDebounceSeq = this._loTimer.runOnce(() => {
                 if (this.docks?.length)
                     this.recreateAllDocks();
             }, 150, 'iconThemeRecreateDocks');
         } else {
-            this._loTimer.runDebounced(this._iconThemeDebounceSeq);
+            this._loTimer.runOnce(this._iconThemeDebounceSeq);
         }
     }
 
@@ -784,8 +771,6 @@ export default class FluidGlassDockExt extends Extension {
         this.animate();
     }
 
-    _updateBlurredBackground() {}
-
     _getPreferredColorScheme() {
         let scheme = 'light';
 
@@ -842,7 +827,7 @@ export default class FluidGlassDockExt extends Extension {
     _debouncedUpdateStyle(disable) {
         if (disable) return;
         if (!this._debounceStyleSeq) {
-            this._debounceStyleSeq = this._hiTimer.runDebounced(
+            this._debounceStyleSeq = this._hiTimer.runOnce(
                 () => {
                     this._updateStyle();
                 },
@@ -850,7 +835,7 @@ export default class FluidGlassDockExt extends Extension {
                 'debounceStyle'
             );
         } else {
-            this._hiTimer.runDebounced(this._debounceStyleSeq);
+            this._hiTimer.runOnce(this._debounceStyleSeq);
         }
     }
 
@@ -973,11 +958,11 @@ export default class FluidGlassDockExt extends Extension {
 
     _updateIconSpacing(disable) {
         if (!this._iconSpacingDebounceSeq) {
-            this._iconSpacingDebounceSeq = this._loTimer.runDebounced(() => {
+            this._iconSpacingDebounceSeq = this._loTimer.runOnce(() => {
                 this.animate({ refresh: true });
             }, 750);
         } else {
-            this._loTimer.runDebounced(this._iconSpacingDebounceSeq);
+            this._loTimer.runOnce(this._iconSpacingDebounceSeq);
         }
     }
 

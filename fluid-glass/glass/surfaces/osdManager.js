@@ -1,14 +1,13 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
-import { isActorValid, ensureGlassAllocated, setClipIfChanged, getTransformedRect } from '../actors.js';
-import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from '../contrastSampler.js';
-import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, rgbToHex, springIn } from '../animation.js';
-import { applyAdaptiveStyleMethods } from '../adaptiveStyles.js';
+import { isActorValid, ensureGlassAllocated, setClipIfChanged, getTransformedRect, stackGlassBelow } from '../actors.js';
+import { AdaptiveText, TextPainter, restingRect } from '../adaptiveText.js';
+import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, springIn } from '../animation.js';
 import { SHADER_PADDING } from '../actors.js';
 import { reportFrameLoopError } from '../../core/log.js';
+import { applyMaterial, materialKeys } from '../material.js';
 
 export class OsdManager {
     extensionPath;
@@ -21,15 +20,8 @@ export class OsdManager {
     _isEffectActive;
     _osdYOffset;
     _osdStates;
-    _baseTint;
     _glassExpand;
     _monitorsChangedId;
-    _contrastSampler;
-    _adaptiveConfig;
-    _adaptiveTimerId;
-    _adaptiveInFlight;
-    _styledActors;
-    _isFirstAdaptiveRun;
 
     constructor(extensionPath, settings, logger) {
         this.extensionPath = extensionPath;
@@ -40,20 +32,8 @@ export class OsdManager {
         this._frameSyncId = 0;
         this._monitorsChangedId = 0;
         this._isEffectActive = false;
-        this._contrastSampler = new StageContrastSampler();
-        this._adaptiveConfig = {
-            ...AdaptiveContrastConfig,
-            enabled: true,
-            samplePerElement: false,
-            sampleIntervalMs: 400,
-        };
-        this._adaptiveTimerId = 0;
-        this._adaptiveInFlight = false;
-        this._styledActors = new Map();
         this._glassExpand = 12;
-        this._baseTint = 0.08;
         this._osdYOffset = 0;
-        this._isFirstAdaptiveRun = true;
     }
 
     setup() {
@@ -77,84 +57,18 @@ export class OsdManager {
             else if (!enabled && this._isEffectActive)
                 this._removeEffect();
         });
-        connectSetting('osd-tint-color', () => {
-            if (this._isEffectActive) {
-                let colorArray = hexToColorArray(this._settings.get_string('osd-tint-color'));
-                for (let state of this._osdStates) {
-                    state.glass?.setTintColor(...colorArray);
-                }
-            }
-        });
-        connectSetting('osd-tint-strength', () => {
-            if (this._isEffectActive) {
-                this._baseTint = this._settings.get_double('osd-tint-strength');
-                for (let state of this._osdStates) {
-                    state._currentTint = this._baseTint;
-                    state.glass?.setTintStrength(this._baseTint);
-                }
-            }
-        });
-        connectSetting('osd-blur-radius', () => {
-            if (this._isEffectActive) {
-                let radius = this._settings.get_int('osd-blur-radius');
-                for (let state of this._osdStates) {
-                    state.glass?.setBlurRadius(radius);
-                }
-            }
-        });
-        connectSetting('osd-corner-radius', () => {
-            if (this._isEffectActive) {
-                let radius = this._settings.get_double('osd-corner-radius');
-                for (let state of this._osdStates) {
-                    state.glass?.setCornerRadius(radius);
-                }
-            }
-        });
+        for (const key of materialKeys(this._settings, 'osd')) {
+            connectSetting(key, () => {
+                for (const state of this._osdStates)
+                    applyMaterial(state.glass, this._settings, 'osd');
+            });
+        }
         connectSetting('osd-glass-expand', () => {
             if (this._isEffectActive) {
                 this._glassExpand = this._settings.get_int('osd-glass-expand');
                 for (const state of this._osdStates)
                     state.glass?.queue_redraw();
             }
-        });
-        connectSetting('osd-brightness', () => {
-            if (this._isEffectActive) {
-                let v = this._settings.get_double('osd-brightness');
-                for (let state of this._osdStates) {
-                    state.glass?.setBrightness(v);
-                }
-            }
-        });
-        connectSetting('osd-saturation', () => {
-            if (this._isEffectActive) {
-                let v = this._settings.get_double('osd-saturation');
-                for (let state of this._osdStates) {
-                    state.glass?.setSaturation(v);
-                }
-            }
-        });
-        connectSetting('osd-contrast', () => {
-            if (this._isEffectActive) {
-                let v = this._settings.get_double('osd-contrast');
-                for (let state of this._osdStates) {
-                    state.glass?.setContrast(v);
-                }
-            }
-        });
-        connectSetting('osd-enable-adaptive-text-color', () => {
-            this._adaptiveConfig.enabled = this._settings.get_boolean('osd-enable-adaptive-text-color');
-            if (this._adaptiveConfig.enabled)
-                this._updateLoopState();
-            else {
-                this._stopAdaptiveColorSampling();
-                this._clearAdaptiveStyles();
-            }
-        });
-        connectSetting('osd-adaptive-text-preference', () => {
-            this._adaptiveConfig.preference = sanitizeColorPreference(this._settings.get_string('osd-adaptive-text-preference'));
-        });
-        connectSetting('osd-sample-interval-ms', () => {
-            this._adaptiveConfig.sampleIntervalMs = this._settings.get_int('osd-sample-interval-ms');
         });
         connectSetting('osd-y-offset', () => {
             this._osdYOffset = this._settings.get_int('osd-y-offset');
@@ -170,10 +84,7 @@ export class OsdManager {
         if (this._isEffectActive)
             return;
         this._isEffectActive = true;
-        this._adaptiveConfig.enabled = this._settings.get_boolean('osd-enable-adaptive-text-color');
-        this._adaptiveConfig.sampleIntervalMs = this._settings.get_int('osd-sample-interval-ms');
         this._glassExpand = this._settings.get_int('osd-glass-expand');
-        this._baseTint = this._settings.get_double('osd-tint-strength');
         this._osdYOffset = this._settings.get_int('osd-y-offset');
         let osdWindows = Main.osdWindowManager._osdWindows;
         if (!osdWindows)
@@ -221,13 +132,12 @@ export class OsdManager {
         const anyActive = this._osdStates.some(s => s.osdWindow && (s.osdWindow.visible || s.osdWindow.mapped));
         if (anyActive) {
             this._startFrameSync();
-            this._startAdaptiveColorSampling();
         }
         else {
             this._stopFrameSync();
-            this._stopAdaptiveColorSampling();
             for (const state of this._osdStates) {
                 state._wasVisible = false;
+                state.adaptive.stop();
                 if (state.glass?.visible)
                     state.glass.hide();
             }
@@ -247,34 +157,9 @@ export class OsdManager {
         });
         glass.set_size(1.0, 1.0);
         glass.set_pivot_point(0.0, 0.0);
-        let osdRoot = osdWindow;
-        while (osdRoot.get_parent() && osdRoot.get_parent() !== Main.layoutManager.uiGroup) {
-            const p = osdRoot.get_parent();
-            if (!p)
-                break;
-            osdRoot = p;
-        }
-        if (osdRoot.get_parent() === Main.layoutManager.uiGroup) {
-            Main.layoutManager.uiGroup.insert_child_below(glass, osdRoot);
-        }
-        else {
-            Main.layoutManager.uiGroup.add_child(glass);
-        }
-        let blurRadius = this._settings.get_int('osd-blur-radius');
-        let tintColorStr = this._settings.get_string('osd-tint-color');
-        let cornerRadius = this._settings.get_double('osd-corner-radius');
-        let brightness = this._settings.get_double('osd-brightness');
-        let saturation = this._settings.get_double('osd-saturation');
-        let contrast = this._settings.get_double('osd-contrast');
+        stackGlassBelow(glass, osdWindow);
         glass.setPadding(SHADER_PADDING);
-        glass.setTintColor(...hexToColorArray(tintColorStr));
-        glass.setTintStrength(this._baseTint);
-        glass.setCornerRadius(cornerRadius);
-        glass.setIsDock(false);
-        glass.setBrightness(brightness);
-        glass.setSaturation(saturation);
-        glass.setContrast(contrast);
-        glass.setBlurRadius(blurRadius);
+        applyMaterial(glass, this._settings, 'osd');
         glass.hide();
         let state = {
             osdWindow,
@@ -287,13 +172,19 @@ export class OsdManager {
             _lastScreenW: undefined,
             _lastScreenH: undefined,
             _stableBaseH: undefined,
-            _currentTint: this._baseTint,
             _wasVisible: false,
-            _isFirstAdaptiveRun: true,
+            adaptive: null,
             _destroyId: 0,
             _visibleId: 0,
             _mappedId: 0,
         };
+        state.adaptive = new AdaptiveText({
+            settings: this._settings,
+            prefix: 'osd',
+            glasses: () => [state.glass],
+            rect: () => restingRect(targetBox),
+            painters: [new TextPainter(() => [targetBox])],
+        });
         this._osdStates.push(state);
         state._visibleId = osdWindow.connect('notify::visible', () => {
             state._stopSpring?.();
@@ -340,12 +231,11 @@ export class OsdManager {
         let isVisible = currentOpacity > 0;
         if (isVisible && !state._wasVisible) {
             state._wasVisible = true;
-            this._isFirstAdaptiveRun = true;
-            this._contrastSampler.reset();
-            this._updateAdaptiveTextColors();
+            state.adaptive.start();
         }
         else if (!isVisible && state._wasVisible) {
             state._wasVisible = false;
+            state.adaptive.stop();
         }
         glass.opacity = currentOpacity;
         if (!isVisible) {
@@ -417,8 +307,6 @@ export class OsdManager {
         if (!this._isEffectActive)
             return;
         this._isEffectActive = false;
-        this._stopAdaptiveColorSampling();
-        this._clearAdaptiveStyles();
         if (this._monitorsChangedId !== 0) {
             Main.layoutManager.disconnect(this._monitorsChangedId);
             this._monitorsChangedId = 0;
@@ -438,6 +326,8 @@ export class OsdManager {
     _destroyGlass(state) {
         state._stopSpring?.();
         state._stopSpring = null;
+        state.adaptive?.destroy();
+        state.adaptive = null;
         const glass = state.glass;
         if (!glass)
             return;
@@ -476,131 +366,6 @@ export class OsdManager {
         this._removeEffect();
     }
 
-    _collectAdaptiveTextTargets() {
-        let targets = [];
-        for (let state of this._osdStates) {
-            if (state.osdWindow && state.osdWindow.opacity > 0 && state.osdWindow.visible) {
-                this._findAllTextActors(state.targetBox, targets);
-            }
-        }
-        return targets;
-    }
-
-    _findAllTextActors(actor, foundActors = []) {
-        if (!actor)
-            return foundActors;
-        let isProgressBar = actor instanceof St.Widget && actor.has_style_class_name('level');
-        if (actor instanceof St.Label || actor instanceof Clutter.Text ||
-            actor instanceof St.Button || actor instanceof St.Icon || isProgressBar) {
-            if (actor.visible)
-                foundActors.push(actor);
-        }
-        let children = actor.get_children();
-        for (let i = 0; i < children.length; i++) {
-            this._findAllTextActors(children[i], foundActors);
-        }
-        return foundActors;
-    }
-
-
-    _startAdaptiveColorSampling() {
-        if (!this._adaptiveConfig.enabled)
-            return;
-        this._updateAdaptiveTextColors();
-        if (!this._adaptiveUnsubscribe) {
-            this._adaptiveUnsubscribe = subscribeContrastEvents((reason) => {
-                if (!this._adaptiveConfig.enabled)
-                    return;
-                const isActive = this._osdStates.some(s => s.osdWindow && s.osdWindow.visible);
-                if (!isActive)
-                    return;
-                if (reason === 'theme')
-                    this._contrastSampler.resetThemePreference();
-                else
-                    this._contrastSampler.invalidate();
-                this._updateAdaptiveTextColors();
-            });
-        }
-    }
-
-
-    _updateAdaptiveTextColors() {
-        if (!this._adaptiveConfig.enabled || this._adaptiveInFlight)
-            return;
-        const targets = this._collectAdaptiveTextTargets();
-        if (targets.length === 0)
-            return;
-        this._adaptiveInFlight = true;
-        let isFirst = this._isFirstAdaptiveRun;
-        this._isFirstAdaptiveRun = false;
-        this._contrastSampler
-            .chooseColorsForActors(targets, this._adaptiveConfig, null, () => this._osdStates.reduce((sum, st) => sum + (st.glass?.paintCount ?? NaN), 0), () => this._osdStates.flatMap((st) => st.glass ? [st.glass] : []))
-            .then(colorMap => {
-                this._applyAdaptiveColorMap(colorMap, isFirst);
-            })
-            .catch(e => {
-                this._logger.error(`OSD adaptive color update failed: ${e}`);
-            })
-            .finally(() => {
-                this._adaptiveInFlight = false;
-            });
-    }
-
-    _animateActorColor(actor, targetHexColor, durationMs = 380, skipAnimations = false, batchStart) {
-        const originalStyle = (this._styledActors.get(actor) || '').trim();
-        const stylePrefix = originalStyle ? `${originalStyle.replace(/;$/, '')}; ` : '';
-        let themeNode = actor.get_theme_node();
-        let startColor = themeNode.get_foreground_color();
-        let startBgColor = themeNode.get_background_color();
-        let targetRgb = hexToRgb(targetHexColor);
-        let isProgressBar = actor.has_style_class_name('level');
-        let trackTargetRgb = targetRgb;
-        if (isProgressBar) {
-            let lightHex = this._adaptiveConfig?.lightTextColor || '#ffffff';
-            let darkHex = this._adaptiveConfig?.darkTextColor || '#000000';
-            let isTargetLight = targetHexColor.toLowerCase() === lightHex.toLowerCase();
-            let otherRgb = hexToRgb(isTargetLight ? darkHex : lightHex);
-            let lerpRatio = 0.7;
-            trackTargetRgb = {
-                r: Math.round(targetRgb.r + (otherRgb.r - targetRgb.r) * lerpRatio),
-                g: Math.round(targetRgb.g + (otherRgb.g - targetRgb.g) * lerpRatio),
-                b: Math.round(targetRgb.b + (otherRgb.b - targetRgb.b) * lerpRatio),
-            };
-        }
-        const apply = (r, g, b, a, progress) => {
-            if (isProgressBar) {
-                const e = progress < 0.5
-                    ? 2 * progress * progress
-                    : 1 - Math.pow(-2 * progress + 2, 2) / 2;
-                const bgR = Math.round(startBgColor.red + (trackTargetRgb.r - startBgColor.red) * e);
-                const bgG = Math.round(startBgColor.green + (trackTargetRgb.g - startBgColor.green) * e);
-                const bgB = Math.round(startBgColor.blue + (trackTargetRgb.b - startBgColor.blue) * e);
-                actor.set_style(`${stylePrefix}-barlevel-active-background-color: ${rgbToHex(r, g, b)}; ` +
-                    `-barlevel-background-color: ${rgbToHex(bgR, bgG, bgB)};`);
-                return;
-            }
-            const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            // No text shadow at all (it blurs the letters); the theme's dark shadow was meant
-            // for light text and only smudges dark text.
-            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba}; text-shadow: none;`);
-        };
-        if (skipAnimations) {
-            adaptiveColorTweener.cancel(actor);
-            apply(targetRgb.r, targetRgb.g, targetRgb.b, 1.0, 1.0);
-            return;
-        }
-        const startRgb = { r: startColor.red, g: startColor.green, b: startColor.blue };
-        const startAlpha = startColor.alpha / 255.0;
-        adaptiveColorTweener.add(actor, {
-            startRgb, startAlpha,
-            targetRgb, targetAlpha: 1.0,
-            crossFade: !isProgressBar && resolveCrossFade(startRgb, targetRgb),
-            durationMs,
-            apply,
-            coalesce: !isProgressBar,
-        }, batchStart);
-    }
-
     get _frameSlot() {
         return { get: () => this._frameSyncId, set: (id) => { this._frameSyncId = id; } };
     }
@@ -613,5 +378,3 @@ export class OsdManager {
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
     }
 }
-
-applyAdaptiveStyleMethods(OsdManager);

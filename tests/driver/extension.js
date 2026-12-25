@@ -9,6 +9,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {runContrast} from './contrast.js';
 
 const UUID = 'fluid-glass@pardhu0547s.github.io';
 const SCHEMAS = [
@@ -31,7 +32,8 @@ let failures = 0;
 let suiteStarted = false; // disabling Fluid Glass re-enables this driver
 const CONTROL = GLib.getenv('FG_TEST_CONTROL') === '1';
 // FG_TEST_PART=stress|ui: only the settings/cycle stress checks, or only the
-// others, so the two can run side by side. Unset: everything, in one session.
+// others, so the two can run side by side; contrast: only the measured text
+// contrast (contrast.js). Unset: stress and ui, in one session.
 const PART = GLib.getenv('FG_TEST_PART') ?? '';
 const STRESS = PART !== 'ui', UI = PART !== 'stress';
 // Whether a widget still exists (touching a destroyed one logs an error).
@@ -570,8 +572,11 @@ async function checkPrefsAndPresets() {
                 return tiled() === want ? Math.round((GLib.get_monotonic_time() - t0) / 1000) : null;
             };
             const wasTiled = await within(true);
+            // On a still screen, only the switch itself can cause that redraw.
+            await sleep(1000);
             glassSettings.set_boolean('menu-tiles', false);
             const merged = await within(false);
+            await sleep(1000);
             glassSettings.set_boolean('menu-tiles', true);
             const again = await within(true);
             check([wasTiled, merged, again].every(ms => ms !== null),
@@ -754,7 +759,7 @@ async function checkTextBlur() {
         if (shot)
             await screenshot(`${shot}/text-blur-${name.replace(/ /g, '-')}.png`);
         if (shot) {
-            const { readBackdropCopy } = await import(uri('glass/contrastSampler.js'));
+            const { readBackdropCopy } = await import(uri('glass/backdropSampling.js'));
             const { getTransformedRect } = await import(uri('glass/actors.js'));
             const GdkPixbuf = (await import('gi://GdkPixbuf')).default;
             for (const g of liveBackdropGlasses) {
@@ -777,61 +782,6 @@ async function checkTextBlur() {
     }
     wall.destroy();
     glassSettings.reset('glass-text-blur');
-}
-
-// Over a white page (a browser, say) glass menus switch to dark text. A white
-// wall where windows sit, with a dark toolbar strip at the top, then each
-// menu: its labels must come out dark.
-async function checkLightBackdrop() {
-    const wall = new St.Widget({
-        style: 'background-color: #ffffff;',
-        x: 0, y: 0, width: global.stage.width, height: global.stage.height,
-    });
-    // A dark strip across the top, like a browser's toolbar under the menus.
-    wall.add_child(new St.Widget({
-        style: 'background-color: #2b2a33;', x: 0, y: 0, width: global.stage.width, height: 100,
-    }));
-    Main.layoutManager.uiGroup.insert_child_above(wall, global.window_group);
-    await sleep(800);
-    const luma = c => (0.2126 * c.red + 0.7152 * c.green + 0.0722 * c.blue) / 255;
-    const labels = root => {
-        const out = [];
-        const walk = a => {
-            if (a instanceof St.Label && a.mapped && a.text?.trim())
-                out.push(a);
-            for (const c of a.get_children?.() ?? [])
-                walk(c);
-        };
-        walk(root);
-        return out;
-    };
-    const menus = [
-        ['system menu', Main.panel.statusArea['fluid-glass-system-menu']?.menu],
-        ['Quick Settings', Main.panel.statusArea.quickSettings?.menu],
-        ['date menu', Main.panel.statusArea.dateMenu?.menu],
-    ];
-    for (const [name, menu] of menus) {
-        if (!menu)
-            continue;
-        menu.open(false);
-        await sleep(2000);
-        const ls = labels(menu.actor);
-        const light = ls.filter(l => luma(l.get_theme_node().get_foreground_color()) > 0.6);
-        log('INFO', `light backdrop, ${name}: ${ls.length} labels, ${light.length} light: ${light.slice(0, 4).map(l => JSON.stringify(l.text.slice(0, 20))).join(', ')}`);
-        const shot = GLib.getenv('FG_TEST_TEXTSHOTS');
-        if (shot)
-            await screenshot(`${shot}/light-${name.replace(/ /g, '-')}.png`);
-        // Some menus (the date menu, by default) draw no plain labels here.
-        if (ls.length > 0)
-            check(light.length <= ls.length / 4, `${name} text turns dark over a white page (${light.length} of ${ls.length} labels still light)`);
-        menu.close(false);
-        await sleep(500);
-    }
-    const panelLabels = labels(Main.panel).filter(l => l.text.length > 1);
-    const panelLight = panelLabels.filter(l => luma(l.get_theme_node().get_foreground_color()) > 0.6);
-    log('INFO', `light backdrop, top bar: ${panelLabels.length} labels, ${panelLight.length} light: ${panelLight.map(l => JSON.stringify(l.text.slice(0, 20))).join(', ')}`);
-    wall.destroy();
-    await sleep(500);
 }
 
 // An app icon that restyles itself while it is torn down must not abort the
@@ -870,32 +820,22 @@ async function checkFeatures(master) {
         }
     }
 
-    // Dark Glass switch: text glass and the dock get the dark backing only
-    // while it is on.
+    // Dark Glass gives every glass surface, the dock included, a dark tint and
+    // frost while it is on, and takes them away again.
     {
         const glassSettings = settingsFor('org.gnome.shell.extensions.fluid-glass.glass');
-        const textGlass = () => walkTree(global.stage).filter(a => /BackdropGlass/.test(a.constructor.name) && a._renderer?._followsDark);
+        const glasses = [...(await import(`file://${Main.extensionManager.lookup(UUID).path}/glass/rendering/glassRegistry.js`)).liveBackdropGlasses];
+        const isDark = g => g.uniformValues.get('tint_strength') >= 0.2 && g._renderer.blur.radius >= 16;
         const before = glassSettings.get_boolean('glass-dark');
+        const was = glasses.map(g => [g._renderer._baseTint, g._renderer._baseBlur ?? 24]);
         glassSettings.set_boolean('glass-dark', true);
-        await sleep(300);
-        const glasses = textGlass();
-        const on = glasses.map(g => (g._renderer._darkGlass ? 1 : 0));
-        // The dock must really draw dark, frosted glass, not just know it should.
-        const dockGlass = walkTree(global.stage).filter(a => /BackdropGlass/.test(a.constructor.name) && !a._renderer?._carriesText && a._renderer?._followsDark && a.visible);
-        for (const g of dockGlass) {
-            const r = g._renderer;
-            const tint = r.uniforms?.values?.get?.('tint_strength') ?? r.uniforms?.get?.('tint_strength');
-            const blur = r.blur?.radius ?? r.blur?._radius;
-            log('INFO', `DOCK dark: tint=${tint} blur=${blur} base tint=${r._baseTint} base blur=${r._baseBlur} opacity=${g.opacity} mapped=${g.mapped}`);
-            check(Number(tint) >= 0.2 && Number(blur) >= 16, `the dock turns dark with Dark Glass (tint ${tint}, blur ${blur})`);
-        }
+        const light = glasses.filter(g => !isDark(g));
         glassSettings.set_boolean('glass-dark', false);
-        await sleep(300);
-        const off = glasses.map(g => (g._renderer._darkGlass ? 1 : 0));
+        const stuck = glasses.filter((g, i) => g.uniformValues.get('tint_strength') !== was[i][0]);
         glassSettings.set_boolean('glass-dark', before);
-        const stuck = glasses.filter((g, i) => !(on[i] > 0) || off[i] !== 0)
-            .map((g, i) => `${g._owner ?? g._renderer?._outline ?? '?'} on=${on[glasses.indexOf(g)]} off=${off[glasses.indexOf(g)]} src=${Boolean(g._renderer?._darkSettings)}`);
-        check(on.length > 0 && stuck.length === 0 && glasses.some(g => g._renderer._outline !== undefined || true), `Dark Glass switches the glass (${on.length} surfaces, dock: ${glasses.some(g => !g._renderer._carriesText) ? 'yes' : 'no'})${stuck.length ? `; not following: ${stuck.join(', ')}` : ''}`);
+        const owners = list => list.map(g => g._owner).join(', ');
+        check(glasses.some(g => g._owner === 'dock') && light.length === 0 && stuck.length === 0,
+            `Dark Glass switches every glass (${glasses.length} surfaces)${light.length ? `; not dark: ${owners(light)}` : ''}${stuck.length ? `; still dark: ${owners(stuck)}` : ''}`);
         const cc = Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.topbar?.instance?._controlCenter;
         const tile = cc?._controls?.get?.('dark-glass');
         check(!cc || Boolean(tile), 'Control Center has a Dark Glass tile');
@@ -1027,7 +967,7 @@ async function checkFeatures(master) {
                 const icons0 = dock0._icons ?? [];
                 frames.push(JSON.stringify([
                     dock0._position, dock0.isVertical(), actorState(dock0), actorState(dock0.dwell),
-                    r(dock0._edge_distance), r(dock0._iconSizeScaledDown), r(dock0._projectedWidth), r(dock0._scaledDown),
+                    r(dock0._edge_distance), r(dock0._iconSizeScaledDown),
                     dock0.opacity, dock0.renderArea.opacity, dock0.animated, r(dock0.dash.translation_x), r(dock0.dash.translation_y),
                     actorState(dock0.struts), icons0.indexOf(dock0._nearestIcon), icons0.indexOf(dock0._hoveredIcon),
                     icons0.map(i => [r(i._targetScale), r(i._scale), r(i._translate), r(i._translateRise), r(i._hoverProgress),
@@ -1303,6 +1243,13 @@ async function runSuite() {
         await checkTrayIcons();
         await checkAppMenus();
         await runAudit();
+        return;
+    }
+
+    const extension = Main.extensionManager.lookup(UUID);
+    check(CONTROL || extension?.stateObj, `Fluid Glass loads${extension?.error ? `: ${extension.error}` : ''}`);
+    if (PART === 'contrast') {
+        await runContrast({extension, topbar: settingsFor(SCHEMAS[1]), log, check, sleep, screenshot});
         return;
     }
 
@@ -1645,7 +1592,6 @@ async function runSuite() {
     await checkIconTeardown();
     if (UI) {
         await checkTextBlur();
-        await checkLightBackdrop();
     }
 
     // Leave the shell running until the requested duration so late timers fire.

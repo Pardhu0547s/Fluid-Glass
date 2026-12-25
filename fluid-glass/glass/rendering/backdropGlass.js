@@ -22,7 +22,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         this._liveGeometryHook = null;
         this._inLiveGeometry = false;
         this._shaderLoad = new Gio.Cancellable();
-        this._paints = 0;
         this._blurRuns = 0;
         this._blurSkips = 0;
         this._renderer = new GlassRenderer({
@@ -31,6 +30,7 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
             repaint: () => this._queueRepaint(),
             shapeTexture: params.shapeTexture,
             outline: params.outline,
+            carriesText: params.carriesText,
         });
         this._loadShaders();
     }
@@ -115,7 +115,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
     }
 
     _beginPaint() {
-        this._paints++;
         this._runLiveGeometryHook();
         if (!this._shadersLoaded)
             return null;
@@ -169,10 +168,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
         this.queue_redraw();
     }
 
-    get paintCount() {
-        return this._paints;
-    }
-
     get uniformValues() {
         return this._renderer.uniforms.values;
     }
@@ -203,9 +198,7 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
 
     setIsDock(isDock) { this._renderer.setIsDock(isDock); }
 
-    setSurfaceLightEnabled(enabled) { this._renderer.setSurfaceLightEnabled(enabled); }
 
-    setCornerSmoothingEnabled(enabled) { this._renderer.setCornerSmoothingEnabled(enabled); }
 
     setPadding(pad) { this._renderer.setPadding(pad); }
 
@@ -216,6 +209,10 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
     setBlurRadius(radius) { this._renderer.setBlurRadius(radius); }
 
     reloadShaders() { this._renderer.reloadShaders(); }
+
+    get carriesText() { return this._renderer.carriesText; }
+
+    setLightScheme(light, animate) { this._renderer.setLightScheme(light, animate); }
 
     setTintColor(r, g, b) { this._renderer.setTintColor(r, g, b); }
 
@@ -523,44 +520,23 @@ const _ptA = new Graphene.Point3D({ x: 0, y: 0, z: 0 });
 const _ptB = new Graphene.Point3D({ x: 0, y: 0, z: 0 });
 const _clipRect = new Mtk.Rectangle({ x: 0, y: 0, width: 0, height: 0 });
 
+// The stage box [x0, y0, x1, y1] an actor may paint in, or null if unknown.
+function paintBox(actor) {
+    const volume = actor.has_allocation() ? actor.get_transformed_paint_volume(global.stage) : null;
+    if (volume) {
+        const { x, y } = volume.get_origin();
+        return [x, y, x + volume.get_width(), y + volume.get_height()];
+    }
+    const r = actor instanceof Meta.WindowActor ? actor.get_meta_window()?.get_buffer_rect() : null;
+    const m = WINDOW_SHADOW_MARGIN;
+    return r ? [r.x - m, r.y - m, r.x + r.width + m, r.y + r.height + m] : null;
+}
+
 function sourceReach(actor, near, keep) {
-    let x0, y0, x1, y1;
-    if (actor.has_allocation()) {
-        const pv = actor.get_transformed_paint_volume(global.stage);
-        if (pv) {
-            const o = pv.get_origin();
-            x0 = o.x;
-            y0 = o.y;
-            x1 = x0 + pv.get_width();
-            y1 = y0 + pv.get_height();
-        }
-        else if (actor instanceof Meta.WindowActor) {
-            const r = actor.get_meta_window()?.get_buffer_rect();
-            if (!r)
-                return 3;
-            const m = WINDOW_SHADOW_MARGIN;
-            x0 = r.x - m;
-            y0 = r.y - m;
-            x1 = r.x + r.width + m;
-            y1 = r.y + r.height + m;
-        }
-        else {
-            return 3;
-        }
-    }
-    else if (actor instanceof Meta.WindowActor) {
-        const r = actor.get_meta_window()?.get_buffer_rect();
-        if (!r)
-            return 3;
-        const m = WINDOW_SHADOW_MARGIN;
-        x0 = r.x - m;
-        y0 = r.y - m;
-        x1 = r.x + r.width + m;
-        y1 = r.y + r.height + m;
-    }
-    else {
+    const box = paintBox(actor);
+    if (!box)
         return 3;
-    }
+    const [x0, y0, x1, y1] = box;
     if (!(x0 < keep[2] && x1 > keep[0] && y0 < keep[3] && y1 > keep[1]))
         return 0;
     return (x0 < near[2] && x1 > near[0] && y0 < near[3] && y1 > near[1]) ? 3 : 2;

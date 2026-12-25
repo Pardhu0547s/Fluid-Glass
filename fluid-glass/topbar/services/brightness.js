@@ -59,7 +59,7 @@ export const BrightnessService = GObject.registerClass({
                     this.emit('changed');
                 });
             } catch (e) {
-                reportError('topbar/services/brightness.js:49', e);
+                reportError('topbar/services/brightness.js _init', e);
             }
         }
     }

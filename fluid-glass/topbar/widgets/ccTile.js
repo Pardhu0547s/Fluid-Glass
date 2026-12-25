@@ -263,7 +263,7 @@ class CCMediaCard extends St.BoxLayout {
                     this._artwork.visible = false;
                     return;
                 } catch (e) {
-                    reportError('topbar/widgets/ccTile.js:256', e);
+                    reportError('topbar/widgets/ccTile.js setTrack', e);
                 }
             }
             this._artBin.set_style(null);

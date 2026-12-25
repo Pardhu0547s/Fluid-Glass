@@ -191,21 +191,6 @@ export const ScreenTimeWidget = GObject.registerClass({
         const meter = limit ? new LimitMeter() : null;
         meter?.setFraction(summary.today / limit);
 
-        if (this._size === 'small') {
-            const box = _vbox('fluid-glass-nc-screentime-stack', {
-                x_expand: true,
-                y_expand: true,
-            });
-            box.add_child(title);
-            box.add_child(total);
-            if (meter)
-                box.add_child(meter);
-            box.add_child(_spacer());
-            box.add_child(this._weekChart(summary, false));
-            this.setContent(box);
-            return;
-        }
-
         if (this._size === 'medium') {
             const box = new St.BoxLayout({
                 style_class: 'fluid-glass-nc-screentime-split',
@@ -233,8 +218,10 @@ export const ScreenTimeWidget = GObject.registerClass({
         if (meter)
             box.add_child(meter);
         box.add_child(_spacer());
-        box.add_child(this._hourChart(summary));
-        box.add_child(this._weekChart(summary, true));
+        const small = this._size === 'small';
+        if (!small)
+            box.add_child(this._hourChart(summary));
+        box.add_child(this._weekChart(summary, !small));
         this.setContent(box);
     }
 

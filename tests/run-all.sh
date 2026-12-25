@@ -23,6 +23,7 @@ run() {
 # by side with the other checks (one after another on machines under 6 cores);
 # their results are printed at the end.
 declare -A shell_pid=()
+CONTRAST_BACKDROPS=(white,black grey,browser terminal,colors)
 start_shell() {
     local job="$1"; shift
     "$@" >"${TMP}/${job}.out" 2>&1 &
@@ -32,6 +33,9 @@ start_shell() {
 if ! ${QUICK}; then
     start_shell stress env FG_TEST_PART=stress "${REPO}/tests/run-headless.sh" 30
     start_shell ui env FG_TEST_PART=ui "${REPO}/tests/run-headless.sh" 30
+    for backdrops in "${CONTRAST_BACKDROPS[@]}"; do
+        start_shell "contrast-${backdrops}" env FG_TEST_PART=contrast FG_TEST_BACKDROPS="${backdrops}" "${REPO}/tests/run-headless.sh" 30
+    done
     start_shell audit env FG_TEST_AUDIT=1 FG_TEST_UBUNTU=1 "${REPO}/tests/run-headless.sh" 200
     start_shell login "${REPO}/tests/run-login-screen.sh"
 fi
@@ -102,17 +106,18 @@ else
 fi
 
 if ! ${QUICK}; then
-    for job in stress ui audit login; do
+    for job in stress ui "${CONTRAST_BACKDROPS[@]/#/contrast-}" audit login; do
         case "${job}" in
             stress) step "Headless GNOME Shell: settings stress and enable/disable cycles" ;;
             ui) step "Headless GNOME Shell: surfaces and features" ;;
+            contrast-*) step "Measured text contrast on every surface over ${job#contrast-}" ;;
             audit) step "Glass and open animation on every surface" ;;
             login) step "Headless login screen (GDM mode)" ;;
         esac
         shell_result() {
             wait "${shell_pid[${job}]}"; local rc=$?
             case "${job}" in
-                stress|ui) "${REPO}/tests/summarize.sh" "${REPO}/tests/last-run-${job}.log" ;;
+                stress|ui|contrast-*) "${REPO}/tests/summarize.sh" "${REPO}/tests/last-run-${job//,/-}.log" ;;
                 audit) grep -E 'AUDIT|FAIL' "${TMP}/audit.out" | sed 's/.*\[FG-TEST\] //' ;;
                 login) (( rc == 0 )) || tail -20 "${TMP}/login.out" ;;
             esac

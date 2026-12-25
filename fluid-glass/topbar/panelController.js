@@ -120,15 +120,7 @@ export class PanelController {
         if (panel && !panel.has_style_class_name(PANEL_STYLE_CLASS))
             panel.add_style_class_name(PANEL_STYLE_CLASS);
 
-        this._addSystemMenu();
-        this._addActiveApp();
-        this._ensureLeftOrder();
-        this._applyActivitiesVisibility();
-        this._addControlCenter();
-        this._addStatusMenus();
-        this._applyQuickSettingsVisibility();
-        this._applyClockPosition();
-        this._positionRightControls();
+        this._addStructure();
 
         this._clock.enable();
 
@@ -483,13 +475,7 @@ export class PanelController {
         this._reapplyStructure();
     }
 
-    _reapplyStructure() {
-        this._removeNotificationCenter();
-        this._removeStatusMenus();
-        this._removeControlCenter();
-        this._removeActiveApp();
-        this._removeSystemMenu();
-
+    _addStructure() {
         this._addSystemMenu();
         this._addActiveApp();
         this._ensureLeftOrder();
@@ -499,6 +485,16 @@ export class PanelController {
         this._applyQuickSettingsVisibility();
         this._applyClockPosition();
         this._positionRightControls();
+    }
+
+    _reapplyStructure() {
+        this._removeNotificationCenter();
+        this._removeStatusMenus();
+        this._removeControlCenter();
+        this._removeActiveApp();
+        this._removeSystemMenu();
+
+        this._addStructure();
         this._addNotificationCenter();
     }
 

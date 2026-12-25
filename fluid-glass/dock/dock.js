@@ -16,7 +16,7 @@ import { Animator } from './animator.js';
 import { DockGlass } from './dockGlass.js';
 import { DockTooltip } from './dockTooltip.js';
 import { isInRect } from './utils.js';
-import { DockAlignment, DockPosition } from './position.js';
+import { DockPosition } from './position.js';
 import { IconMethods } from './dockIcons.js';
 import { WindowMethods } from './dockWindows.js';
 import { log, logger, reportError } from '../core/log.js';
@@ -53,7 +53,6 @@ export let Dock = GObject.registerClass(
             this._dockGlass = null;
             this._tooltip = null;
 
-            this._alignment = DockAlignment.CENTER;
             this._monitorIndex = Main.layoutManager.primaryIndex;
 
             this._background = new DockBackground({ name: 'fluidGlassDockBackground' });
@@ -312,7 +311,7 @@ export let Dock = GObject.registerClass(
                         target.iconEffect.color = color;
                     }
                 } catch (e) {
-                    reportError('dock/dock.js:323', e);
+                    reportError('dock/dock.js _updateIconEffectColor', e);
                 }
             });
         }
@@ -498,7 +497,6 @@ export let Dock = GObject.registerClass(
             this._placeDock(m, vertical, iconSize, scaleFactor);
 
             this._iconSizeScaledDown = iconSize;
-            this._scaledDown = scaleDown;
 
             this._placeDwell(m, vertical);
             return true;
@@ -583,9 +581,7 @@ export let Dock = GObject.registerClass(
 
             iconSize = Math.floor(iconSize / 2) * 2;
             iconSizeSpaced = Math.floor(iconSizeSpaced / 2) * 2;
-            projectedWidth = Math.floor(projectedWidth / 2) * 2;
 
-            this._projectedWidth = projectedWidth;
             this._margin = iconMargins;
             return { iconSize, iconSizeSpaced, iconStyle, scaleDown };
         }
@@ -815,7 +811,7 @@ export let Dock = GObject.registerClass(
         _debounceEndAnimation() {
             if (this.extension._loTimer) {
                 if (!this.debounceEndSeq) {
-                    this.debounceEndSeq = this.extension._loTimer.runDebounced(
+                    this.debounceEndSeq = this.extension._loTimer.runOnce(
                         () => {
                             this._endAnimation();
                         },
@@ -823,7 +819,7 @@ export let Dock = GObject.registerClass(
                         'debounceEndAnimation'
                     );
                 } else {
-                    this.extension._loTimer.runDebounced(this.debounceEndSeq);
+                    this.extension._loTimer.runOnce(this.debounceEndSeq);
                 }
             }
         }

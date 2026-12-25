@@ -69,7 +69,7 @@ export class AppGridBackgroundController {
             overviewGroup.set_child_below_sibling(this._bgGroup, Main.overview._overview);
             overviewGroup.set_child_at_index(this._bgGroup, 0);
         } catch (e) {
-            reportError('glass/surfaces/appGridBackground.js:72', e);
+            reportError('glass/surfaces/appGridBackground.js _restack', e);
         }
     }
 

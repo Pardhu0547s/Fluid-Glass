@@ -164,7 +164,7 @@ export class AppGridManager {
                     });
                 }
             } catch (e) {
-                reportError('glass/surfaces/appGridManager.js:116', e);
+                reportError('glass/surfaces/appGridManager.js _scheduleRedisplay', e);
             }
             return GLib.SOURCE_REMOVE;
         });

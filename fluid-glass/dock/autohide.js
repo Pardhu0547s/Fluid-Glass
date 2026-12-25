@@ -162,7 +162,7 @@ export let AutoHide = class {
                 window._tracked = false;
             }
         } catch (e) {
-            reportError('dock/autohide.js:158', e);
+            reportError('dock/autohide.js _untrack', e);
         }
     }
 
@@ -241,7 +241,7 @@ export let AutoHide = class {
     _debounceCheckHide() {
         if (this.extension._loTimer) {
             if (!this._debounceCheckSeq) {
-                this._debounceCheckSeq = this.extension._loTimer.runDebounced(
+                this._debounceCheckSeq = this.extension._loTimer.runOnce(
                     () => {
                         this._checkHide();
                     },
@@ -249,7 +249,7 @@ export let AutoHide = class {
                     'debounceCheckHide'
                 );
             } else {
-                this.extension._loTimer.runDebounced(this._debounceCheckSeq);
+                this.extension._loTimer.runOnce(this._debounceCheckSeq);
             }
         }
     }

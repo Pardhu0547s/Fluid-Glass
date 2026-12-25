@@ -28,11 +28,11 @@ ok "settings-only sync leaves the code alone" "[[ -f '${R}/usr/share/gnome-shell
 
 # A bad value (wrong type) and an unknown key are skipped; the rest still
 # reaches the login screen and dconf can compile it (TD-07 regression).
-printf '{"schemas": {"master": {"glass-preset": "\x27crystal\x27"}, "glass": {"glass-dark": "not-a-bool", "glass-legibility": "0.4", "no-such-key": "1"}}}\n' > "${H}/.config/fluid-glass/greeter-prefs.json"
+printf '{"schemas": {"master": {"glass-preset": "\x27crystal\x27"}, "glass": {"glass-dark": "not-a-bool", "glass-text-blur": "0.4", "no-such-key": "1"}}}\n' > "${H}/.config/fluid-glass/greeter-prefs.json"
 bash "${SYNC}" --sys-root "${R}" --user-name "$(id -un)" --user-home "${H}" --prefs-only --prefs-json "${H}/.config/fluid-glass/greeter-prefs.json" >/dev/null 2>"${T}/err"
 ok "a value of the wrong type is skipped" "! grep -q 'glass-dark=not-a-bool' '${KEYS}' && grep -q 'skipping' '${T}/err'"
 ok "an unknown setting is skipped" "! grep -q 'no-such-key' '${KEYS}'"
-ok "valid values still reach the login screen" "grep -qx 'glass-legibility=0.4' '${KEYS}'"
+ok "valid values still reach the login screen" "grep -qx 'glass-text-blur=0.4' '${KEYS}'"
 ok "the login screen settings still compile" "dconf compile '${T}/compiled' '${R}/etc/dconf/db/gdm.d'"
 
 bash "${SYNC}" --sys-root "${R}" --remove >/dev/null 2>&1

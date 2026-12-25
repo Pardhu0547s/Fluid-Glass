@@ -141,7 +141,7 @@ export const ScreenTimeService = GObject.registerClass({
             if (this._limits && !this._limits.get_boolean('history-enabled'))
                 return 'disabled';
         } catch (e) {
-            reportError('topbar/services/screenTime.js:139', e);
+            reportError('topbar/services/screenTime.js status', e);
         }
         return this._status;
     }

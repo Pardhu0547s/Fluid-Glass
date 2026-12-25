@@ -1,14 +1,13 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Clutter from 'gi://Clutter';
-import St from 'gi://St';
 import GLib from 'gi://GLib';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
-import { isActorValid, ensureGlassAllocated, getTransformedRect, resolveMonitorGeometry, setClipIfChanged } from '../actors.js';
-import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop, resolveCrossFade, adaptiveColorTweener, hexToColorArray, hexToRgb, springIn } from '../animation.js';
-import { applyAdaptiveStyleMethods } from '../adaptiveStyles.js';
-import { StageContrastSampler, AdaptiveContrastConfig, sanitizeColorPreference, subscribeContrastEvents } from '../contrastSampler.js';
+import { isActorValid, ensureGlassAllocated, getTransformedRect, resolveMonitorGeometry, setClipIfChanged, stackGlassBelow } from '../actors.js';
+import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop, springIn } from '../animation.js';
+import { AdaptiveText, TextPainter } from '../adaptiveText.js';
 import { BANNER_TRANSPARENT_CLASS } from '../shellVersion.js';
 import { SHADER_PADDING } from '../actors.js';
+import { applyMaterial, materialKeys } from '../material.js';
 
 export class NotificationManager {
     extensionPath;
@@ -35,7 +34,6 @@ export class NotificationManager {
     _isEffectActive;
     _bannerLaterId = 0;
     _pendingBanner = null;
-    _bannerGeneration = 0;
     _originalBannerOffset = 0;
     _lastBgW;
     _lastBgH;
@@ -44,16 +42,11 @@ export class NotificationManager {
     _lastScreenW;
     _lastScreenH;
     _liveMonitorOrigin = null;
-    _contrastSampler;
-    _adaptiveConfig;
-    _adaptiveTimerId;
-    _adaptiveInFlight;
-    _styledActors;
+    _adaptive = null;
     _glassExpand;
     _baseTint;
     _currentTint;
     _notificationYOffset;
-    _isFirstAdaptiveRun = true;
 
     constructor(extensionPath, settings, logger) {
         this.extensionPath = extensionPath;
@@ -64,16 +57,6 @@ export class NotificationManager {
         this._settingsSignals = [];
         this._frameSyncId = 0;
         this._isEffectActive = false;
-        this._contrastSampler = new StageContrastSampler();
-        this._adaptiveConfig = {
-            ...AdaptiveContrastConfig,
-            enabled: true,
-            samplePerElement: false,
-            sampleIntervalMs: 400,
-        };
-        this._adaptiveTimerId = 0;
-        this._adaptiveInFlight = false;
-        this._styledActors = new Map();
         this._glassExpand = 12;
         this._baseTint = 0.08;
         this._currentTint = 0.08;
@@ -101,68 +84,24 @@ export class NotificationManager {
             else if (!enabled && this._isEffectActive)
                 this._removeEffect();
         });
-        connectSetting('notification-tint-color', () => {
-            if (this.glass && this._isEffectActive) {
-                let colorArray = hexToColorArray(this._settings.get_string('notification-tint-color'));
-                this.glass.setTintColor(...colorArray);
-            }
-        });
-        connectSetting('notification-tint-strength', () => {
-            if (this.glass && this._isEffectActive) {
-                this._baseTint = this._settings.get_double('notification-tint-strength');
-                this._currentTint = this._baseTint;
-                this.glass.setTintStrength(this._baseTint);
-            }
-        });
-        connectSetting('notification-blur-radius', () => {
-            if (this.glass && this._isEffectActive) {
-                this.glass.setBlurRadius(this._settings.get_int('notification-blur-radius'));
-            }
-        });
-        connectSetting('notification-corner-radius', () => {
-            if (this.glass && this._isEffectActive) {
-                this.glass.setCornerRadius(this._settings.get_double('notification-corner-radius'));
-            }
-        });
+        for (const key of materialKeys(this._settings, 'notification'))
+            connectSetting(key, () => this._applyMaterial());
         connectSetting('notification-glass-expand', () => {
             if (this._isEffectActive) {
                 this._glassExpand = this._settings.get_int('notification-glass-expand');
+                this.glass?.queue_redraw();
             }
-        });
-        connectSetting('notification-brightness', () => {
-            if (this.glass && this._isEffectActive) {
-                this.glass.setBrightness(this._settings.get_double('notification-brightness'));
-            }
-        });
-        connectSetting('notification-saturation', () => {
-            if (this.glass && this._isEffectActive) {
-                this.glass.setSaturation(this._settings.get_double('notification-saturation'));
-            }
-        });
-        connectSetting('notification-contrast', () => {
-            if (this.glass && this._isEffectActive) {
-                this.glass.setContrast(this._settings.get_double('notification-contrast'));
-            }
-        });
-        connectSetting('notification-enable-adaptive-text-color', () => {
-            this._adaptiveConfig.enabled = this._settings.get_boolean('notification-enable-adaptive-text-color');
-            if (this._adaptiveConfig.enabled) {
-                if (this.currentBanner && this.glass)
-                    this._startAdaptiveColorSampling();
-                return;
-            }
-            this._stopAdaptiveColorSampling();
-            this._clearAdaptiveStyles();
-        });
-        connectSetting('notification-adaptive-text-preference', () => {
-            this._adaptiveConfig.preference = sanitizeColorPreference(this._settings.get_string('notification-adaptive-text-preference'));
-        });
-        connectSetting('notification-sample-interval-ms', () => {
-            this._adaptiveConfig.sampleIntervalMs = this._settings.get_int('notification-sample-interval-ms');
         });
         connectSetting('notification-y-offset', () => {
             this._notificationYOffset = this._settings.get_int('notification-y-offset');
         });
+    }
+
+    _applyMaterial() {
+        if (!this.glass)
+            return;
+        applyMaterial(this.glass, this._settings, 'notification');
+        this._baseTint = this._currentTint = this._settings.get_double('notification-tint-strength');
     }
 
     _applyEffect() {
@@ -174,11 +113,7 @@ export class NotificationManager {
             return;
         }
         this._isEffectActive = true;
-        this._adaptiveConfig.enabled = this._settings.get_boolean('notification-enable-adaptive-text-color');
-        this._adaptiveConfig.sampleIntervalMs = this._settings.get_int('notification-sample-interval-ms');
         this._glassExpand = this._settings.get_int('notification-glass-expand');
-        this._baseTint = this._settings.get_double('notification-tint-strength');
-        this._currentTint = this._baseTint;
         this._notificationYOffset = this._settings.get_int('notification-y-offset');
         this._signals.push(bannerBin.connect('child-added', (container, actor) => {
             if (actor.get_name() === 'fluid-glass-bg-actor')
@@ -235,37 +170,9 @@ export class NotificationManager {
         glass.set_size(1.0, 1.0);
         glass.hide();
         glass.set_pivot_point(0.0, 0.0);
-        let bannerBin = this.tray._bannerBin;
-        let bannerRoot = bannerBin ?? targetActor;
-        while (bannerRoot.get_parent() && bannerRoot.get_parent() !== Main.layoutManager.uiGroup) {
-            const p = bannerRoot.get_parent();
-            if (!p)
-                break;
-            bannerRoot = p;
-        }
-        if (bannerRoot.get_parent() === Main.layoutManager.uiGroup) {
-            Main.layoutManager.uiGroup.insert_child_below(glass, bannerRoot);
-        }
-        else {
-            Main.layoutManager.uiGroup.add_child(glass);
-        }
-        let blurRadius = this._settings.get_int('notification-blur-radius');
-        let tintColorStr = this._settings.get_string('notification-tint-color');
-        let cornerRadius = this._settings.get_double('notification-corner-radius');
-        let tintStrength = this._settings.get_double('notification-tint-strength');
-        let brightness = this._settings.get_double('notification-brightness');
-        let saturation = this._settings.get_double('notification-saturation');
-        let contrast = this._settings.get_double('notification-contrast');
-        this._baseTint = tintStrength;
+        stackGlassBelow(glass, this.tray._bannerBin ?? targetActor);
         glass.setPadding(SHADER_PADDING);
-        glass.setTintColor(...hexToColorArray(tintColorStr));
-        glass.setTintStrength(this._baseTint);
-        glass.setCornerRadius(cornerRadius);
-        glass.setIsDock(false);
-        glass.setBrightness(brightness);
-        glass.setSaturation(saturation);
-        glass.setContrast(contrast);
-        glass.setBlurRadius(blurRadius);
+        this._applyMaterial();
         glass.setLiveGeometryHook(() => this._syncGlassGeometryLive());
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
         startSyncLoop(this._frameSignalSlot, this._frameSlot, {
@@ -275,9 +182,14 @@ export class NotificationManager {
             step: () => this._syncFrame(),
         });
         this._syncFrame();
-        this._isFirstAdaptiveRun = true;
-        this._contrastSampler.reset();
-        this._startAdaptiveColorSampling();
+        this._adaptive = new AdaptiveText({
+            settings: this._settings,
+            prefix: 'notification',
+            glasses: () => [this.glass],
+            rect: () => this._restRect(),
+            painters: [new TextPainter(() => [targetActor])],
+        });
+        this._adaptive.start();
     }
 
     _syncFrame() {
@@ -331,8 +243,6 @@ export class NotificationManager {
         }
         this.glass.opacity = opacity;
         this.glass.show();
-        if (this._isFirstAdaptiveRun)
-            this._updateAdaptiveTextColors();
         let bgW = w + this._glassExpand * 2 + SHADER_PADDING * 2;
         const bgH = h + this._glassExpand * 2 + SHADER_PADDING * 2;
         const bgXAbs = absX - this._glassExpand - SHADER_PADDING;
@@ -397,12 +307,10 @@ export class NotificationManager {
     }
 
     _cleanupCurrentBanner() {
-        this._bannerGeneration++;
         this._stopBannerSpring?.();
         this._stopBannerSpring = null;
-        this._contrastSampler.invalidate();
-        this._stopAdaptiveColorSampling();
-        this._clearAdaptiveStyles();
+        this._adaptive?.destroy();
+        this._adaptive = null;
         if (this.currentBanner && this.tray._bannerBin) {
             this.tray._bannerBin.translation_y = this._originalBannerOffset;
         }
@@ -425,7 +333,6 @@ export class NotificationManager {
         this._lastBgY = undefined;
         this._lastScreenW = undefined;
         this._lastScreenH = undefined;
-        this._isFirstAdaptiveRun = true;
     }
 
     _removeEffect() {
@@ -452,58 +359,6 @@ export class NotificationManager {
         this._removeEffect();
     }
 
-    _collectAdaptiveTextTargets(actor = this.currentBanner, targets = []) {
-        if (!actor)
-            return targets;
-        return this._findAllTextActors(actor);
-    }
-
-
-    _startAdaptiveColorSampling() {
-        if (!this._adaptiveConfig.enabled)
-            return;
-        this._updateAdaptiveTextColors();
-        if (!this._adaptiveUnsubscribe) {
-            this._adaptiveUnsubscribe = subscribeContrastEvents((reason) => {
-                if (!this.currentBanner || !this.glass || !this._adaptiveConfig.enabled)
-                    return;
-                if (reason === 'theme')
-                    this._contrastSampler.resetThemePreference();
-                else
-                    this._contrastSampler.invalidate();
-                this._updateAdaptiveTextColors();
-            });
-        }
-        if (this._adaptiveTimerId !== 0)
-            return;
-        this._adaptiveTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 240, () => {
-            if (!this.currentBanner || !this.glass) {
-                this._adaptiveTimerId = 0;
-                return GLib.SOURCE_REMOVE;
-            }
-            if (this._bannerSliding())
-                return GLib.SOURCE_CONTINUE;
-            this._adaptiveTimerId = 0;
-            this._updateAdaptiveTextColors();
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-
-    _findAllTextActors(actor, foundActors = []) {
-        if (!actor)
-            return foundActors;
-        if (actor instanceof St.Label || actor instanceof Clutter.Text || actor instanceof St.Button) {
-            if (actor.visible)
-                foundActors.push(actor);
-        }
-        let children = actor.get_children();
-        for (let i = 0; i < children.length; i++) {
-            this._findAllTextActors(children[i], foundActors);
-        }
-        return foundActors;
-    }
-
     _restRect() {
         const banner = this.currentBanner;
         const bin = this.tray._bannerBin;
@@ -517,85 +372,4 @@ export class NotificationManager {
             width: box.get_width(), height: box.get_height() };
         return [rect.x, rect.y].every(Number.isFinite) && rect.width > 0 && rect.height > 0 ? rect : null;
     }
-
-    _bannerSliding() {
-        const bin = this.tray._bannerBin;
-        return !!(bin.get_transition('y') || bin.get_transition('scale-x'));
-    }
-
-    _updateAdaptiveTextColors() {
-        if (!this._adaptiveConfig.enabled || this._adaptiveInFlight)
-            return;
-        const targets = this._collectAdaptiveTextTargets();
-        if (targets.length === 0)
-            return;
-        const generation = this._bannerGeneration;
-        if (this._isFirstAdaptiveRun) {
-            const rest = this._restRect();
-            if (!rest)
-                return;
-            this._adaptiveInFlight = true;
-            this._contrastSampler.chooseColorFor(rest, this._adaptiveConfig, this.glass ? [this.glass] : [])
-                .then(color => {
-                    if (generation !== this._bannerGeneration || !this.currentBanner)
-                        return;
-                    this._isFirstAdaptiveRun = false;
-                    if (color)
-                        this._applyAdaptiveColorMap(new Map(targets.map(actor => [actor, color])), true);
-                })
-                .catch(e => {
-                    this._logger.error(`Notification adaptive color update failed: ${e}`);
-                })
-                .finally(() => {
-                    this._adaptiveInFlight = false;
-                });
-            return;
-        }
-        if (this._bannerSliding())
-            return;
-        this._adaptiveInFlight = true;
-        this._contrastSampler
-            .chooseColorsForActors(targets, this._adaptiveConfig, this.currentBanner, () => this.glass?.paintCount ?? NaN, () => this.glass ? [this.glass] : [])
-            .then(colorMap => {
-                if (generation !== this._bannerGeneration || !this.currentBanner)
-                    return;
-                this._applyAdaptiveColorMap(colorMap);
-            })
-            .catch(e => {
-                this._logger.error(`Notification adaptive color update failed: ${e}`);
-            })
-            .finally(() => {
-                this._adaptiveInFlight = false;
-            });
-    }
-
-    _animateActorColor(actor, targetHexColor, durationMs = 380, skipAnimations = false, batchStart) {
-        const originalStyle = (this._styledActors.get(actor) || '').trim();
-        const stylePrefix = originalStyle ? `${originalStyle.replace(/;$/, '')}; ` : '';
-        let themeNode = actor.get_theme_node();
-        let startColor = themeNode.get_foreground_color();
-        let targetRgb = hexToRgb(targetHexColor);
-        const apply = (r, g, b, a) => {
-            const rgba = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-            // No text shadow at all (it blurs the letters); the theme's dark shadow was meant
-            // for light text and only smudges dark text.
-            actor.set_style(`${stylePrefix}color: ${rgba}; -st-icon-foreground-color: ${rgba}; text-shadow: none;`);
-        };
-        if (skipAnimations) {
-            adaptiveColorTweener.cancel(actor);
-            actor.set_style(`${stylePrefix}color: ${targetHexColor}; -st-icon-foreground-color: ${targetHexColor}; text-shadow: none;`);
-            return;
-        }
-        const startRgb = { r: startColor.red, g: startColor.green, b: startColor.blue };
-        const startAlpha = startColor.alpha / 255.0;
-        adaptiveColorTweener.add(actor, {
-            startRgb, startAlpha,
-            targetRgb, targetAlpha: 1.0,
-            crossFade: resolveCrossFade(startRgb, targetRgb),
-            durationMs,
-            apply,
-        }, batchStart);
-    }
 }
-
-applyAdaptiveStyleMethods(NotificationManager);

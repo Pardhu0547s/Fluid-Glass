@@ -3,7 +3,7 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
 import { BackdropGlass } from './rendering/backdropGlass.js';
-import { setDarkGlassSource } from './rendering/glassRenderer.js';
+import { setGlassSettings } from './appearance.js';
 import { hexToColorArray, startSyncLoop, stopStageLoop } from './animation.js';
 import {
     ensureGlassAllocated,
@@ -25,7 +25,7 @@ export function initGlassResources(extensionPath, settings, logger) {
     _defaultExtensionPath = extensionPath;
     _defaultSettings = settings;
     _defaultLogger = logger;
-    setDarkGlassSource(settings);
+    setGlassSettings(settings);
 }
 
 export function getDefaultExtensionPath() {
@@ -185,7 +185,7 @@ export class GlassHandle {
                     this.glass.destroy();
                 }
             } catch (e) {
-                reportError('glass/glassEffect.js:176', e);
+                reportError('glass/glassEffect.js destroy', e);
             }
             this.glass = null;
         }

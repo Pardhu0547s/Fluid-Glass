@@ -801,7 +801,7 @@ export const IconBackdrop = safeRegisterClass(class IconBackdrop extends Clutter
         this.materialSerial = 0;
         this._copier = new StageCopier(params.logger);
         this._renderer = new GlassRenderer({
-            settings: params.settings, logger: params.logger, repaint: () => this._materialChanged(), setDiagnostics: () => { },
+            settings: params.settings, logger: params.logger, repaint: () => this._materialChanged(), carriesText: false,
         });
         this._holder = relayHolder();
         this._holder.hide();

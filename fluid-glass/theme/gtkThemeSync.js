@@ -49,7 +49,7 @@ export function updateGtkIni(path, updates) {
         const [data] = kf.to_data();
         GLib.file_set_contents(path, data);
     } catch (e) {
-        reportError('theme/gtkThemeSync.js:23', e);
+        reportError('theme/gtkThemeSync.js updateGtkIni', e);
     }
 }
 
@@ -81,7 +81,7 @@ export function updateGtk2Rc(path, gtkTheme, iconTheme) {
         const content = `${nextLines.filter((l, i, arr) => !(i === arr.length - 1 && l === '')).join('\n')}\n`;
         GLib.file_set_contents(path, content);
     } catch (e) {
-        reportError('theme/gtkThemeSync.js:50', e);
+        reportError('theme/gtkThemeSync.js updateGtk2Rc', e);
     }
 }
 
@@ -102,7 +102,7 @@ function syncGtk4CssVariant(themeName) {
         if (ok && bytes)
             GLib.file_set_contents(dstCss, bytes);
     } catch (e) {
-        reportError('theme/gtkThemeSync.js:80', e);
+        reportError('theme/gtkThemeSync.js syncGtk4CssVariant', e);
     }
 }
 
@@ -211,7 +211,7 @@ export class GtkThemeSync {
                 );
             }
         } catch (e) {
-            reportError('theme/gtkThemeSync.js:139', e);
+            reportError('theme/gtkThemeSync.js _syncNow', e);
         } finally {
             this._syncing = false;
         }

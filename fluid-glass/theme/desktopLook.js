@@ -37,7 +37,7 @@ function removeTree(file) {
         }
         file.delete(null);
     } catch (e) {
-        reportError('theme/desktopLook.js:26', e);
+        reportError('theme/desktopLook.js removeTree', e);
     }
 }
 

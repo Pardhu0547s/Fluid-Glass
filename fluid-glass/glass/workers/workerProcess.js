@@ -163,7 +163,7 @@ export async function serveRequests(handle, arrived = () => { }) {
             try {
                 [line] = input.read_line_finish_utf8(res);
             } catch (e) {
-                reportError('glass/workers/workerProcess.js:162', e);
+                reportError('glass/workers/workerProcess.js serveRequests', e);
             }
             if (line === null) {
                 loop.quit();
@@ -174,7 +174,7 @@ export async function serveRequests(handle, arrived = () => { }) {
                 message = JSON.parse(line);
                 arrived(message);
             } catch (e) {
-                reportError('glass/workers/workerProcess.js:172', e);
+                reportError('glass/workers/workerProcess.js serveRequests #2', e);
             }
             queue = queue.then(async () => {
                 const { id = 0, ...request } = message ?? {};

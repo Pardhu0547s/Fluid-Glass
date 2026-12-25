@@ -34,7 +34,7 @@ export const FoldersMethods = {
                 const excluded = fSettings.get_strv('excluded-apps') || [];
                 result.push({ id, name, rawName: fSettings.get_string('name') || id, translate, settings: fSettings, apps, categories, excluded });
             } catch (e) {
-                reportError('glass/surfaces/launchWindow/folders.js:19', e);
+                reportError('glass/surfaces/launchWindow/folders.js _getFoldersList', e);
             }
         }
         return result;
@@ -306,7 +306,7 @@ export const FoldersMethods = {
                 .filter(id => id !== folder.id);
             this._folderSettings.set_strv('folder-children', children);
         } catch (e) {
-            reportError('glass/surfaces/launchWindow/folders.js:298', e);
+            reportError('glass/surfaces/launchWindow/folders.js _deleteFolder', e);
         }
 
         if (this._activeCategory === folder.id)

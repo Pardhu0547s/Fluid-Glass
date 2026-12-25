@@ -450,7 +450,7 @@ export const Services = class {
                             try {
                                 enumerator.close_async(GLib.PRIORITY_LOW, null, null);
                             } catch (e) {
-                                reportError('dock/services.js:451', e);
+                                reportError('dock/services.js checkRecentFilesInFolder', e);
                             }
                             resolve([[], 0]);
                             return;
@@ -463,7 +463,7 @@ export const Services = class {
                                 try {
                                     en.close_async(GLib.PRIORITY_LOW, null, null);
                                 } catch (e) {
-                                    reportError('dock/services.js:462', e);
+                                    reportError('dock/services.js checkRecentFilesInFolder #2', e);
                                 }
                                 reject(err);
                                 return;
@@ -472,7 +472,7 @@ export const Services = class {
                                 try {
                                     en.close_async(GLib.PRIORITY_LOW, null, null);
                                 } catch (e) {
-                                    reportError('dock/services.js:469', e);
+                                    reportError('dock/services.js checkRecentFilesInFolder #3', e);
                                 }
                                 let downloadFilesLength = downloadFiles.length;
                                 downloadFiles.sort((a, b) => (a.date.tv_sec > b.date.tv_sec ? -1 : 1));
@@ -519,7 +519,7 @@ export const Services = class {
     _debounceCheckRecents() {
         if (this.extension._loTimer) {
             if (!this._debounceRecentsSeq) {
-                this._debounceRecentsSeq = this.extension._loTimer.runDebounced(
+                this._debounceRecentsSeq = this.extension._loTimer.runOnce(
                     () => {
                         this.checkRecents();
                     },
@@ -527,7 +527,7 @@ export const Services = class {
                     'debounceCheckRecents'
                 );
             } else {
-                this.extension._loTimer.runDebounced(this._debounceRecentsSeq);
+                this.extension._loTimer.runOnce(this._debounceRecentsSeq);
             }
         }
     }
@@ -549,7 +549,7 @@ export const Services = class {
             return;
         if (this.extension._loTimer) {
             if (!this._debounceDownloadsSeq) {
-                this._debounceDownloadsSeq = this.extension._loTimer.runDebounced(
+                this._debounceDownloadsSeq = this.extension._loTimer.runOnce(
                     () => {
                         this.checkDownloads();
                     },
@@ -557,7 +557,7 @@ export const Services = class {
                     'debounceCheckDownloads'
                 );
             } else {
-                this.extension._loTimer.runDebounced(this._debounceDownloadsSeq);
+                this.extension._loTimer.runOnce(this._debounceDownloadsSeq);
             }
         }
     }

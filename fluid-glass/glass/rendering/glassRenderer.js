@@ -1,51 +1,21 @@
 import Cogl from 'gi://Cogl';
-import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import { BlurRenderer, ShaderPipelines, SHAPE_LAYER, RenderPasses, clearSharedPipelines } from './pipelines.js';
 import { setUniformArray } from '../shellVersion.js';
-import { hexToColorArray } from '../animation.js';
+import { isDarkGlass, isHighContrast, subscribeAppearance } from '../appearance.js';
+import { addFrameTicker, hexToColorArray, motionAllowed, removeFrameTicker } from '../animation.js';
 import { reportError } from '../../core/log.js';
 
 const MAX_GLASS_REGIONS = 64;
 const HIGH_CONTRAST_TINT = 0.85;
-const renderers = new Set();
-let a11y = null;
 
-function highContrast() {
-    try {
-        if (!a11y) {
-            a11y = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
-            a11y.connect('changed::high-contrast', () => renderers.forEach(r => r.setTintStrength(r._baseTint ?? 0)));
-        }
-        return a11y.get_boolean('high-contrast');
-    }
-    catch {
-        return false;
-    }
-}
-
-// Dark glass (the `glass-dark` setting, on by default). Glass that carries
-// text (everything but the dock and the top bar) keeps at least this much
-// frost and a dark tint, whatever preset is chosen, so text stays readable
-// over busy backgrounds; Menu Frost raises it further. Off, the glass is drawn
-// exactly as the preset and sliders set it.
-const NO_TEXT_SURFACES = new Set(['dock', 'top-bar']);
-// Glass without text that still follows Dark Glass, for a consistent look.
-const DARK_WITHOUT_TEXT = new Set(['dock']);
-const READABLE_BLUR = 16;
-const READABLE_TINT = 0.22;
-// Below the floor the glass is dimmed with a neutral dark tint (like macOS's
-// dark menus) rather than lightened, which would wash out light text.
-const READABLE_TINT_COLOR = [0.11, 0.11, 0.12];
-// How strongly text glass is pushed away from middle grey (shader `readability`).
-const READABLE_EXPAND = 1.0;
-
-// Dark Glass is read from the glass settings even by glass created with other
-// settings (the top bar's, the dock's), so every surface follows the switch.
-let _darkGlassSource = null;
-
-export function setDarkGlassSource(settings) {
-    _darkGlassSource = settings?.settings_schema?.has_key('glass-dark') ? settings : null;
-}
+// Dark Glass (the `glass-dark` setting): every surface keeps at least this
+// much frost and a neutral dark tint, and text glass stays in its dark
+// appearance on any backdrop.
+const DARK_GLASS_BLUR = 16;
+const DARK_GLASS_TINT = 0.22;
+const NEUTRAL_DARK = [0.11, 0.11, 0.12];
+const SCHEME_FADE_MS = 320;
 
 export class GlassRenderer {
     passes;
@@ -67,13 +37,13 @@ export class GlassRenderer {
 
     constructor(params) {
         this._repaint = params.repaint;
-        this._carriesText = !NO_TEXT_SURFACES.has(params.outline ?? 'panel-menu');
-        this._followsDark = this._carriesText || DARK_WITHOUT_TEXT.has(params.outline);
-        this._darkSettings = params.settings?.settings_schema?.has_key('glass-dark')
-            ? params.settings : _darkGlassSource;
-        this._darkId = 0;
-        if (this._followsDark && this._darkSettings)
-            this._darkId = this._darkSettings.connect('changed::glass-dark', () => this._applyDarkGlass());
+        // Glass that carries text adapts its brightness to keep it readable;
+        // clear glass shows the backdrop as it is.
+        this._carriesText = params.carriesText ?? true;
+        this._lightScheme = false;
+        this._schemeTickId = 0;
+        this._baseTint = 0;
+        this._unsubscribeAppearance = subscribeAppearance(() => this._applyAppearance());
         this.passes = new RenderPasses();
         this.pipelines = new ShaderPipelines(params.logger, params.shapeTexture ?? false);
         this.blur = new BlurRenderer(this.pipelines, this.passes, () => this._repaint());
@@ -81,11 +51,9 @@ export class GlassRenderer {
         this.geometry = new GlassGeometry(this.uniforms.values);
         this.material = new MaterialSettings(params.settings, this.uniforms, this.blur, () => this._repaintIfDirty());
         this.material.initialize();
-        // Text surfaces start at the readability floor even before their
-        // owner sets a material.
-        if (this._followsDark)
-            this.setTintStrength(0);
-        this._applyDarkGlass();
+        this.uniforms.set('carries_text', this._carriesText ? 1.0 : 0.0);
+        this.uniforms.set('light_scheme', 0.0);
+        this._applyAppearance();
         if (params.settings && params.outline) {
             this._outline = new OutlineBinding(params.settings, params.outline, () => this._applyOutline());
             this._outline.initialize();
@@ -158,11 +126,8 @@ export class GlassRenderer {
     }
 
     cleanup() {
-        renderers.delete(this);
-        if (this._darkId) {
-            this._darkSettings?.disconnect(this._darkId);
-            this._darkId = 0;
-        }
+        this._unsubscribeAppearance();
+        this._stopSchemeFade();
         this._shapeTexture = null;
         this._boundLayerTex = null;
         this._boundShapeTex = null;
@@ -220,16 +185,6 @@ export class GlassRenderer {
         this.uniforms.set('isDock', isDock ? 1.0 : 0.0);
     }
 
-    setSurfaceLightEnabled(_enabled) {
-        this.uniforms.set('surface_light_enabled', 1.0);
-        this._repaintIfDirty();
-    }
-
-    setCornerSmoothingEnabled(_enabled) {
-        this.uniforms.set('corner_smoothing_enabled', 1.0);
-        this._repaintIfDirty();
-    }
-
     setPadding(pad) {
         this.uniforms.set('padding', pad);
     }
@@ -242,23 +197,47 @@ export class GlassRenderer {
         this.blur.setBlurMethod(method);
     }
 
-    // Whether this glass gets the dark, readable backing right now.
-    get _darkGlass() {
-        if (!this._followsDark)
-            return false;
-        try {
-            return this._darkSettings ? this._darkSettings.get_boolean('glass-dark') : false;
-        } catch {
-            return false;
-        }
+    get carriesText() {
+        return this._carriesText;
     }
 
-    _applyDarkGlass() {
-        // Every surface that follows Dark Glass (the dock too) gets the same
-        // deeper, readable finish, so they all look alike.
-        this.uniforms.set('readability', this._darkGlass ? READABLE_EXPAND : 0.0);
+    _applyAppearance() {
+        this.setLightScheme(this._lightScheme);
         this._applyBlur();
         this._applyTint();
+    }
+
+    // Switch text glass between its light (dark text) and dark (light text)
+    // appearance. Dark Glass always stays dark.
+    setLightScheme(light, animate = false) {
+        this._lightScheme = light && !isDarkGlass();
+        const target = this._lightScheme ? 1.0 : 0.0;
+        const start = this.uniforms.values.get('light_scheme') ?? 0.0;
+        this._stopSchemeFade();
+        this._applyTint();
+        if (start === target)
+            return;
+        if (!animate || !motionAllowed()) {
+            this.uniforms.set('light_scheme', target);
+            this._repaintIfDirty();
+            return;
+        }
+        const startedUs = GLib.get_monotonic_time();
+        this._schemeTickId = addFrameTicker(() => {
+            const t = Math.min(1, (GLib.get_monotonic_time() - startedUs) / 1000 / SCHEME_FADE_MS);
+            this.uniforms.set('light_scheme', start + (target - start) * t * t * (3 - 2 * t));
+            this._repaintIfDirty();
+            if (t < 1)
+                return GLib.SOURCE_CONTINUE;
+            this._schemeTickId = 0;
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _stopSchemeFade() {
+        if (this._schemeTickId)
+            removeFrameTicker(this._schemeTickId);
+        this._schemeTickId = 0;
     }
 
     setBlurRadius(radius) {
@@ -277,8 +256,8 @@ export class GlassRenderer {
 
     _applyBlur() {
         let radius = this._baseBlur ?? 24;
-        if (this._darkGlass)
-            radius = Math.max(radius, READABLE_BLUR);
+        if (isDarkGlass())
+            radius = Math.max(radius, DARK_GLASS_BLUR);
         radius = Math.max(radius, this._textBlurFloor ?? 0);
         this.blur.setBlurRadius(radius);
         this._repaintIfDirty();
@@ -290,12 +269,16 @@ export class GlassRenderer {
     }
 
     _applyTint() {
-        const strength = this._baseTint ?? 0;
-        const floored = this._darkGlass && strength < READABLE_TINT;
-        const [r, g, b] = floored ? READABLE_TINT_COLOR : (this._tintColor ?? [1, 1, 1]);
-        let tint = floored ? READABLE_TINT : strength;
-        if (highContrast())
-            tint = Math.max(tint, HIGH_CONTRAST_TINT);
+        const strength = this._baseTint;
+        const floored = isDarkGlass() && strength < DARK_GLASS_TINT;
+        let color = floored ? NEUTRAL_DARK : (this._tintColor ?? [1, 1, 1]);
+        let tint = floored ? DARK_GLASS_TINT : strength;
+        if (isHighContrast() && tint < HIGH_CONTRAST_TINT) {
+            // Nearly opaque, in the color the surface's text is meant for.
+            tint = HIGH_CONTRAST_TINT;
+            color = this._lightScheme ? [1, 1, 1] : NEUTRAL_DARK;
+        }
+        const [r, g, b] = color;
         this.uniforms.set('tint_r', r);
         this.uniforms.set('tint_g', g);
         this.uniforms.set('tint_b', b);
@@ -305,7 +288,6 @@ export class GlassRenderer {
 
     setTintStrength(strength) {
         this._baseTint = strength;
-        renderers.add(this);
         this._applyTint();
     }
 
@@ -483,14 +465,11 @@ export class GlassGeometry {
             return null;
         if ((this._uniforms.get('debug_view') ?? 0) > 0.5)
             return null;
-        const resW = this._uniforms.get('resolution_x') ?? 0;
-        const resH = this._uniforms.get('resolution_y') ?? 0;
-        if (!(resW >= 1) || !(resH >= 1))
+        const drawn = this._drawnArea();
+        if (!drawn)
             return null;
-        const body = this._glassBodyUnion();
-        if (!body)
-            return null;
-        let [x0, y0, x1, y1] = body;
+        const { resW, resH } = drawn;
+        let [x0, y0, x1, y1] = drawn.body;
         const shadowMax = Math.max(this._uniforms.get('shadow_max_radius') ?? 0, 5);
         const shadowRadius = Math.max(this._uniforms.get('shadow_radius') ?? 0, 0);
         const shadowIntensity = this._uniforms.get('shadow_intensity') ?? 0;
@@ -514,6 +493,16 @@ export class GlassGeometry {
         if (bw * bh >= maxW * maxH * GlassGeometry.COMPOSITE_RECT_MIN_SAVING)
             return null;
         return [bx, by, bw, bh];
+    }
+
+    // The surface's resolution and the box around the glass on it, or null.
+    _drawnArea() {
+        const resW = this._uniforms.get('resolution_x') ?? 0;
+        const resH = this._uniforms.get('resolution_y') ?? 0;
+        if (!(resW >= 1) || !(resH >= 1))
+            return null;
+        const body = this._glassBodyUnion();
+        return body && { resW, resH, body };
     }
 
     _glassBodyUnion() {
@@ -549,14 +538,11 @@ export class GlassGeometry {
     blurRect() {
         if (!this.blurEnabled)
             return null;
-        const resW = this._uniforms.get('resolution_x') ?? 0;
-        const resH = this._uniforms.get('resolution_y') ?? 0;
-        if (!(resW >= 1) || !(resH >= 1))
+        const drawn = this._drawnArea();
+        if (!drawn)
             return null;
-        const body = this._glassBodyUnion();
-        if (!body)
-            return null;
-        const [x0, y0, x1, y1] = body;
+        const { resW, resH } = drawn;
+        const [x0, y0, x1, y1] = drawn.body;
         const dispPx = this._samplingReachPx(resW, resH);
         const feather = Math.max(this._uniforms.get('edge_smoothing') ?? 0, 0.75);
         const extra = GlassGeometry.BLUR_RECT_MIN_MARGIN + feather + 2.5;
@@ -769,7 +755,6 @@ class MaterialSettings {
             this._uniforms.set('rim_power', 3.0);
             this._uniforms.set('rim_light_color_intensity', 1.0);
             this._uniforms.set('sheen_intensity', 0.05);
-            this._uniforms.set('legibility', 0.0);
             this._uniforms.set('light_angle_deg', 90.0);
             this._uniforms.set('shadow_radius', 50.0);
             this._uniforms.set('shadow_intensity', 0.22);
@@ -814,10 +799,6 @@ class MaterialSettings {
         const settings = this._settings;
         if (!settings)
             return;
-        if (settings.settings_schema?.has_key('glass-legibility'))
-            mappings.push({ key: 'glass-legibility', uniform: 'legibility' });
-        else
-            this._uniforms.set('legibility', 0.0);
         mappings.forEach(map => {
             this._uniforms.set(map.uniform, settings.get_double(map.key));
             const id = settings.connect(`changed::${map.key}`, () => {

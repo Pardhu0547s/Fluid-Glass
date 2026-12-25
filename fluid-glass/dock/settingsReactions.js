@@ -79,7 +79,6 @@ const REACTIONS = [
         'label-border-thickness', 'label-background-color', 'label-foreground-color', 'panel-mode'], restyle],
     [['background-color', 'blur-resolution', 'blur-background'], ext => {
         ext.integrations.hookBms();
-        ext._updateBlurredBackground();
         restyle(ext);
     }],
     [['downloads-icon'], ext => {

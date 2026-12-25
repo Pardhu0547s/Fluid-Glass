@@ -106,7 +106,7 @@ export class PanelSnapshot {
             try {
                 panel.set_style_class_name(this._panelStyleClasses);
             } catch (e) {
-                reportError('topbar/panelState.js:103', e);
+                reportError('topbar/panelState.js restore', e);
             }
         }
     }

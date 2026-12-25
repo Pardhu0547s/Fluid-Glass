@@ -126,7 +126,7 @@ export const ConnectivityService = GObject.registerClass({
                 if (text)
                     return text;
             } catch (e) {
-                reportError('topbar/services/connectivity.js:125', e);
+                reportError('topbar/services/connectivity.js wifiSsid', e);
             }
         }
         return '';
@@ -201,7 +201,7 @@ export const ConnectivityService = GObject.registerClass({
                 const addrs = cfg?.get_addresses?.() ?? [];
                 ip4 = addrs[0]?.get_address?.() ?? '';
             } catch (e) {
-                reportError('topbar/services/connectivity.js:198', e);
+                reportError('topbar/services/connectivity.js wiredConnections', e);
             }
             list.push({
                 device,

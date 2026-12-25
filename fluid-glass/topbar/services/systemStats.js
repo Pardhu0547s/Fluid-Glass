@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import { log } from '../../core/log.js';
+import { SharedStore } from './sharedStore.js';
 
 export const SAMPLE_INTERVAL_MS = 2000;
 export const HISTORY_LENGTH = 60;
@@ -288,13 +289,10 @@ const SystemStatsStore = GObject.registerClass({
     }
 });
 
-let _store = null;
-let _storeUsers = 0;
+const _shared = new SharedStore(() => new SystemStatsStore());
 
 export function shutdownSystemStats() {
-    _store?.destroy();
-    _store = null;
-    _storeUsers = 0;
+    _shared.shutdown();
 }
 
 export const SystemStatsService = GObject.registerClass({
@@ -303,10 +301,7 @@ export const SystemStatsService = GObject.registerClass({
 }, class SystemStatsService extends GObject.Object {
     _init() {
         super._init();
-        if (!_store)
-            _store = new SystemStatsStore();
-        _storeUsers++;
-        this._store = _store;
+        this._store = _shared.acquire();
         this._storeId = this._store.connect('changed', () => this.emit('changed'));
     }
 
@@ -352,15 +347,7 @@ export const SystemStatsService = GObject.registerClass({
         this._store.setActive(this, false);
         this._store.disconnect(this._storeId);
         this._storeId = 0;
-        const own = this._store === _store;
+        _shared.release(this._store);
         this._store = null;
-        if (!own)
-            return;
-        _storeUsers--;
-        if (_storeUsers <= 0) {
-            _storeUsers = 0;
-            _store?.destroy();
-            _store = null;
-        }
     }
 });

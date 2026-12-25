@@ -7,10 +7,9 @@ export const DEFAULT_ACCENT = '#007aff';
 
 // Shared glass optics a preset may change (glass schema keys). Every preset
 // sets them, so switching away from Crystal puts them back.
-const STANDARD_OPTICS = {'glass-legibility': 0.5, 'glass-displacement-scale': 13.5, 'glass-chroma-strength': 0.15};
-// Crystal: clear glass. Nothing tones down what is behind it, and the edge
-// bends the background more strongly, like real liquid glass.
-const CRYSTAL_OPTICS = {'glass-legibility': 0.0, 'glass-displacement-scale': 20.0, 'glass-chroma-strength': 0.22};
+const STANDARD_OPTICS = {'glass-displacement-scale': 13.5, 'glass-chroma-strength': 0.15};
+// Crystal: clear glass, whose edge bends the background more strongly, like real liquid glass.
+const CRYSTAL_OPTICS = {'glass-displacement-scale': 20.0, 'glass-chroma-strength': 0.22};
 
 // Titles are translated by the UI that shows them.
 export const PRESETS = [

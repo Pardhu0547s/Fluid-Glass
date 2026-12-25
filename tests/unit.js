@@ -519,7 +519,7 @@ test('each kind of dock setting does what it did before (one key per kind)', () 
         'border-radius': ['_debouncedUpdateStyle()', 'animate()'],
         'separator-thickness': ['_updateStyle()', 'recreateAllDocks()', 'animate({"preview":true})'],
         'panel-mode': ['_updateStyle()', '_updateLayout()', 'animate()'],
-        'blur-background': ['integrations.hookBms()', '_updateBlurredBackground()', '_updateStyle()', '_updateLayout()', 'animate()'],
+        'blur-background': ['integrations.hookBms()', '_updateStyle()', '_updateLayout()', 'animate()'],
         'downloads-icon': ['services.setupDownloads()', '_updateLayout()', 'animate({"refresh":true})'],
         'trash-icon': ['services.setupTrash()', '_updateLayout()', 'animate({"refresh":true})'],
     };
@@ -648,6 +648,51 @@ test('wallpaper-like backdrops are not text (gradient, blobs, outlines)', () => 
             throw new Error(`${name}: ${(f * 100).toFixed(1)} % looks like text, want < 1 %`);
     }
 });
+
+// --------------------------------------------------------------- luminance
+{
+    const {LIGHT_TEXT, DARK_TEXT, linearChannel, meanLuminance, backingOpacity, wantsDarkText} = await load('glass/luminance.js');
+    const flat = (...rgb) => ({data: Uint8Array.from([...rgb, ...rgb]), width: 2, height: 1, stride: 6, channels: 3});
+    const grey = v => Math.round(Math.max(0, Math.min(1, v)) * 255);
+    const luminanceOf = hex => meanLuminance(flat(...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))));
+    const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+    test('meanLuminance: white, black and transparent pictures', () => {
+        near(meanLuminance(flat(255, 255, 255)), 1, 'white', 1e-6);
+        near(meanLuminance(flat(0, 0, 0)), 0, 'black', 1e-6);
+        eq(meanLuminance({data: new Uint8Array(4), width: 1, height: 1, stride: 4, channels: 4}), null, 'transparent');
+    });
+    test('wantsDarkText: keeps its answer near the pivot', () => {
+        eq([wantsDarkText(1), wantsDarkText(0)], [true, false]);
+        eq([wantsDarkText(0.2, 'auto', false), wantsDarkText(0.2, 'auto', true)], [false, true]);
+    });
+    test('backingOpacity: every grey gets 4.5:1, plain backdrops get nothing', () => {
+        eq([backingOpacity(flat(0, 0, 0), false), backingOpacity(flat(255, 255, 255), true)], [0, 0]);
+        for (let v = 0; v < 256; v++) {
+            for (const dark of [false, true]) {
+                const a = backingOpacity(flat(v, v, v), dark);
+                const shown = linearChannel(grey(v / 255 * (1 - a) + (dark ? a : 0)));
+                const got = contrast(shown, luminanceOf(dark ? DARK_TEXT : LIGHT_TEXT));
+                if (got < 4.5)
+                    throw new Error(`grey ${v}, ${dark ? 'dark' : 'light'} text: ${got.toFixed(2)}`);
+            }
+        }
+    });
+    test('glass shader limits leave 4.5:1 for both text colors, also under a hover highlight', () => {
+        const [, bytes] = GLib.file_get_contents(`${EXT}/shaders/glass.frag`);
+        const limit = name => Number(new RegExp(`#define ${name} ([0-9.]+)`).exec(new TextDecoder().decode(bytes))[1]);
+        const darkGlass = limit('DARK_SCHEME_LIMIT'), lightGlass = 1 - limit('LIGHT_SCHEME_LIMIT');
+        const cases = [
+            [LIGHT_TEXT, darkGlass, 4.5], [LIGHT_TEXT, darkGlass + 0.1 * (1 - darkGlass), 4],
+            [DARK_TEXT, lightGlass, 4.5], [DARK_TEXT, lightGlass * 0.92, 4.5],
+        ];
+        for (const [text, level, wanted] of cases) {
+            const got = contrast(linearChannel(grey(level)), luminanceOf(text));
+            if (got < wanted)
+                throw new Error(`${text} on level ${level.toFixed(2)}: ${got.toFixed(2)}, wanted ${wanted}`);
+        }
+    });
+}
 
 print(`\n${passes} passed, ${failures} failed`);
 System.exit(failures ? 1 : 0);

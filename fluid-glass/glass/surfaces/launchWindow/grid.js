@@ -132,7 +132,6 @@ export const GridMethods = {
 
         const cfgRows = this._settings.get_int('launchwindow-rows');
         const rows = cfgRows > 0 ? cfgRows : (monLogicalH <= 740 ? 3 : 4);
-        this._rows = rows;
 
         const colGap = 10;
         const rowGap = isPageMode ? 12 : 16;
@@ -393,7 +392,6 @@ export const GridMethods = {
             dotsBox.add_child(dot);
             this._pageDots.push(dot);
         }
-        this._pageDotsBox = dotsBox;
         return dotsBox;
     },
     _goToPage(pageIndex, animate = true, customDuration = PAGE_EASE_MS) {
@@ -475,41 +473,11 @@ export const GridMethods = {
             }));
         }
 
-        const btn = new St.Button({
+        return this._createAppButton(app, index, 48, currentAppsList, {
             style_class: 'lw-list-row',
             style: `width: ${rowWidth}px;`,
-            reactive: true,
-            can_focus: true,
-            track_hover: true,
-            button_mask: St.ButtonMask.PRIMARY | St.ButtonMask.MIDDLE,
             child: rowInner,
         });
-        btn._lwAppData = { app, index, iconSize: 48 };
-
-        btn.connect('button-press-event', (_actor, event) => {
-            if (event.get_button() === Clutter.BUTTON_SECONDARY) {
-                this._selectTile(index, false);
-                this._openAppContextMenu(btn, app, index, currentAppsList);
-                return Clutter.EVENT_STOP;
-            }
-            return Clutter.EVENT_PROPAGATE;
-        });
-
-        btn.connect('clicked', (_actor, clickedButton) => {
-            if (this._activeMenu) {
-                this._closeActiveMenu();
-                return;
-            }
-            const ev = Clutter.get_current_event();
-            const ts = ev?.get_time?.() || global.get_current_time();
-            const mods = ev ? ev.get_state() : 0;
-            const isCtrl = (mods & Clutter.ModifierType.CONTROL_MASK) !== 0;
-            const forceNew = (clickedButton === Clutter.BUTTON_MIDDLE || isCtrl) &&
-                Boolean(app.can_open_new_window?.());
-            this._activateApp(app, ts, forceNew);
-        });
-
-        return btn;
     },
     _createAppTile(app, index, iconSize, cellW, cellH, currentAppsList) {
         const labelW = Math.max(48, cellW - 10);
@@ -554,15 +522,24 @@ export const GridMethods = {
         box.add_child(label);
         box.add_child(dot);
 
-        const btn = new St.Button({
+        return this._createAppButton(app, index, iconSize, currentAppsList, {
             style_class: 'lw-app-tile',
             style: `width: ${cellW}px; min-width: ${cellW}px; max-width: ${cellW}px; height: ${cellH}px;`,
             clip_to_allocation: true,
+            child: box,
+        });
+    },
+
+    // A button that opens its app: middle click or Ctrl for a new window, right
+    // click for its menu.
+    _createAppButton(app, index, iconSize, currentAppsList, params) {
+        const btn = new St.Button({
             reactive: true,
             can_focus: true,
             track_hover: true,
             button_mask: St.ButtonMask.PRIMARY | St.ButtonMask.MIDDLE,
-            child: box,
+            accessible_name: app.get_name() || '',
+            ...params,
         });
         btn._lwAppData = { app, index, iconSize };
 
@@ -621,7 +598,7 @@ export const GridMethods = {
                 }
             }
         } catch (e) {
-            reportError('glass/surfaces/launchWindow/grid.js:569', e);
+            reportError('glass/surfaces/launchWindow/grid.js _activateApp', e);
         }
 
         this.close();

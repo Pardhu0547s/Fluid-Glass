@@ -5,7 +5,6 @@ import { reportError } from '../core/log.js';
 export class NotificationAlignment {
     constructor() {
         this._original = null;
-        this._captured = false;
     }
 
     static get _tray() {
@@ -13,15 +12,7 @@ export class NotificationAlignment {
     }
 
     capture() {
-        const tray = NotificationAlignment._tray;
-        if (!tray)
-            return;
-        try {
-            this._original = tray.bannerAlignment;
-            this._captured = true;
-        } catch (_e) {
-            this._captured = false;
-        }
+        this._original = NotificationAlignment._tray?.bannerAlignment ?? null;
     }
 
     apply(align = Clutter.ActorAlign.END) {
@@ -32,7 +23,7 @@ export class NotificationAlignment {
             if (tray.bannerAlignment !== align)
                 tray.bannerAlignment = align;
         } catch (e) {
-            reportError('topbar/notificationAlignment.js:30', e);
+            reportError('topbar/notificationAlignment.js apply', e);
         }
     }
 
@@ -43,12 +34,11 @@ export class NotificationAlignment {
         try {
             tray.bannerAlignment = this._original ?? Clutter.ActorAlign.CENTER;
         } catch (e) {
-            reportError('topbar/notificationAlignment.js:41', e);
+            reportError('topbar/notificationAlignment.js restore', e);
         }
     }
 
     destroy() {
-        this._captured = false;
         this._original = null;
     }
 }

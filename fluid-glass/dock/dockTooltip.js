@@ -4,7 +4,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { attachGlass, SHADER_PADDING } from '../glass/glassEffect.js';
-import { AdaptiveClassContrast } from '../glass/contrastSampler.js';
+import { AdaptiveText, ClassPainter } from '../glass/adaptiveText.js';
 import { isActorValid } from '../glass/actors.js';
 import { motionAllowed } from '../glass/animation.js';
 
@@ -37,7 +37,6 @@ export const DockTooltip = GObject.registerClass(
                 opacity: 0,
             });
 
-            this._dock = dock;
             this._settings = glassSettings;
             this._logger = logger;
             this._shown = false;
@@ -88,50 +87,17 @@ export const DockTooltip = GObject.registerClass(
                 },
             });
 
-            this._adaptive = new AdaptiveClassContrast({
-                label: 'dockTooltip',
-                logger,
-                perElement: false,
-                intervalMs: 220,
-                lightClass: 'fluid-glass-dock-tooltip-light',
-                darkClass: 'fluid-glass-dock-tooltip-dark',
-                getTargets: () => (isActorValid(this) ? [this] : []),
-                getGlasses: () => (
-                    this._glassHandle?.glass && isActorValid(this._glassHandle.glass)
-                        ? [this._glassHandle.glass]
-                        : []
-                ),
-                getEnabled: () => {
-                    try {
-                        return this._settings?.get_boolean('menu-enable-adaptive-text-color') ?? true;
-                    } catch (_e) {
-                        return true;
-                    }
-                },
-                getPreference: () => {
-                    try {
-                        return this._settings?.get_string('menu-adaptive-text-preference') ?? 'auto';
-                    } catch (_e) {
-                        return 'auto';
-                    }
-                },
-                getInitialRect: () => this._currentRect(),
+            this._adaptive = new AdaptiveText({
+                settings: glassSettings,
+                prefix: 'menu',
+                glasses: () => [this._glassHandle.glass],
+                rect: () => ({ x: this._boxX, y: this._boxY, width: this._boxW, height: this._boxH }),
+                painters: [new ClassPainter(() => [this], 'fluid-glass-dock-tooltip-light', 'fluid-glass-dock-tooltip-dark')],
             });
         }
 
         get isActive() {
             return this._shown;
-        }
-
-        _currentRect() {
-            if (!this._shown || this._boxW <= 0 || this._boxH <= 0)
-                return null;
-            return {
-                x: this._boxX,
-                y: this._boxY,
-                width: this._boxW,
-                height: this._boxH,
-            };
         }
 
         _applyPositionClass(cls) {
@@ -219,9 +185,9 @@ export const DockTooltip = GObject.registerClass(
                 } else {
                     this.opacity = 255;
                 }
-                this._adaptive?.start(true);
+                this._adaptive.start();
             } else if (textChanged || movedFar) {
-                this._adaptive?.invalidate();
+                this._adaptive.invalidate();
             }
         }
 
@@ -273,7 +239,7 @@ export const DockTooltip = GObject.registerClass(
             if (!this._shown || this._destroyed)
                 return;
             this._shown = false;
-            this._adaptive?.stop(false);
+            this._adaptive.stop();
             this.remove_all_transitions();
             if (!motionAllowed()) {
                 this.opacity = 0;
@@ -302,7 +268,7 @@ export const DockTooltip = GObject.registerClass(
             try { this.remove_all_transitions(); } catch (_e) {
                 // Expected: the object may already be gone.
             }
-            this._adaptive?.destroy();
+            this._adaptive.destroy();
             this._adaptive = null;
             this._glassHandle?.destroy();
             this._glassHandle = null;

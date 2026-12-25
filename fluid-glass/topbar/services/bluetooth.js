@@ -18,7 +18,7 @@ const RfkillProxy = Gio.DBusProxy.makeProxyWrapper(RFKILL_XML);
 try {
     Gio._promisify(GnomeBluetooth.Client.prototype, 'connect_service');
 } catch (e) {
-    reportError('topbar/services/bluetooth.js:17', e);
+    reportError('topbar/services/bluetooth.js module', e);
 }
 
 export const BluetoothService = GObject.registerClass({

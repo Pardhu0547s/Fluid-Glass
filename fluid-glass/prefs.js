@@ -134,7 +134,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 if (schema)
                     return new Gio.Settings({ settings_schema: schema });
             } catch (e) {
-                reportError('prefs.js:105', e);
+                reportError('prefs.js _tryGetSettings', e);
             }
         }
         return null;
@@ -153,7 +153,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 const distrosPath = this.dir.get_child('icons').get_child('distros').get_path();
                 iconTheme.add_search_path(distrosPath);
             } catch (e) {
-                reportError('prefs.js:126', e);
+                reportError('prefs.js fillPreferencesWindow', e);
             }
             this._installCss(display);
         }
@@ -259,7 +259,7 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             Gtk.StyleContext.add_provider_for_display(
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1);
         } catch (e) {
-            reportError('prefs.js:228', e);
+            reportError('prefs.js _installCss', e);
         }
     }
 
@@ -575,13 +575,6 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 min: 0, max: 1, step: 0.05, digits: 2,
                 value: this.sGlass.get_double('glass-menu-frost'),
                 onChange: v => this.sGlass.set_double('glass-menu-frost', Number(v.toFixed(2))),
-            });
-            this._scaleRow(groupShaders, {
-                title: _('Legibility'),
-                subtitle: _('Tone down bright, busy areas behind the glass so text stays readable'),
-                min: 0, max: 1, step: 0.05, digits: 2,
-                value: this.sGlass.get_double('glass-legibility'),
-                onChange: v => this.sGlass.set_double('glass-legibility', Number(v.toFixed(2))),
             });
             this._scaleRow(groupShaders, {
                 title: _('Blur Text Behind Glass'),
@@ -999,101 +992,44 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             }
         };
 
-        const expanderSymbolic = new Adw.ExpanderRow({
-            title: _('Symbolic Distribution Icons'),
-            subtitle: _('Monochrome icons that adapt to top bar text styling'),
-        });
-        groupLogo.add(expanderSymbolic);
-
-        const symFlow = new Gtk.FlowBox({
-            row_spacing: 8,
-            column_spacing: 8,
-            max_children_per_line: 8,
-            selection_mode: Gtk.SelectionMode.NONE,
-            margin_top: 10,
-            margin_bottom: 10,
-            margin_start: 10,
-            margin_end: 10,
-            valign: Gtk.Align.START,
-            halign: Gtk.Align.CENTER,
-        });
-        DISTRO_ICONS_SYMBOLIC.forEach(distro => {
-            const btn = new Gtk.Button({
-                tooltip_text: distro.name,
-                css_classes: ['flat'],
+        const addDistroIcons = (title, subtitle, distros) => {
+            const flow = new Gtk.FlowBox({
+                row_spacing: 8,
+                column_spacing: 8,
+                max_children_per_line: 8,
+                selection_mode: Gtk.SelectionMode.NONE,
+                margin_top: 10,
+                margin_bottom: 10,
+                margin_start: 10,
+                margin_end: 10,
+                valign: Gtk.Align.START,
+                halign: Gtk.Align.CENTER,
             });
-            let file = this.dir.get_child('icons').get_child(`${distro.id}.svg`);
-            if (!file.query_exists(null))
-                file = this.dir.get_child('icons').get_child('distros').get_child(`${distro.id}.svg`);
-            const img = new Gtk.Image({
-                pixel_size: 28,
-            });
-            if (file.query_exists(null))
-                img.set_from_gicon(Gio.FileIcon.new(file));
-            else
-                img.set_from_icon_name(distro.id);
-
-            btn.set_child(img);
-            if (distro.id === currentVal)
-                btn.add_css_class('suggested-action');
-
-            btn.connect('clicked', () => {
-                this.sTopbar.set_string('system-menu-icon', distro.id);
-            });
-            allDistroButtons.set(distro.id, btn);
-            symFlow.append(btn);
-        });
-        const symPrefRow = new Adw.PreferencesRow();
-        symPrefRow.set_child(symFlow);
-        expanderSymbolic.add_row(symPrefRow);
-
-        const expanderColoured = new Adw.ExpanderRow({
-            title: _('Coloured Distribution Icons'),
-            subtitle: _('Full-colour original distribution artwork'),
-        });
-        groupLogo.add(expanderColoured);
-
-        const colFlow = new Gtk.FlowBox({
-            row_spacing: 8,
-            column_spacing: 8,
-            max_children_per_line: 8,
-            selection_mode: Gtk.SelectionMode.NONE,
-            margin_top: 10,
-            margin_bottom: 10,
-            margin_start: 10,
-            margin_end: 10,
-            valign: Gtk.Align.START,
-            halign: Gtk.Align.CENTER,
-        });
-        DISTRO_ICONS_COLOURED.forEach(distro => {
-            const btn = new Gtk.Button({
-                tooltip_text: distro.name,
-                css_classes: ['flat'],
-            });
-            let file = this.dir.get_child('icons').get_child(`${distro.id}.svg`);
-            if (!file.query_exists(null))
-                file = this.dir.get_child('icons').get_child('distros').get_child(`${distro.id}.svg`);
-            const img = new Gtk.Image({
-                pixel_size: 28,
-            });
-            if (file.query_exists(null))
-                img.set_from_gicon(Gio.FileIcon.new(file));
-            else
-                img.set_from_icon_name(distro.id);
-
-            btn.set_child(img);
-            if (distro.id === currentVal)
-                btn.add_css_class('suggested-action');
-
-            btn.connect('clicked', () => {
-                this.sTopbar.set_string('system-menu-icon', distro.id);
-            });
-            allDistroButtons.set(distro.id, btn);
-            colFlow.append(btn);
-        });
-        const colPrefRow = new Adw.PreferencesRow();
-        colPrefRow.set_child(colFlow);
-        expanderColoured.add_row(colPrefRow);
+            const icons = this.dir.get_child('icons');
+            for (const {id, name} of distros) {
+                const file = [icons, icons.get_child('distros')].map(dir => dir.get_child(`${id}.svg`))
+                    .find(f => f.query_exists(null));
+                const button = new Gtk.Button({
+                    tooltip_text: name,
+                    css_classes: id === currentVal ? ['flat', 'suggested-action'] : ['flat'],
+                    child: new Gtk.Image({
+                        pixel_size: 28,
+                        ...file ? {gicon: Gio.FileIcon.new(file)} : {icon_name: id},
+                    }),
+                });
+                button.update_property([Gtk.AccessibleProperty.LABEL], [name]);
+                button.connect('clicked', () => this.sTopbar.set_string('system-menu-icon', id));
+                allDistroButtons.set(id, button);
+                flow.append(button);
+            }
+            const expander = new Adw.ExpanderRow({title, subtitle});
+            expander.add_row(new Adw.PreferencesRow({child: flow}));
+            groupLogo.add(expander);
+        };
+        addDistroIcons(_('Symbolic Distribution Icons'),
+            _('Monochrome icons that adapt to top bar text styling'), DISTRO_ICONS_SYMBOLIC);
+        addDistroIcons(_('Coloured Distribution Icons'),
+            _('Full-colour original distribution artwork'), DISTRO_ICONS_COLOURED);
 
         const customEntry = new Adw.EntryRow({
             title: _('Custom Icon, Emoji, or File Path'),

@@ -646,7 +646,7 @@ export const FluidGlassSystemMenu = GObject.registerClass({
                 return;
             }
         } catch (e) {
-            reportError('topbar/widgets/systemMenu.js:635', e);
+            reportError('topbar/widgets/systemMenu.js _launchAppCenter', e);
         }
 
         for (const cmd of ['gnome-software', 'snap-store', 'ubuntu-app-center', 'io.elementary.appcenter', 'plasma-discover']) {

@@ -1,36 +1,25 @@
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { BackdropGlass } from '../glass/rendering/backdropGlass.js';
-import { ensureGlassAllocated, setClipIfChanged, isActorValid } from '../glass/actors.js';
-import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, hexToColorArray } from '../glass/animation.js';
-export { SHADER_PADDING } from '../glass/actors.js';
-import { SHADER_PADDING } from '../glass/actors.js';
+import { ensureGlassAllocated, setClipIfChanged, isActorValid, stackGlassBelow, SHADER_PADDING } from '../glass/actors.js';
+import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop } from '../glass/animation.js';
+export { SHADER_PADDING };
 import { reportFrameLoopError } from '../core/log.js';
-
-const DOCK_MATERIAL = [
-    ['dock-tint-color', (g, s) => g.setTintColor(...hexToColorArray(s.get_string('dock-tint-color')))],
-    ['dock-tint-strength', (g, s) => g.setTintStrength(s.get_double('dock-tint-strength'))],
-    ['dock-blur-radius', (g, s) => g.setBlurRadius(s.get_int('dock-blur-radius'))],
-    ['dock-corner-radius', (g, s) => g.setCornerRadius(s.get_double('dock-corner-radius'))],
-    ['dock-brightness', (g, s) => g.setBrightness(s.get_double('dock-brightness'))],
-    ['dock-contrast', (g, s) => g.setContrast(s.get_double('dock-contrast'))],
-    ['dock-saturation', (g, s) => g.setSaturation(s.get_double('dock-saturation'))],
-];
+import { applyMaterial, materialKeys } from '../glass/material.js';
 
 export function createDockGlass(extensionPath, settings, logger, owner) {
-    const glass = new BackdropGlass({ extensionPath, settings, logger, owner, outline: 'dock' });
+    const glass = new BackdropGlass({ extensionPath, settings, logger, owner, outline: 'dock', carriesText: false });
     glass.setPadding(SHADER_PADDING);
-    for (const [, apply] of DOCK_MATERIAL)
-        apply(glass, settings);
+    applyMaterial(glass, settings, 'dock');
     glass.setIsDock(true);
     return glass;
 }
 
 export function followDockMaterial(settings, glass) {
-    return DOCK_MATERIAL.map(([key, apply]) => settings.connect(`changed::${key}`, () => {
+    return materialKeys(settings, 'dock').map(key => settings.connect(`changed::${key}`, () => {
         const current = glass();
         if (current) {
-            apply(current, settings);
+            applyMaterial(current, settings, 'dock');
             current.queue_redraw();
         }
     }));
@@ -51,7 +40,6 @@ export class DashManager {
     _lastTickUs = 0;
     _isEffectActive;
     _originalStyle;
-    _currentMarginStyle;
     _dockParent = null;
     _lastAbsX;
     _lastAbsY;
@@ -202,7 +190,6 @@ export class DashManager {
         if (this._originalStyle === undefined) {
             this._originalStyle = this.targetActor.get_style() || '';
         }
-        this._currentMarginStyle = marginStyle;
         this.targetActor.set_style(`${this._originalStyle} ${marginStyle}`);
     }
 
@@ -235,19 +222,7 @@ export class DashManager {
         this._applyMargin();
         this._marginValue = this._settings.get_int('dock-margin-bottom');
         this._glassExpand = this._settings.get_int("dock-glass-expand");
-        let dockRoot = this.targetActor;
-        while (dockRoot && dockRoot.get_parent() !== Main.layoutManager.uiGroup) {
-            let p = dockRoot.get_parent();
-            if (!p)
-                break;
-            dockRoot = p;
-        }
-        if (dockRoot && dockRoot.get_parent() === Main.layoutManager.uiGroup) {
-            Main.layoutManager.uiGroup.insert_child_below(glass, dockRoot);
-        }
-        else {
-            Main.layoutManager.uiGroup.add_child(glass);
-        }
+        stackGlassBelow(glass, this.targetActor);
         glass.setLiveGeometryHook(() => this._syncGlassGeometryLive());
         glass.show();
         let frameTick = () => {
@@ -550,7 +525,6 @@ export class DashManager {
         if (!this._isEffectActive)
             return;
         this._isEffectActive = false;
-        this._currentMarginStyle = undefined;
         this._stopFrameSync();
         if (this._monitorsChangedId) {
             Main.layoutManager.disconnect(this._monitorsChangedId);

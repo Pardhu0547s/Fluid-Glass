@@ -21,7 +21,7 @@ import {
     WeatherWidget,
 } from './ncWidgets.js';
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
-import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
+import {AdaptiveText, ClassPainter, restingRect} from '../../glass/adaptiveText.js';
 import {motionAllowed} from '../../glass/animation.js';
 import { log, reportError } from '../../core/log.js';
 
@@ -63,24 +63,13 @@ export class FluidGlassNotificationCenter {
         this._messageIds = [];
         this._notificationGroups = new Map();
         this._notificationMessages = new Map();
-        this._root = null;
         this._chromeAdded = false;
-        this._columnScroll = null;
-        this._column = null;
-        this._header = null;
-        this._clearButton = null;
-        this._notificationScroll = null;
-        this._messageView = null;
-        this._widgetsBox = null;
-        this._gallery = null;
-        this._editButton = null;
+        this._forgetActors();
         this._widgetRows = new Map();
         this._glassHandle = null;
         this._hookedDateMenu = null;
         this._nativeClickGesture = null;
-        this._nativeClickEnabled = true;
         this._hookedNativeMenu = null;
-        this._nativeMenuOpenId = 0;
         this._clockClickGesture = null;
         this._clockKeyId = 0;
         this._clockMenuSetId = 0;
@@ -123,7 +112,7 @@ export class FluidGlassNotificationCenter {
                 this._settingsIds.push(this._settings.connect(
                     `changed::${key}`, () => this._rebuildWidgets()));
             } catch (e) {
-                reportError('topbar/widgets/notificationCenter.js:121', e);
+                reportError('topbar/widgets/notificationCenter.js enable', e);
             }
         }
 
@@ -165,7 +154,7 @@ export class FluidGlassNotificationCenter {
         // destroyed widgets.
         this._root.connect('destroy', () => {
             this._open = false;
-            this._adaptive?.stop(false);
+            this._adaptive?.stop();
         });
         this._column = new St.BoxLayout({
             name: 'fluidGlassNotificationCenter',
@@ -267,55 +256,21 @@ export class FluidGlassNotificationCenter {
             trackFullscreen: false,
         });
         this._chromeAdded = true;
-        this._syncAppearance();
         this._rebuildWidgets();
         this._syncNotifications();
         this._position();
 
-        this._rebuildGlass();
-
-        this._adaptive = new AdaptiveClassContrast({
-            label: 'notificationCenter',
-            logger: console,
-            perElement: true,
-            intervalMs: 280,
-            lightClass: 'fluid-glass-nc-light',
-            darkClass: 'fluid-glass-nc-dark',
-            getRoot: () => this._column,
-            getTargets: () => this._getAdaptiveTargets(),
-            getGlasses: () => (this._glassHandle?.glass ? [this._glassHandle.glass] : []),
-            getEnabled: () => this._isAdaptiveTextEnabled(),
-            getPreference: () => this._getAdaptiveTextPreference(),
-            shouldDefer: () => !this._open || Math.abs(this._column?.translation_x ?? 0) > 1,
-            getInitialRect: () => {
-                if (!this._columnScroll || !this._columnScroll.visible)
-                    return null;
-                const [x, y] = this._columnScroll.get_transformed_position();
-                const [w, h] = this._columnScroll.get_size();
-                if (!Number.isFinite(x) || !Number.isFinite(y) || w < 2 || h < 2)
-                    return null;
-                return {x: Math.round(x), y: Math.round(y), width: Math.round(w), height: Math.round(h)};
-            },
+        this._adaptive = new AdaptiveText({
+            settings: this._extension.getGlassSettings(),
+            prefix: 'notification',
+            glasses: () => [this._glassHandle?.glass],
+            rect: () => restingRect(this._columnScroll),
+            painters: [new ClassPainter(() => [this._column], 'fluid-glass-nc-light', 'fluid-glass-nc-dark')],
         });
+        this._rebuildGlass();
 
         const glassSettings = this._extension?.getGlassSettings?.();
         if (glassSettings) {
-            const onAdaptiveSetting = () => {
-                if (this._adaptive?.isEnabled()) {
-                    if (this._open)
-                        this._adaptive.start(false);
-                    else
-                        this._syncAppearance();
-                } else {
-                    this._adaptive?.stop(true);
-                    this._syncAppearance();
-                }
-            };
-            for (const k of ['notification-enable-adaptive-text-color', 'notification-adaptive-text-preference']) {
-                if (glassSettings.settings_schema.has_key(k))
-                    this._glassSettingsIds.push(glassSettings.connect(`changed::${k}`, onAdaptiveSetting));
-            }
-
             const updateGlassParams = () => {
                 if (!this._glassHandle)
                     return;
@@ -401,6 +356,7 @@ export class FluidGlassNotificationCenter {
         } catch (e) {
             log.error('attachMultiRegionGlass notificationCenter:', e);
         }
+        this._adaptive.refresh();
     }
 
     _glassWanted(glassSettings) {
@@ -438,17 +394,6 @@ export class FluidGlassNotificationCenter {
         if (!Number.isFinite(ay) || !(ah > 0))
             return true;
         return (ay + ah) > (sy + 2) && ay < (sy + sh - 2);
-    }
-
-    _getAdaptiveTargets() {
-        const targets = [];
-        if (this._header?.visible)
-            targets.push(this._header);
-        for (const item of this._getVisibleGlassTargets()) {
-            if (item !== this._clearButton)
-                targets.push(item);
-        }
-        return targets;
     }
 
     _getVisibleGlassTargets() {
@@ -577,7 +522,7 @@ export class FluidGlassNotificationCenter {
                 try {
                     this._nativeClickGesture.set_enabled(false);
                 } catch (e) {
-                    reportError('topbar/widgets/notificationCenter.js:568', e);
+                    reportError('topbar/widgets/notificationCenter.js _installClockHook', e);
                 }
             }
         }
@@ -603,7 +548,7 @@ export class FluidGlassNotificationCenter {
                     try {
                         this._nativeClickGesture.set_enabled(false);
                     } catch (e) {
-                        reportError('topbar/widgets/notificationCenter.js:592', e);
+                        reportError('topbar/widgets/notificationCenter.js _installClockHook #2', e);
                     }
                 }
             }
@@ -630,7 +575,7 @@ export class FluidGlassNotificationCenter {
             menu.actor?.hide();
             menu.close({animate: false});
         } catch (e) {
-            reportError('topbar/widgets/notificationCenter.js:616', e);
+            reportError('topbar/widgets/notificationCenter.js _installNativeMenuRedirect', e);
         }
 
         try {
@@ -670,7 +615,7 @@ export class FluidGlassNotificationCenter {
             try {
                 Main.panel?.menuManager?.addMenu(this._hookedNativeMenu);
             } catch (e) {
-                reportError('topbar/widgets/notificationCenter.js:653', e);
+                reportError('topbar/widgets/notificationCenter.js _removeNativeMenuRedirect', e);
             }
         }
         this._hookedNativeMenu = null;
@@ -712,12 +657,12 @@ export class FluidGlassNotificationCenter {
             try {
                 this._hookedDateMenu.add_action(this._nativeClickGesture);
             } catch (e) {
-                reportError('topbar/widgets/notificationCenter.js:687', e);
+                reportError('topbar/widgets/notificationCenter.js _removeClockHook', e);
             }
             try {
                 this._nativeClickGesture.set_enabled(true);
             } catch (e) {
-                reportError('topbar/widgets/notificationCenter.js:690', e);
+                reportError('topbar/widgets/notificationCenter.js _removeClockHook #2', e);
             }
         }
         this._nativeClickGesture = null;
@@ -753,41 +698,6 @@ export class FluidGlassNotificationCenter {
             this._notificationScroll.style = `max-height: ${messageHeight}px;`;
     }
 
-    _isAdaptiveTextEnabled() {
-        const gs = this._extension?.getGlassSettings?.();
-        if (!gs)
-            return true;
-        try {
-            if (gs.settings_schema.has_key('notification-enable-adaptive-text-color'))
-                return gs.get_boolean('notification-enable-adaptive-text-color');
-        } catch (e) {
-            reportError('topbar/widgets/notificationCenter.js:731', e);
-        }
-        return true;
-    }
-
-    _getAdaptiveTextPreference() {
-        const gs = this._extension?.getGlassSettings?.();
-        if (!gs)
-            return 'auto';
-        try {
-            if (gs.settings_schema.has_key('notification-adaptive-text-preference'))
-                return gs.get_string('notification-adaptive-text-preference');
-        } catch (e) {
-            reportError('topbar/widgets/notificationCenter.js:742', e);
-        }
-        return 'auto';
-    }
-
-    _syncAppearance() {
-        if (!this._column)
-            return;
-        if (this._adaptive?.isEnabled() && this._open)
-            return;
-        this._column.remove_style_class_name('fluid-glass-nc-light');
-        this._column.add_style_class_name('fluid-glass-nc-dark');
-    }
-
     _syncNotifications() {
         if (!this._messageView)
             return;
@@ -809,7 +719,7 @@ export class FluidGlassNotificationCenter {
         try {
             order = this._settings?.get_strv('notification-center-widgets') ?? order;
         } catch (e) {
-            reportError('topbar/widgets/notificationCenter.js:776', e);
+            reportError('topbar/widgets/notificationCenter.js _widgetOrder', e);
         }
         const seen = new Set();
         return order.filter(id => {
@@ -1050,10 +960,6 @@ export class FluidGlassNotificationCenter {
         }
         this._gallery.visible = this._editing && disabled.length > 0;
         this._position();
-        if (this._open && this._adaptive?.isEnabled()) {
-            this._adaptive.applyPending(this._getAdaptiveTargets());
-            this._adaptive.invalidate();
-        }
     }
 
     _moveWidget(id, delta) {
@@ -1085,10 +991,6 @@ export class FluidGlassNotificationCenter {
             this._syncSlot(slot);
         this._gallery.visible = editing && this._gallery.get_n_children() > 0;
         this._position();
-        if (this._open && this._adaptive?.isEnabled()) {
-            this._adaptive.applyPending(this._getAdaptiveTargets());
-            this._adaptive.invalidate();
-        }
     }
 
     _refreshWidgets() {
@@ -1154,7 +1056,7 @@ export class FluidGlassNotificationCenter {
             }
             Main.messageTray.bannerBlocked = true;
         } catch (e) {
-            reportError('topbar/widgets/notificationCenter.js:1115', e);
+            reportError('topbar/widgets/notificationCenter.js open', e);
         }
 
         this._root.remove_all_transitions();
@@ -1186,13 +1088,12 @@ export class FluidGlassNotificationCenter {
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => {
                 if (this._open) {
-                    this._adaptive?.update();
                     this._column.navigate_focus(
                         null, St.DirectionType.TAB_FORWARD, false);
                 }
             },
         });
-        this._adaptive?.start(true);
+        this._adaptive.start();
     }
 
     close(animate = true) {
@@ -1201,7 +1102,7 @@ export class FluidGlassNotificationCenter {
 
         this._open = false;
         this._closing = animate;
-        this._adaptive?.stop(false);
+        this._adaptive.stop();
         this._hookedDateMenu?.remove_style_pseudo_class('active');
 
         if (this._grab) {
@@ -1217,7 +1118,7 @@ export class FluidGlassNotificationCenter {
             try {
                 Main.messageTray.bannerBlocked = this._bannerBlocked;
             } catch (e) {
-                reportError('topbar/widgets/notificationCenter.js:1181', e);
+                reportError('topbar/widgets/notificationCenter.js close', e);
             }
         }
         this._bannerBlockedCaptured = false;
@@ -1323,6 +1224,12 @@ export class FluidGlassNotificationCenter {
         }
 
         this._widgetRows.clear();
+        this._forgetActors();
+        this._settings = null;
+        this._extension = null;
+    }
+
+    _forgetActors() {
         this._root = null;
         this._columnScroll = null;
         this._column = null;
@@ -1333,7 +1240,5 @@ export class FluidGlassNotificationCenter {
         this._widgetsBox = null;
         this._gallery = null;
         this._editButton = null;
-        this._settings = null;
-        this._extension = null;
     }
 }

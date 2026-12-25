@@ -1,13 +1,13 @@
 import GLib from 'gi://GLib';
 import { liveBackdropGlasses } from './rendering/glassRegistry.js';
-import { readBackdropCopy } from './contrastSampler.js';
+import { readBackdropCopy } from './backdropSampling.js';
 import { getTransformedRect, isActorValid } from './actors.js';
 import { textFraction } from './textDetect.js';
 import { log } from '../core/log.js';
 
 // Blur text that shows through the glass.
 //
-// A few times a second, for each visible glass surface (never the dock), read
+// A few times a second, for each visible glass surface that carries text, read
 // the unblurred copy of what is behind it and look for text. Where text covers
 // enough of the surface, raise that surface's real blur to a floor so the text
 // turns into frost; drop the floor again when the text is gone. The check reads
@@ -122,7 +122,7 @@ export class TextBlurMonitor {
         }
         const fresh = [], rest = [];
         for (const glass of liveBackdropGlasses) {
-            if (glass._owner === 'dock' || !isActorValid(glass))
+            if (!glass.carriesText || !isActorValid(glass))
                 continue;
             const st = this._stateOf(glass);
             if (!glass.mapped || glass.get_paint_opacity() === 0) {

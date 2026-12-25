@@ -267,11 +267,6 @@
     width: 176px;
 }
 
-.fluid-glass-system-menu-content.fluid-glass-status-menu-content.fluid-glass-menu-content,
-.fluid-glass-system-menu-content.fluid-glass-menu-content {
-    width: 240px;
-}
-
 .fluid-glass-fg-track {
     height: 14px;
     -barlevel-height: 5px;
@@ -593,7 +588,7 @@
 }
 
 .fluid-glass-cc-tile-status {
-    color: rgba(245, 245, 247, 0.74);
+    color: rgba(245, 245, 247, 0.82);
     font-family: "SF Pro Text";
     font-weight: 500;
     font-size: 8pt;
@@ -1094,7 +1089,7 @@
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-heading,
-.fluid-glass-nc-header.fluid-glass-nc-light .fluid-glass-nc-heading {
+.fluid-glass-nc-light .fluid-glass-nc-header .fluid-glass-nc-heading {
     color: #1d1d1f;
     font-size: 13.5pt;
     font-weight: 700;
@@ -1117,7 +1112,7 @@
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-clear-button,
-.fluid-glass-nc-header.fluid-glass-nc-light .fluid-glass-nc-clear-button {
+.fluid-glass-nc-light .fluid-glass-nc-header .fluid-glass-nc-clear-button {
     width: 22px;
     height: 22px;
     min-width: 22px;
@@ -1185,8 +1180,7 @@
     transition-duration: 140ms;
 }
 
-#fluidGlassNotificationCenter.fluid-glass-nc-dark .message,
-#fluidGlassNotificationCenter .message.fluid-glass-nc-dark {
+#fluidGlassNotificationCenter.fluid-glass-nc-dark .message {
     color: rgba(255, 255, 255, 0.96) !important;
     background-color: transparent !important;
     border: none !important;
@@ -1194,8 +1188,7 @@
     box-shadow: none !important;
 }
 
-#fluidGlassNotificationCenter.fluid-glass-nc-light .message,
-#fluidGlassNotificationCenter .message.fluid-glass-nc-light {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message {
     color: #1d1d1f !important;
     background-color: transparent !important;
     border: none !important;
@@ -1467,9 +1460,7 @@
 }
 
 .fluid-glass-nc-dark .fluid-glass-nc-widget-card,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark,
-.fluid-glass-nc-dark .fluid-glass-nc-widget-gallery,
-.fluid-glass-nc-widget-gallery.fluid-glass-nc-dark {
+.fluid-glass-nc-dark .fluid-glass-nc-widget-gallery {
     color: rgba(255, 255, 255, 0.96);
     background-color: transparent;
     border: none;
@@ -1478,9 +1469,7 @@
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-widget-card,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light,
-.fluid-glass-nc-light .fluid-glass-nc-widget-gallery,
-.fluid-glass-nc-widget-gallery.fluid-glass-nc-light {
+.fluid-glass-nc-light .fluid-glass-nc-widget-gallery {
     color: #1d1d1f;
     background-color: transparent;
     border: none;
@@ -1498,14 +1487,14 @@
 
 .fluid-glass-nc-widget-title,
 .fluid-glass-nc-dark .fluid-glass-nc-widget-title,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-widget-title {
+.fluid-glass-nc-dark .fluid-glass-nc-widget-card .fluid-glass-nc-widget-title {
     color: #ffffff;
     font-size: 10.5pt;
     font-weight: 700;
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-widget-title,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-widget-title {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-widget-title {
     color: #1d1d1f;
     font-size: 10.5pt;
     font-weight: 700;
@@ -1521,10 +1510,10 @@
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-weekday,
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-year,
 .fluid-glass-nc-dark .fluid-glass-nc-forecast-time,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-widget-subtitle,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-weekday,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-year,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-forecast-time {
+.fluid-glass-nc-dark .fluid-glass-nc-widget-card .fluid-glass-nc-widget-subtitle,
+.fluid-glass-nc-dark .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-weekday,
+.fluid-glass-nc-dark .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-year,
+.fluid-glass-nc-dark .fluid-glass-nc-widget-card .fluid-glass-nc-forecast-time {
     color: rgba(255, 255, 255, 0.72);
 }
 
@@ -1532,10 +1521,10 @@
 .fluid-glass-nc-light .fluid-glass-nc-calendar-weekday,
 .fluid-glass-nc-light .fluid-glass-nc-calendar-year,
 .fluid-glass-nc-light .fluid-glass-nc-forecast-time,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-widget-subtitle,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-weekday,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-year,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-forecast-time {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-widget-subtitle,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-weekday,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-year,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-forecast-time {
     color: rgba(29, 29, 31, 0.68);
     text-shadow: none;
 }
@@ -1559,13 +1548,6 @@
     font-size: 7.75pt;
 }
 
-.fluid-glass-nc-dark .fluid-glass-nc-calendar-month,
-.fluid-glass-nc-light .fluid-glass-nc-calendar-month,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-month,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-month {
-    color: #ff453a;
-}
-
 .fluid-glass-nc-calendar-year {
     font-size: 8.25pt;
     font-weight: 700;
@@ -1581,7 +1563,7 @@
 
 .fluid-glass-nc-calendar-big-day,
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-big-day,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-big-day {
+.fluid-glass-nc-dark .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-big-day {
     color: #ffffff;
     font-size: 27pt;
     font-weight: 300;
@@ -1589,7 +1571,7 @@
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-calendar-big-day,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-big-day {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-big-day {
     color: #1d1d1f;
     font-size: 27pt;
     font-weight: 300;
@@ -1649,7 +1631,7 @@
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-nav-btn {
     background-color: rgba(0, 0, 0, 0.08);
     color: rgba(0, 0, 0, 0.78);
 }
@@ -1664,9 +1646,9 @@
 .fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:hover,
 .fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:active,
 .fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:focus,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:hover,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:active,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-nav-btn:focus {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-nav-btn:hover,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-nav-btn:active,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-nav-btn:focus {
     background-color: rgba(0, 0, 0, 0.16);
     color: #1d1d1f;
 }
@@ -1717,8 +1699,8 @@
 
 .fluid-glass-nc-light .fluid-glass-nc-calendar-day:hover,
 .fluid-glass-nc-light .fluid-glass-nc-calendar-day:focus,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day:hover,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day:focus {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-day:hover,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-day:focus {
     background-color: rgba(0, 0, 0, 0.10);
 }
 
@@ -1728,7 +1710,7 @@
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-calendar-day.fluid-glass-nc-calendar-selected,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day.fluid-glass-nc-calendar-selected {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-day.fluid-glass-nc-calendar-selected {
     background-color: rgba(0, 0, 0, 0.14);
     border: 1px solid rgba(0, 0, 0, 0.45);
 }
@@ -1744,37 +1726,37 @@
 }
 
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-day-number,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-day-number {
+.fluid-glass-nc-dark .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-day-number {
     color: #f5f5f7;
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-calendar-day-number,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day-number {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-day-number {
     color: #1d1d1f;
     text-shadow: none;
 }
 
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
 .fluid-glass-nc-dark .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
-.fluid-glass-nc-widget-card.fluid-glass-nc-dark .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend {
-    color: rgba(255, 255, 255, 0.50);
+.fluid-glass-nc-dark .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
+.fluid-glass-nc-dark .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend {
+    color: rgba(255, 255, 255, 0.66);
 }
 
 .fluid-glass-nc-light .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
 .fluid-glass-nc-light .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend {
-    color: rgba(29, 29, 31, 0.46);
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-day-number.fluid-glass-nc-calendar-weekend,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-weekday.fluid-glass-nc-calendar-weekend {
+    color: rgba(29, 29, 31, 0.66);
 }
 
 .fluid-glass-nc-calendar-today {
-    background-color: #ff3b30 !important;
+    background-color: #d70015 !important;
 }
 
 .fluid-glass-nc-calendar-today .fluid-glass-nc-calendar-day-number,
 .fluid-glass-nc-light .fluid-glass-nc-calendar-today .fluid-glass-nc-calendar-day-number,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-calendar-today .fluid-glass-nc-calendar-day-number {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-calendar-today .fluid-glass-nc-calendar-day-number {
     color: #ffffff !important;
     font-weight: 700;
     text-shadow: none;
@@ -2171,8 +2153,7 @@
     text-shadow: none;
 }
 
-.fluid-glass-nc-light .fluid-glass-nc-edit-button,
-.fluid-glass-nc-edit-button.fluid-glass-nc-light {
+.fluid-glass-nc-light .fluid-glass-nc-edit-button {
     margin-top: 8px;
     padding: 6px 16px;
     color: rgba(29, 29, 31, 0.88);
@@ -2200,10 +2181,7 @@
 
 .fluid-glass-nc-light .fluid-glass-nc-edit-button:hover,
 .fluid-glass-nc-light .fluid-glass-nc-edit-button:focus,
-.fluid-glass-nc-light .fluid-glass-nc-edit-button.fluid-glass-nc-edit-done,
-.fluid-glass-nc-edit-button.fluid-glass-nc-light:hover,
-.fluid-glass-nc-edit-button.fluid-glass-nc-light:focus,
-.fluid-glass-nc-edit-button.fluid-glass-nc-light.fluid-glass-nc-edit-done {
+.fluid-glass-nc-light .fluid-glass-nc-edit-button.fluid-glass-nc-edit-done {
     color: #1d1d1f;
     background-color: transparent;
     border: none;
@@ -2521,73 +2499,73 @@
 
 .fluid-glass-nc-sparkline-network,
 .fluid-glass-nc-light .fluid-glass-nc-sparkline-network,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-sparkline-network {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-sparkline-network {
     -fluid-glass-spark-primary: #30d158;
 }
 
-.fluid-glass-nc-widget-card.fluid-glass-nc-light.fluid-glass-nc-weather-clear,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light.fluid-glass-nc-weather-night,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light.fluid-glass-nc-weather-cloudy,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-weather-location,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-weather-temperature,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-weather-conditions,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-forecast-temperature,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-battery-percentage,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-clock-time,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-event-title,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-screentime-total,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-ring-value,
-.fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-title {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card.fluid-glass-nc-weather-clear,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card.fluid-glass-nc-weather-night,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card.fluid-glass-nc-weather-cloudy,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-weather-location,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-weather-temperature,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-weather-conditions,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-forecast-temperature,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-battery-percentage,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-clock-time,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-event-title,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-screentime-total,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-ring-value,
+.fluid-glass-nc-light .fluid-glass-nc-media-widget .fluid-glass-cc-media-title {
     color: #1d1d1f;
     text-shadow: none;
 }
 
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-event-time,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-upnext-empty,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-upnext-section,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-screentime-title,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-screentime-message,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-chart-axis-label,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-system-title,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-gauge-caption,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-gauge-detail,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-system-rates,
-.fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-artist,
-#fluidGlassNotificationCenter .message.fluid-glass-nc-light .message-header,
-#fluidGlassNotificationCenter .message.fluid-glass-nc-light .message-header .event-time {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-event-time,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-upnext-empty,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-upnext-section,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-screentime-title,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-screentime-message,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-chart-axis-label,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-system-title,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-gauge-caption,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-gauge-detail,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-system-rates,
+.fluid-glass-nc-light .fluid-glass-nc-media-widget .fluid-glass-cc-media-artist,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-header,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-header .event-time {
     color: rgba(29, 29, 31, 0.68);
     text-shadow: none;
 }
 
-#fluidGlassNotificationCenter .message.fluid-glass-nc-light .message-body,
-#fluidGlassNotificationCenter .message.fluid-glass-nc-light .notification-button,
-.fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-control,
-.fluid-glass-nc-media-widget.fluid-glass-nc-light .fluid-glass-cc-media-play-icon {
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .message-body,
+#fluidGlassNotificationCenter.fluid-glass-nc-light .message .notification-button,
+.fluid-glass-nc-light .fluid-glass-nc-media-widget .fluid-glass-cc-media-control,
+.fluid-glass-nc-light .fluid-glass-nc-media-widget .fluid-glass-cc-media-play-icon {
     color: rgba(29, 29, 31, 0.88);
     text-shadow: none;
 }
 
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-battery-ring,
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-ring {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-battery-ring,
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-ring {
     -fluid-glass-ring-track: rgba(0, 0, 0, 0.15);
 }
 
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-clock-face {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-clock-face {
     -fluid-glass-clock-face: rgba(0, 0, 0, 0.08);
     -fluid-glass-clock-tick: #1d1d1f;
     -fluid-glass-clock-hand: #1d1d1f;
 }
 
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-bar-chart {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-bar-chart {
     -fluid-glass-bar-reference: rgba(0, 0, 0, 0.40);
     -fluid-glass-bar-baseline: rgba(0, 0, 0, 0.15);
 }
 
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-limit-meter {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-limit-meter {
     -fluid-glass-meter-track: rgba(0, 0, 0, 0.15);
 }
 
-.fluid-glass-nc-widget-card.fluid-glass-nc-light .fluid-glass-nc-sparkline {
+.fluid-glass-nc-light .fluid-glass-nc-widget-card .fluid-glass-nc-sparkline {
     -fluid-glass-spark-baseline: rgba(0, 0, 0, 0.15);
 }
 
@@ -4890,7 +4868,7 @@
     max-height: 40px !important;
     min-width: 0 !important;
     border-radius: 999px !important;
-    background-color: rgba(255, 255, 255, 0.14) !important;
+    background-color: rgba(255, 255, 255, 0.06) !important;
     border: 1px solid rgba(255, 255, 255, 0.24) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
     color: #f5f5f7 !important;
@@ -4902,18 +4880,18 @@
 
 .quick-settings .quick-toggle:hover,
 .quick-settings .quick-toggle-has-menu:hover {
-    background-color: rgba(255, 255, 255, 0.20) !important;
+    background-color: rgba(255, 255, 255, 0.10) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
 }
 
 .quick-settings .quick-toggle:active,
 .quick-settings .quick-toggle-has-menu:active {
-    background-color: rgba(255, 255, 255, 0.26) !important;
+    background-color: rgba(255, 255, 255, 0.14) !important;
 }
 
 .quick-settings .quick-toggle:checked,
 .quick-settings .quick-toggle-has-menu:checked {
-    background-color: rgba(255, 255, 255, 0.22) !important;
+    background-color: rgba(255, 255, 255, 0.10) !important;
     border-color: rgba(255, 255, 255, 0.36) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
     color: #f5f5f7 !important;
@@ -4921,7 +4899,7 @@
 
 .quick-settings .quick-toggle:checked:hover,
 .quick-settings .quick-toggle-has-menu:checked:hover {
-    background-color: rgba(255, 255, 255, 0.28) !important;
+    background-color: rgba(255, 255, 255, 0.15) !important;
 }
 
 .quick-settings .quick-toggle > StBoxLayout,
@@ -4952,7 +4930,7 @@
 .quick-settings .quick-toggle-has-menu:checked .quick-toggle-subtitle {
     font-size: 7.5pt !important;
     font-weight: 500 !important;
-    color: rgba(245, 245, 247, 0.74) !important;
+    color: rgba(245, 245, 247, 0.82) !important;
     text-shadow: none;
 }
 
@@ -5023,8 +5001,8 @@
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
-    color: rgba(245, 245, 247, 0.74) !important;
-    -st-icon-foreground-color: rgba(245, 245, 247, 0.74) !important;
+    color: rgba(245, 245, 247, 0.82) !important;
+    -st-icon-foreground-color: rgba(245, 245, 247, 0.82) !important;
 }
 
 .quick-settings .quick-toggle-has-menu .quick-toggle-menu-button StIcon {
@@ -5182,7 +5160,7 @@
 .quick-settings .quick-toggle-menu .header .subtitle {
     font-size: 8pt !important;
     font-weight: 500 !important;
-    color: rgba(245, 245, 247, 0.74) !important;
+    color: rgba(245, 245, 247, 0.82) !important;
 }
 
 .quick-settings .quick-toggle-menu .popup-menu-item {

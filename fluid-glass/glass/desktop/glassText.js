@@ -965,7 +965,7 @@ async function rasterize(face, text, scale, stretch, tall, margin, cancellable) 
             try {
                 file.delete_finish(res);
             } catch (e) {
-                reportError('glass/desktop/glassText.js:934', e);
+                reportError('glass/desktop/glassText.js rasterize', e);
             }
         });
     }

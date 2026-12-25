@@ -1082,59 +1082,37 @@ export let Animator = class {
         };
 
         let t = 250;
+        // Lifts the icon off the edge its dock sits at.
+        const rise = distance => {
+            let [container, appwell] = getTarget(appId);
+            if (!appwell) return;
+            const vertical = dock.isVertical();
+            const away = vertical ? dock._position == DockPosition.LEFT : dock._position != DockPosition.BOTTOM;
+            const [offset, copy] = vertical ? ['translation_x', 'translationX'] : ['translation_y', 'translationY'];
+            try {
+                appwell._bounce = true;
+                appwell[offset] = away ? distance : -distance;
+                if (container._renderer)
+                    container._renderer[copy] = appwell[offset];
+            } catch (err) {
+                log.warn(err);
+            }
+            translateDecor(container, appwell);
+        };
+
         let _frames = [
             {
                 _duration: t,
                 _func: (f, s) => {
                     let res = Linear.easeNone(f._time, 0, travel, f._duration);
-                    let [container, appwell] = getTarget(appId);
-                    if (!appwell) return;
-                    try {
-                        appwell._bounce = true;
-                        if (dock.isVertical()) {
-                            appwell.translation_x =
-                dock._position == DockPosition.LEFT ? res : -res;
-                            if (container._renderer) {
-                                container._renderer.translationX = appwell.translationX;
-                            }
-                        } else {
-                            appwell.translation_y =
-                dock._position == DockPosition.BOTTOM ? -res : res;
-                            if (container._renderer) {
-                                container._renderer.translationY = appwell.translationY;
-                            }
-                        }
-                    } catch (err) {
-                        log.warn(err);
-                    }
-                    translateDecor(container, appwell);
+                    rise(res);
                 },
             },
             {
                 _duration: t * 3,
                 _func: (f, s) => {
                     let res = Bounce.easeOut(f._time, travel, -travel, f._duration);
-                    let [container, appwell] = getTarget(appId);
-                    if (!appwell) return;
-                    try {
-                        appwell._bounce = true;
-                        if (dock.isVertical()) {
-                            appwell.translation_x = appwell.translation_x =
-                dock._position == DockPosition.LEFT ? res : -res;
-                            if (container._renderer) {
-                                container._renderer.translationX = appwell.translationX;
-                            }
-                        } else {
-                            appwell.translation_y =
-                dock._position == DockPosition.BOTTOM ? -res : res;
-                            if (container._renderer) {
-                                container._renderer.translationY = appwell.translationY;
-                            }
-                        }
-                    } catch (err) {
-                        log.warn(err);
-                    }
-                    translateDecor(container, appwell);
+                    rise(res);
                 },
             },
         ];

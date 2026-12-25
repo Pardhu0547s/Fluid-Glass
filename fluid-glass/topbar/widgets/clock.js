@@ -259,7 +259,7 @@ export class FluidGlassClock {
             try {
                 this._nativeLabel.show();
             } catch (e) {
-                reportError('topbar/widgets/clock.js:258', e);
+                reportError('topbar/widgets/clock.js destroy', e);
             }
             this._nativeLabel = null;
         }

@@ -61,7 +61,7 @@ export const IconMethods = {
                 if (baseIcon._iconBin && baseIcon._iconBin.child) return baseIcon._iconBin.child;
             }
         } catch (e) {
-            reportError('dock/dockIcons.js:64', e);
+            reportError('dock/dockIcons.js _getStIconFromAppwell', e);
         }
         return null;
     },
@@ -101,7 +101,7 @@ export const IconMethods = {
                 try {
                     c.icon.style = 'background-color: transparent !important;';
                 } catch (e) {
-                    reportError('dock/dockIcons.js:104', e);
+                    reportError('dock/dockIcons.js _inspectIcon', e);
                 }
             }
         }
@@ -334,7 +334,7 @@ export const IconMethods = {
                         this._maybeMinimizeOrMaximize(c._appwell.app);
                         c._appwell._activate();
                     } catch (e) {
-                        reportError('dock/dockIcons.js:337', e);
+                        reportError('dock/dockIcons.js _findIcons', e);
                     }
                 };
             }

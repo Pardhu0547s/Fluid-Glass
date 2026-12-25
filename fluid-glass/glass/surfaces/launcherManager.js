@@ -10,10 +10,12 @@ import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.j
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ContentLens } from '../rendering/pipelines.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
-import { startSyncLoop, stopStageLoop, hexToColorArray, RectTween, RectSpring, Spring, stepMenuSpring, motionAllowed } from '../animation.js';
-import { AdaptiveTextColor, sanitizeColorPreference } from '../contrastSampler.js';
+import { startSyncLoop, stopStageLoop, RectTween, RectSpring } from '../animation.js';
+import { AdaptiveText, TextPainter } from '../adaptiveText.js';
 import { verticalBoxParams } from '../shellVersion.js';
 import { SHADER_PADDING } from '../actors.js';
+import { applyMaterial } from '../material.js';
+import { OpeningSpring } from './openingSpring.js';
 const PINNED_EXTRA_WIDTH = 80;
 const SIDE_MARGIN = 16;
 const TOP = 0.2;
@@ -85,14 +87,19 @@ export class Launcher {
     _selected = 0;
     _terms = [];
     _text;
-    _coloredFor = '';
 
     constructor(_path, _settings, _logger, _icons) {
         this._path = _path;
         this._settings = _settings;
         this._logger = _logger;
         this._icons = _icons;
-        this._text = new AdaptiveTextColor(() => (this._panel ? [this._panel] : []), () => (this._glass ? [this._glass] : []), _logger, 'launcher', { ownColor: true, held: () => this._shapeRemaining(GLib.get_monotonic_time()) > 0 });
+        this._text = new AdaptiveText({
+            settings: _settings,
+            prefix: 'launcher',
+            glasses: () => [this._glass],
+            rect: () => this._targetRect(),
+            painters: [new TextPainter(() => (this._panel ? [this._panel] : []), { inherit: true })],
+        });
         this._pins = new PinStore(_settings);
     }
 
@@ -137,7 +144,6 @@ export class Launcher {
             extensionPath: this._path, settings: this._settings, logger: this._logger, owner: 'launcher', outline: 'launcher',
         });
         glass.setPadding(SHADER_PADDING);
-        glass.setIsDock(false);
         glass.setShadowMaxRadius(SHADOW_MARGIN - 10);
         root.add_child(glass);
         const width = this._panelWidth(false, monitor.width);
@@ -220,11 +226,7 @@ export class Launcher {
             step: () => this._sync(),
         });
         root.ease({ opacity: 255, duration: FADE_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD });
-        this._coloredFor = '';
-        if (this._settings.get_boolean('launcher-enable-adaptive-text-color')) {
-            this._text.start(this._settings.get_int('launcher-sample-interval-ms'), sanitizeColorPreference(this._settings.get_string('launcher-adaptive-text-preference')));
-        }
-        this._colorText();
+        this._text.start();
     }
 
     close() {
@@ -232,7 +234,7 @@ export class Launcher {
         if (!root)
             return;
         this._root = null;
-        this._pop = null;
+        this._opening = null;
         stopStageLoop(this._frameSignalSlot, this._frameSlot);
         this._ticker?.stop();
         this._ticker = null;
@@ -315,21 +317,11 @@ export class Launcher {
     _applySize() {
         this._pinnedBox.set_style(this._pinnedStyle(this._root.height));
         this._setView(this._view);
-        this._coloredFor = '';
     }
 
     _applyMaterial() {
-        const glass = this._glass;
-        if (!glass)
-            return;
-        const s = this._settings;
-        glass.setTintColor(...hexToColorArray(s.get_string('launcher-tint-color')));
-        glass.setTintStrength(s.get_double('launcher-tint-strength'));
-        glass.setBlurRadius(s.get_int('launcher-blur-radius'));
-        glass.setCornerRadius(s.get_double('launcher-corner-radius'));
-        glass.setBrightness(s.get_double('launcher-brightness'));
-        glass.setContrast(s.get_double('launcher-contrast'));
-        glass.setSaturation(s.get_double('launcher-saturation'));
+        if (this._glass)
+            applyMaterial(this._glass, this._settings, 'launcher');
     }
 
     _sync() {
@@ -342,26 +334,13 @@ export class Launcher {
         const rest = [panel.x, panel.y, w, h];
         const now = GLib.get_monotonic_time();
         if (!this._shapeStarted) {
-            // Opens with the same spring as the menus and the Control Center:
-            // the panel and its glass grow together from the centre.
             this._shapeStarted = true;
             this._shape.start(rest, rest, now);
-            panel.set_pivot_point(0.5, 0.5);
-            if (motionAllowed()) {
-                const spring = new Spring(120, 22, 1.0);
-                spring.target = 1;
-                this._pop = {spring, last: now};
-            }
+            this._opening = new OpeningSpring(panel, now);
         }
         let x, y, gw, gh;
-        if (this._pop) {
-            const frame = stepMenuSpring(this._pop.spring, (now - this._pop.last) / 1000);
-            this._pop.last = now;
-            const k = frame.stopped ? 1 : frame.scale;
-            panel.set_scale(k, k);
-            [x, y, gw, gh] = [rest[0] + w * (1 - k) / 2, rest[1] + h * (1 - k) / 2, w * k, h * k];
-            if (frame.stopped)
-                this._pop = null;
+        if (this._opening.running) {
+            [x, y, gw, gh] = this._opening.step(rest, now);
         }
         else if (this._spring) {
             this._spring.setTarget(rest, now);
@@ -378,7 +357,7 @@ export class Launcher {
         glass.setGlassGeometry(x - p, y - p, gw + p * 2, gh + p * 2);
         // While the panel itself is scaling, it shows whole; otherwise it is
         // clipped to the glass shape (which springs when results change).
-        const clip = this._pop ? [0, 0, w, h] : [x - panel.x, y - panel.y, gw, gh];
+        const clip = this._opening?.running ? [0, 0, w, h] : [x - panel.x, y - panel.y, gw, gh];
         panel.set_clip(clip[0], clip[1], clip[2], clip[3]);
         this._stepSwitch(now, [x, y, gw, gh], clip);
         this._keepTicking();
@@ -387,7 +366,7 @@ export class Launcher {
     }
 
     _shapeRemaining(nowUs) {
-        if (this._pop || this._switch)
+        if (this._opening?.running || this._switch)
             return TICK_MS;
         if (this._spring)
             return this._spring.settled() ? 0 : TICK_MS;
@@ -716,7 +695,6 @@ export class Launcher {
         this._tileCount = 0;
         this._select(Math.min(this._selected, Math.max(this._items.length - 1, 0)), false);
         this._text.invalidate();
-        this._colorText();
     }
 
     _resultIcon(result, size) {
@@ -904,24 +882,18 @@ export class Launcher {
         view.set_child(page);
         this._select(Math.min(this._selected, Math.max(this._items.length - 1, 0)));
         this._text.invalidate();
-        this._colorText();
     }
 
-    _colorText() {
-        const root = this._root;
-        const panel = this._panel;
-        const width = this._panelWidth(this._view === 'pinned', root.width);
-        const [, height] = panel.get_preferred_height(width);
-        const rect = { x: root.x + panel.x, y: root.y + panel.y, width, height: Math.ceil(height) };
-        const key = `${rect.y},${rect.height}`;
-        if (key === this._coloredFor)
-            return;
-        this._coloredFor = key;
-        this._text.colorFor(rect);
+    // Where the panel ends up once its size animation is over.
+    _targetRect() {
+        const width = this._panelWidth(this._view === 'pinned', this._root.width);
+        const [, height] = this._panel.get_preferred_height(width);
+        return { x: this._root.x + this._panel.x, y: this._root.y + this._panel.y, width, height };
     }
 
     cleanup() {
         this.close();
+        this._text.destroy();
         if (this._keybinding)
             Main.wm.removeKeybinding('launcher-shortcut');
         this._keybinding = false;

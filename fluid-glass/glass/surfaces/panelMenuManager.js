@@ -1,10 +1,10 @@
-import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as DateMenu from 'resource:///org/gnome/shell/ui/dateMenu.js';
 import { MenuManager } from './menuManager.js';
 import { isActorValid } from '../actors.js';
 import { reportError } from '../../core/log.js';
+import { IdleScan } from '../idleScan.js';
 const PANEL_MENU_PREFIX = 'panel-menu';
 const LEGACY_KEYS = {
     keyboard: 'enable-keyboard-menu-glass',
@@ -24,7 +24,7 @@ export class PanelMenuManager {
     _signals = [];
     _buttons = new Map();
     _menus = new Map();
-    _idleId = 0;
+    _idleScan = new IdleScan(() => this._scan());
 
     constructor(_path, _settings, _logger) {
         this._path = _path;
@@ -33,7 +33,7 @@ export class PanelMenuManager {
     }
 
     setup() {
-        const schedule = () => this._scheduleScan();
+        const schedule = () => this._idleScan.schedule();
         const watch = (target, signal) => {
             this._signals.push({ target, id: target.connect(signal, schedule) });
         };
@@ -45,17 +45,7 @@ export class PanelMenuManager {
         watch(Main.extensionManager, 'extension-state-changed');
         for (const key of ['enable-extra-menu-glass', 'disabled-extra-menus', ...Object.values(LEGACY_KEYS)])
             watch(this._settings, `changed::${key}`);
-        this._scheduleScan();
-    }
-
-    _scheduleScan() {
-        if (this._idleId)
-            return;
-        this._idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            this._idleId = 0;
-            this._scan();
-            return GLib.SOURCE_REMOVE;
-        });
+        this._idleScan.schedule();
     }
 
     _scan() {
@@ -98,10 +88,10 @@ export class PanelMenuManager {
         if (this._buttons.has(button))
             return;
         this._buttons.set(button, [
-            button.connect('menu-set', () => this._scheduleScan()),
+            button.connect('menu-set', () => this._idleScan.schedule()),
             button.connect('destroy', () => {
                 this._buttons.delete(button);
-                this._scheduleScan();
+                this._idleScan.schedule();
             }),
         ]);
     }
@@ -141,13 +131,13 @@ export class PanelMenuManager {
             if (isActorValid(menu.actor))
                 menu.actor.remove_style_class_name?.('fluid-glass-status-menu');
         } catch (e) {
-            reportError('glass/surfaces/panelMenuManager.js:137', e);
+            reportError('glass/surfaces/panelMenuManager.js _unstyleMenu', e);
         }
         try {
             if (isActorValid(menu.box))
                 menu.box.remove_style_class_name?.('fluid-glass-extra-status-menu-content');
         } catch (e) {
-            reportError('glass/surfaces/panelMenuManager.js:141', e);
+            reportError('glass/surfaces/panelMenuManager.js _unstyleMenu #2', e);
         }
     }
 
@@ -185,10 +175,7 @@ export class PanelMenuManager {
     }
 
     cleanup() {
-        if (this._idleId) {
-            GLib.Source.remove(this._idleId);
-            this._idleId = 0;
-        }
+        this._idleScan.cancel();
         for (const { target, id } of this._signals)
             target.disconnect(id);
         this._signals = [];
@@ -217,7 +204,7 @@ export class ExtraDateMenuManager {
     _logger;
     _signals = [];
     _menus = new Map();
-    _idleId = 0;
+    _idleScan = new IdleScan(() => this._scan());
     _attached = 0;
 
     constructor(_path, _settings, _logger) {
@@ -229,19 +216,9 @@ export class ExtraDateMenuManager {
     setup() {
         const uiGroup = Main.layoutManager.uiGroup;
         for (const signal of ['child-added', 'child-removed'])
-            this._signals.push({ target: uiGroup, id: uiGroup.connect(signal, () => this._scheduleScan()) });
+            this._signals.push({ target: uiGroup, id: uiGroup.connect(signal, () => this._idleScan.schedule()) });
         this._signals.push({ target: uiGroup, id: uiGroup.connect('destroy', () => this.cleanup()) });
-        this._scheduleScan();
-    }
-
-    _scheduleScan() {
-        if (this._idleId)
-            return;
-        this._idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            this._idleId = 0;
-            this._scan();
-            return GLib.SOURCE_REMOVE;
-        });
+        this._idleScan.schedule();
     }
 
     _scan() {
@@ -274,10 +251,7 @@ export class ExtraDateMenuManager {
     }
 
     cleanup() {
-        if (this._idleId) {
-            GLib.Source.remove(this._idleId);
-            this._idleId = 0;
-        }
+        this._idleScan.cancel();
         for (const { target, id } of this._signals)
             target.disconnect(id);
         this._signals = [];

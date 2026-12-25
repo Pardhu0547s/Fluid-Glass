@@ -28,7 +28,7 @@ import {
 import {CCGrid} from './ccGrid.js';
 import {bundledIcon} from '../icons.js';
 import {attachGlass, attachMultiRegionGlass} from '../../glass/glassEffect.js';
-import {AdaptiveClassContrast} from '../../glass/contrastSampler.js';
+import {AdaptiveText, ClassPainter, restingRect} from '../../glass/adaptiveText.js';
 import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed } from '../../glass/animation.js';
 
 import {
@@ -70,7 +70,6 @@ export const ControlCenter = GObject.registerClass({
         this._selected = null;
         this._galleryKey = null;
         this._syncing = false;
-        this._syncDirty = false;
         this._disposed = false;
         this._glassHandle = null;
         this._adaptive = null;
@@ -159,10 +158,8 @@ export const ControlCenter = GObject.registerClass({
             this._serviceIds.push([this._volume, this._volume.connect('changed', () => {
                 if (this._disposed)
                     return;
-                if (!this.menu?.isOpen) {
-                    this._syncDirty = true;
+                if (!this.menu?.isOpen)
                     return;
-                }
                 const prevVolAvail = this._controls.get('sound')?.available;
                 const prevMicAvail = this._controls.get('microphone')?.available;
                 this._setCard('sound', this._volume.available,
@@ -177,10 +174,8 @@ export const ControlCenter = GObject.registerClass({
             this._serviceIds.push([this._brightness, this._brightness.connect('changed', () => {
                 if (this._disposed)
                     return;
-                if (!this.menu?.isOpen) {
-                    this._syncDirty = true;
+                if (!this.menu?.isOpen)
                     return;
-                }
                 const prevAvail = this._controls.get('display')?.available;
                 this._setCard('display', this._brightness.available,
                     this._brightness.level,
@@ -193,10 +188,8 @@ export const ControlCenter = GObject.registerClass({
             this._serviceIds.push([this._media, this._media.connect('changed', () => {
                 if (this._disposed)
                     return;
-                if (!this.menu?.isOpen) {
-                    this._syncDirty = true;
+                if (!this.menu?.isOpen)
                     return;
-                }
                 this._mediaCard.setTrack(this._media.title, this._media.artist,
                     this._media.artUrl, this._media.playing);
             })]);
@@ -243,10 +236,8 @@ export const ControlCenter = GObject.registerClass({
     _requestSync() {
         if (this._disposed)
             return;
-        if (!this.menu?.isOpen) {
-            this._syncDirty = true;
+        if (!this.menu?.isOpen)
             return;
-        }
         this._sync();
     }
 
@@ -295,7 +286,7 @@ export const ControlCenter = GObject.registerClass({
                     this._iface.set_string('color-scheme',
                         this._darkTile.checked ? 'prefer-dark' : 'default');
                 } catch (e) {
-                    reportError('topbar/widgets/controlCenter.js:322', e);
+                    reportError('topbar/widgets/controlCenter.js _buildPopup', e);
                 }
             });
         this._darkGlassTile = this._tile(
@@ -318,7 +309,7 @@ export const ControlCenter = GObject.registerClass({
                     this._notif.set_boolean(
                         'show-banners', !this._focusTile.checked);
                 } catch (e) {
-                    reportError('topbar/widgets/controlCenter.js:343', e);
+                    reportError('topbar/widgets/controlCenter.js _buildPopup #2', e);
                 }
             });
         this._airplaneTile = this._tile('airplane-mode-symbolic',
@@ -333,7 +324,7 @@ export const ControlCenter = GObject.registerClass({
                     this._color?.set_boolean('night-light-enabled',
                         this._nightLightTile.checked);
                 } catch (e) {
-                    reportError('topbar/widgets/controlCenter.js:356', e);
+                    reportError('topbar/widgets/controlCenter.js _buildPopup #3', e);
                 }
             });
 
@@ -423,60 +414,17 @@ export const ControlCenter = GObject.registerClass({
 
         this.menu.box.add_child(content);
 
-        this._rebuildGlass();
-
-        this._adaptive = new AdaptiveClassContrast({
-            label: 'controlCenter',
-            logger: console,
-            perElement: false,
-            intervalMs: 280,
-            lightClass: 'fluid-glass-cc-light',
-            darkClass: 'fluid-glass-cc-dark',
-            getTargets: () => (this.menu?.box ? [this.menu.box] : []),
-            getGlasses: () => (this._glassHandle?.glass ? [this._glassHandle.glass] : []),
-            getEnabled: () => this._isAdaptiveTextEnabled(),
-            getPreference: () => this._getAdaptiveTextPreference(),
-            shouldDefer: () => {
-                if (!this.menu?.isOpen)
-                    return true;
-                const [sx, sy] = this.menu.box.get_scale?.() ?? [1, 1];
-                return sx < 0.99 || sy < 0.99;
-            },
-            getInitialRect: () => {
-                const box = this.menu?.box;
-                if (!box || !box.visible)
-                    return null;
-                const [px, py] = box.get_transformed_position();
-                const [aw, ah] = box.get_size();
-                if (!Number.isFinite(px) || !Number.isFinite(py) || aw < 2 || ah < 2)
-                    return null;
-                const [sx] = box.get_scale?.() ?? [1, 1];
-                const scaleX = Number.isFinite(sx) && sx > 0 ? sx : 1;
-                const x = Math.round(px - aw * (1 - scaleX) * 0.5);
-                return {x, y: Math.round(py), width: Math.round(aw), height: Math.round(ah)};
-            },
+        this._adaptive = new AdaptiveText({
+            settings: this._extension.getGlassSettings(),
+            prefix: 'panel-menu',
+            glasses: () => [this._glassHandle?.glass],
+            rect: () => restingRect(this.menu.box),
+            painters: [new ClassPainter(() => [this.menu.box], 'fluid-glass-cc-light', 'fluid-glass-cc-dark')],
         });
+        this._rebuildGlass();
 
         const glassSettings = this._extension?.getGlassSettings?.();
         if (glassSettings) {
-            const updateAdaptive = () => {
-                this._syncAppearance();
-                if (this._adaptive.isEnabled()) {
-                    if (this.menu?.isOpen)
-                        this._adaptive.start(false);
-                } else {
-                    this._adaptive.stop(true);
-                }
-            };
-            for (const k of [
-                'panel-menu-enable-adaptive-text-color',
-                'panel-menu-adaptive-text-preference',
-                'quick-settings-enable-adaptive-text-color',
-                'quick-settings-adaptive-text-preference',
-            ]) {
-                if (glassSettings.settings_schema.has_key(k))
-                    this._glassSettingsIds.push(glassSettings.connect(`changed::${k}`, updateAdaptive));
-            }
             const updateGlass = () => {
                 const blur = glassSettings.get_int('panel-menu-blur-radius');
                 const tintCol = glassSettings.get_string('panel-menu-tint-color') || '#ffffff';
@@ -549,7 +497,6 @@ export const ControlCenter = GObject.registerClass({
                 } else if (frame.stopped && !frame.closing) {
                     this.menu.box.set_scale(1.0, 1.0);
                     this.menu.box.opacity = 255;
-                    this._adaptive?.update();
                 }
                 return frame.stopped ? GLib.SOURCE_REMOVE : GLib.SOURCE_CONTINUE;
             }, 16);
@@ -560,9 +507,9 @@ export const ControlCenter = GObject.registerClass({
                 this.menu.box.set_pivot_point(0.5, 0);
                 this._syncAppearance();
                 startSpring(1);
-                this._adaptive?.start(true);
+                this._adaptive.start();
             } else {
-                this._adaptive?.stop(false);
+                this._adaptive.stop();
                 startSpring(0);
             }
         });
@@ -618,6 +565,7 @@ export const ControlCenter = GObject.registerClass({
         } catch (e) {
             log.error('attachGlass / attachMultiRegionGlass:', e);
         }
+        this._adaptive.refresh();
     }
 
     _getVisibleModules() {
@@ -725,55 +673,10 @@ export const ControlCenter = GObject.registerClass({
         }
     }
 
-    _isAdaptiveTextEnabled() {
-        const gs = this._extension?.getGlassSettings?.();
-        if (!gs)
-            return true;
-        try {
-            if (gs.settings_schema.has_key('panel-menu-enable-adaptive-text-color'))
-                return gs.get_boolean('panel-menu-enable-adaptive-text-color');
-            if (gs.settings_schema.has_key('quick-settings-enable-adaptive-text-color'))
-                return gs.get_boolean('quick-settings-enable-adaptive-text-color');
-        } catch (e) {
-            reportError('topbar/widgets/controlCenter.js:1145', e);
-        }
-        return true;
-    }
-
-    _getAdaptiveTextPreference() {
-        const gs = this._extension?.getGlassSettings?.();
-        if (!gs)
-            return 'auto';
-        try {
-            if (gs.settings_schema.has_key('panel-menu-adaptive-text-preference'))
-                return gs.get_string('panel-menu-adaptive-text-preference');
-            if (gs.settings_schema.has_key('quick-settings-adaptive-text-preference'))
-                return gs.get_string('quick-settings-adaptive-text-preference');
-        } catch (e) {
-            reportError('topbar/widgets/controlCenter.js:1158', e);
-        }
-        return 'auto';
-    }
-
     _syncAppearance() {
         if (!this.menu?.box)
             return;
         this.menu.box.remove_style_class_name('popup-menu-content');
-        if (this._adaptive?.isEnabled()) {
-            this.menu.box.remove_style_class_name('fluid-glass-cc-light');
-            this.menu.box.remove_style_class_name('fluid-glass-cc-dark');
-            this.menu.actor?.remove_style_class_name('fluid-glass-cc-light');
-            this.menu.actor?.remove_style_class_name('fluid-glass-cc-dark');
-            this._adaptive.applyPending([this.menu.box]);
-        } else {
-            this._adaptive?.clearClasses();
-            this.menu.box.remove_style_class_name('fluid-glass-cc-light');
-            this.menu.box.add_style_class_name('fluid-glass-cc-dark');
-            if (this.menu.actor) {
-                this.menu.actor.remove_style_class_name('fluid-glass-cc-light');
-                this.menu.actor.add_style_class_name('fluid-glass-cc-dark');
-            }
-        }
         const useBackGlass = this._settings?.get_boolean(BACK_GLASS_KEY) ?? false;
         if (useBackGlass)
             this.menu.box.add_style_class_name('fluid-glass-cc-back-glass');
@@ -791,7 +694,6 @@ export const ControlCenter = GObject.registerClass({
     _sync() {
         if (this._disposed)
             return;
-        this._syncDirty = false;
         this._syncAppearance();
         this._syncing = true;
         try {

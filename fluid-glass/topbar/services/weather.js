@@ -11,6 +11,7 @@ import {
     preferredLanguage,
 } from './weatherProviders.js';
 import { log, reportError } from '../../core/log.js';
+import { SharedStore } from './sharedStore.js';
 
 const FORECAST_COUNT = 6;
 const REFRESH_INTERVAL_S = 30 * 60;
@@ -28,8 +29,7 @@ const SETTINGS_KEYS = [
 
 let _cache = null;
 let _lastAutoLocation = null;
-let _store = null;
-let _storeUsers = 0;
+const _shared = new SharedStore(settings => new WeatherStore(settings));
 
 function _now() {
     return Math.floor(Date.now() / 1000);
@@ -81,7 +81,7 @@ const WeatherStore = GObject.registerClass({
                 this._settingsIds.push(settings.connect(
                     `changed::${key}`, () => this._reconfigure()));
             } catch (e) {
-                reportError('topbar/services/weather.js:79', e);
+                reportError('topbar/services/weather.js _init', e);
             }
         }
         this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW,
@@ -287,9 +287,7 @@ const WeatherStore = GObject.registerClass({
 });
 
 export function shutdownWeather() {
-    _store?.destroy();
-    _store = null;
-    _storeUsers = 0;
+    _shared.shutdown();
 }
 
 export const WeatherService = GObject.registerClass({
@@ -298,10 +296,7 @@ export const WeatherService = GObject.registerClass({
 }, class WeatherService extends GObject.Object {
     _init(settings = null) {
         super._init();
-        if (!_store)
-            _store = new WeatherStore(settings);
-        _storeUsers++;
-        this._store = _store;
+        this._store = _shared.acquire(settings);
         this._storeId = this._store.connect('changed', () => this.emit('changed'));
     }
 
@@ -368,15 +363,7 @@ export const WeatherService = GObject.registerClass({
             return;
         this._store.disconnect(this._storeId);
         this._storeId = 0;
-        const own = this._store === _store;
+        _shared.release(this._store);
         this._store = null;
-        if (!own)
-            return;
-        _storeUsers--;
-        if (_storeUsers <= 0) {
-            _storeUsers = 0;
-            _store?.destroy();
-            _store = null;
-        }
     }
 });

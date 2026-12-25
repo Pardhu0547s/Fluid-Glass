@@ -105,7 +105,7 @@ export const PanelAdapter = {
             this.dateMenu?.menu?.close({animate: false});
             this.dateMenu?.menu?.actor?.hide();
         } catch (e) {
-            reportError('topbar/compat/panelAdapter.js:103', e);
+            reportError('topbar/compat/panelAdapter.js closeNativeDateMenu', e);
         }
     },
 
@@ -179,7 +179,7 @@ export const PanelAdapter = {
             else
                 indicator.visible = indicator.get_children().some(c => c.visible);
         } catch (e) {
-            reportError('topbar/compat/panelAdapter.js:181', e);
+            reportError('topbar/compat/panelAdapter.js resyncIndicatorVisibility', e);
         }
     },
 

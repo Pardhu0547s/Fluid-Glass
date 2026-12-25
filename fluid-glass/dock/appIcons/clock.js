@@ -147,12 +147,7 @@ const ClockCanvas = GObject.registerClass(
         _init(settings = {}) {
             super._init();
 
-            this.settings = {
-                dark_color: [0.2, 0.2, 0.2, 1.0],
-                light_color: [1.0, 1.0, 1.0, 1.0],
-                accent_color: [1.0, 0.0, 0.0, 1.0],
-                ...settings,
-            };
+            this.settings = settings;
         }
 
         redraw() {

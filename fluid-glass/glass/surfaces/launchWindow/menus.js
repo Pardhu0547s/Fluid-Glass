@@ -454,128 +454,72 @@ export const MenusMethods = {
         card.set_position(cx, cy);
         this._popFloating(card, 0.5, 0.5);
     },
-    _openDisableAutoSortModal(onConfirm) {
+    // A dialog over the Applications window: a badge, a title, a text, `content`
+    // (an entry, say) and buttons, given as [label, kind, action].
+    _openModal(title, text, { content = null, vertical = false, buttons }) {
         this._closeActiveModal();
         if (!this._popupLayer || !this._root)
-            return;
+            return null;
 
         const card = new St.BoxLayout({
             style_class: 'lw-modal-card',
             reactive: true,
             ...verticalBoxParams(),
         });
+        const subtitle = new St.Label({ text, style_class: 'lw-modal-subtitle' });
+        subtitle.clutter_text.set({ line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR });
+        const actions = new St.BoxLayout({
+            style_class: vertical ? 'lw-modal-actions-vertical' : 'lw-modal-actions',
+            x_expand: true,
+            ...vertical ? verticalBoxParams() : {},
+        });
+        const made = buttons.map(([label, kind, action]) => {
+            const button = new St.Button({
+                style_class: `lw-modal-btn lw-modal-btn-${kind}`,
+                label,
+                reactive: true,
+                can_focus: true,
+                x_expand: true,
+            });
+            button.connect('clicked', action);
+            actions.add_child(button);
+            return button;
+        });
 
         card.add_child(new St.Bin({
             style_class: 'lw-modal-badge',
             x_align: Clutter.ActorAlign.START,
-            child: new St.Icon({
-                icon_name: 'view-app-grid-symbolic',
-                icon_size: 24,
-            }),
+            child: new St.Icon({ icon_name: 'view-app-grid-symbolic', icon_size: 24 }),
         }));
-
-        card.add_child(new St.Label({
-            text: 'Disable Auto-Sort?',
-            style_class: 'lw-modal-title',
-        }));
-
-        const sub = new St.Label({
-            text: 'Moving apps manually will disable auto-sorting.',
-            style_class: 'lw-modal-subtitle',
-        });
-        sub.clutter_text?.set({ line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR });
-        card.add_child(sub);
-
-        const stackActions = new St.BoxLayout({
-            style_class: 'lw-modal-actions-vertical',
-            x_expand: true,
-            ...verticalBoxParams(),
-        });
-
-        const confirmBtn = new St.Button({
-            style_class: 'lw-modal-btn lw-modal-btn-primary',
-            label: 'Disable Auto-Sort',
-            reactive: true,
-            can_focus: true,
-            x_expand: true,
-        });
-        const cancelBtn = new St.Button({
-            style_class: 'lw-modal-btn lw-modal-btn-cancel',
-            label: 'Cancel',
-            reactive: true,
-            can_focus: true,
-            x_expand: true,
-        });
-
-        confirmBtn.connect('clicked', () => {
-            this._closeActiveModal();
-            onConfirm?.();
-        });
-        cancelBtn.connect('clicked', () => this._closeActiveModal());
-
-        stackActions.add_child(confirmBtn);
-        stackActions.add_child(cancelBtn);
-        card.add_child(stackActions);
+        card.add_child(new St.Label({ text: title, style_class: 'lw-modal-title' }));
+        card.add_child(subtitle);
+        if (content)
+            card.add_child(content);
+        card.add_child(actions);
 
         this._popupLayer.add_child(card);
         this._activeModal = card;
         this._centerModalCard(card);
-        global.stage.set_key_focus(confirmBtn);
+        return made;
     },
+
+    _openDisableAutoSortModal(onConfirm) {
+        const buttons = this._openModal('Disable Auto-Sort?', 'Moving apps manually will disable auto-sorting.', {
+            vertical: true,
+            buttons: [
+                ['Disable Auto-Sort', 'primary', () => {
+                    this._closeActiveModal();
+                    onConfirm?.();
+                }],
+                ['Cancel', 'cancel', () => this._closeActiveModal()],
+            ],
+        });
+        if (buttons)
+            global.stage.set_key_focus(buttons[0]);
+    },
+
     _openResetLayoutModal() {
-        this._closeActiveModal();
-        if (!this._popupLayer || !this._root)
-            return;
-
-        const card = new St.BoxLayout({
-            style_class: 'lw-modal-card',
-            reactive: true,
-            ...verticalBoxParams(),
-        });
-
-        card.add_child(new St.Bin({
-            style_class: 'lw-modal-badge',
-            x_align: Clutter.ActorAlign.START,
-            child: new St.Icon({
-                icon_name: 'view-app-grid-symbolic',
-                icon_size: 24,
-            }),
-        }));
-
-        card.add_child(new St.Label({
-            text: 'Reset Custom Layout?',
-            style_class: 'lw-modal-title',
-        }));
-
-        const sub = new St.Label({
-            text: 'This resets custom app ordering and restores A-Z sorting.',
-            style_class: 'lw-modal-subtitle',
-        });
-        sub.clutter_text?.set({ line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR });
-        card.add_child(sub);
-
-        const actions = new St.BoxLayout({
-            style_class: 'lw-modal-actions',
-            x_expand: true,
-        });
-
-        const cancelBtn = new St.Button({
-            style_class: 'lw-modal-btn lw-modal-btn-cancel',
-            label: 'Cancel',
-            reactive: true,
-            can_focus: true,
-            x_expand: true,
-        });
-        const resetBtn = new St.Button({
-            style_class: 'lw-modal-btn lw-modal-btn-danger',
-            label: 'Reset',
-            reactive: true,
-            can_focus: true,
-            x_expand: true,
-        });
-
-        cancelBtn.connect('clicked', () => this._closeActiveModal());
-        resetBtn.connect('clicked', () => {
+        const reset = () => {
             this._settings.set_strv('launchwindow-custom-order', []);
             this._settings.set_strv('launchwindow-folder-order', []);
             this._settings.set_int('launchwindow-sort-mode', 1);
@@ -583,47 +527,15 @@ export const MenusMethods = {
             this._rebuildChips();
             this._rebuildGrid();
             this._showToast('Layout reset to defaults');
+        };
+        this._openModal('Reset Custom Layout?', 'This resets custom app ordering and restores A-Z sorting.', {
+            buttons: [['Cancel', 'cancel', () => this._closeActiveModal()], ['Reset', 'danger', reset]],
         });
-
-        actions.add_child(cancelBtn);
-        actions.add_child(resetBtn);
-        card.add_child(actions);
-
-        this._popupLayer.add_child(card);
-        this._activeModal = card;
-        this._centerModalCard(card);
     },
+
     _openFolderModal(existingFolder = null) {
-        this._closeActiveModal();
-        if (!this._popupLayer || !this._root || !this._folderSettings)
+        if (!this._folderSettings)
             return;
-
-        const card = new St.BoxLayout({
-            style_class: 'lw-modal-card',
-            reactive: true,
-            ...verticalBoxParams(),
-        });
-
-        const badge = new St.Bin({
-            style_class: 'lw-modal-badge',
-            x_align: Clutter.ActorAlign.START,
-            child: new St.Icon({
-                icon_name: 'view-app-grid-symbolic',
-                icon_size: 24,
-            }),
-        });
-
-        const title = new St.Label({
-            text: existingFolder ? 'Rename Folder' : 'New Folder',
-            style_class: 'lw-modal-title',
-        });
-
-        const subtitle = new St.Label({
-            text: existingFolder
-                ? 'Enter a new name for this folder:'
-                : 'Enter a name for the new folder:',
-            style_class: 'lw-modal-subtitle',
-        });
 
         const input = new St.Entry({
             style_class: 'lw-modal-entry',
@@ -632,28 +544,6 @@ export const MenusMethods = {
             can_focus: true,
             x_expand: true,
         });
-
-        const actions = new St.BoxLayout({
-            style_class: 'lw-modal-actions',
-            x_expand: true,
-        });
-
-        const cancelBtn = new St.Button({
-            style_class: 'lw-modal-btn lw-modal-btn-cancel',
-            label: 'Cancel',
-            reactive: true,
-            can_focus: true,
-            x_expand: true,
-        });
-
-        const submitBtn = new St.Button({
-            style_class: 'lw-modal-btn lw-modal-btn-primary',
-            label: existingFolder ? 'Save' : 'Create',
-            reactive: true,
-            can_focus: true,
-            x_expand: true,
-        });
-
         const commit = () => {
             const name = (input.text || '').trim();
             if (!name)
@@ -685,26 +575,21 @@ export const MenusMethods = {
             this._rebuildGrid();
         };
 
-        cancelBtn.connect('clicked', () => this._closeActiveModal());
-        submitBtn.connect('clicked', commit);
         input.clutter_text.connect('activate', commit);
 
-        actions.add_child(cancelBtn);
-        actions.add_child(submitBtn);
-
-        card.add_child(badge);
-        card.add_child(title);
-        card.add_child(subtitle);
-        card.add_child(input);
-        card.add_child(actions);
-
-        this._popupLayer.add_child(card);
-        this._activeModal = card;
-        this._centerModalCard(card);
-
-        if (input.clutter_text) {
-            global.stage.set_key_focus(input.clutter_text);
-            input.clutter_text.set_selection(0, -1);
+        const opened = this._openModal(existingFolder ? 'Rename Folder' : 'New Folder',
+            existingFolder ? 'Enter a new name for this folder:' : 'Enter a name for the new folder:', {
+                content: input,
+                buttons: [
+                    ['Cancel', 'cancel', () => this._closeActiveModal()],
+                    [existingFolder ? 'Save' : 'Create', 'primary', commit],
+                ],
+            });
+        if (!opened) {
+            input.destroy();
+            return;
         }
+        global.stage.set_key_focus(input.clutter_text);
+        input.clutter_text.set_selection(0, -1);
     },
 };

@@ -20,9 +20,3 @@ export function popupSideForPosition(position) {
             return St.Side.BOTTOM;
     }
 }
-
-export const DockAlignment = {
-    CENTER: 'center',
-    START: 'start',
-    END: 'end',
-};

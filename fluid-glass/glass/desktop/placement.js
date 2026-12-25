@@ -58,7 +58,9 @@ export function resizeRect(rect, hx, hy, dx, dy, min) {
     return out;
 }
 
-export function parsePositions(json) {
+// The entries of a JSON object that `read` accepts (it returns undefined for
+// the others); empty when the text is not a JSON object.
+function parseEntries(json, read) {
     let parsed;
     try {
         parsed = JSON.parse(json || '{}');
@@ -66,33 +68,20 @@ export function parsePositions(json) {
     catch {
         return {};
     }
-    const out = {};
     if (!parsed || typeof parsed !== 'object')
-        return out;
-    for (const [id, value] of Object.entries(parsed)) {
-        if (Array.isArray(value) && (value.length === 2 || value.length === 3) &&
-            value.every(v => typeof v === 'number' && Number.isFinite(v)))
-            out[id] = value.length === 2 ? [value[0], value[1]] : [value[0], value[1], value[2]];
-    }
-    return out;
+        return {};
+    return Object.fromEntries(Object.entries(parsed)
+        .map(([id, value]) => [id, read(value)])
+        .filter(([, value]) => value !== undefined));
+}
+
+export function parsePositions(json) {
+    return parseEntries(json, value => Array.isArray(value) && (value.length === 2 || value.length === 3) &&
+        value.every(v => typeof v === 'number' && Number.isFinite(v)) ? [...value] : undefined);
 }
 
 export function parseAnchors(json) {
-    let parsed;
-    try {
-        parsed = JSON.parse(json || '{}');
-    }
-    catch {
-        return {};
-    }
-    const out = {};
-    if (!parsed || typeof parsed !== 'object')
-        return out;
-    for (const [id, value] of Object.entries(parsed)) {
-        if (typeof value === 'string' && ANCHORS.includes(value))
-            out[id] = value;
-    }
-    return out;
+    return parseEntries(json, value => ANCHORS.includes(value) ? value : undefined);
 }
 
 function overlaps(a, b) {

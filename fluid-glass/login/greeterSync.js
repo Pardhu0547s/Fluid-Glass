@@ -47,7 +47,7 @@ function dumpSchemaValues(settings, excluded = null) {
             if (val)
                 out[key] = val.print(true);
         } catch (e) {
-            reportError('login/greeterSync.js:45', e);
+            reportError('login/greeterSync.js dumpSchemaValues', e);
         }
     }
     return out;
@@ -74,7 +74,7 @@ function applySchemaValues(settings, dumped, overrides = null) {
             if (!cur || !cur.equal(parsed))
                 settings.set_value(key, parsed);
         } catch (e) {
-            reportError('login/greeterSync.js:61', e);
+            reportError('login/greeterSync.js applySchemaValues', e);
         }
     }
 }
@@ -105,7 +105,7 @@ function collectIconThemeChain(startTheme) {
             for (const parent of inheritsRaw.split(','))
                 visit(parent);
         } catch (e) {
-            reportError('login/greeterSync.js:94', e);
+            reportError('login/greeterSync.js collectIconThemeChain', e);
         }
     };
 
@@ -184,7 +184,7 @@ function mirrorAssetIfWritable(srcPath, destPrefix, defaultExt) {
             return destPath;
         }
     } catch (e) {
-        reportError('login/greeterSync.js:166', e);
+        reportError('login/greeterSync.js mirrorAssetIfWritable', e);
     }
     return null;
 }
@@ -196,7 +196,7 @@ function lookupOptionalSettings(schemaId) {
         if (schema)
             return new Gio.Settings({settings_schema: schema});
     } catch (e) {
-        reportError('login/greeterSync.js:182', e);
+        reportError('login/greeterSync.js lookupOptionalSettings', e);
     }
     return null;
 }
@@ -209,7 +209,7 @@ function readUserShellTheme(iface) {
             if (name)
                 return name;
         } catch (e) {
-            reportError('login/greeterSync.js:194', e);
+            reportError('login/greeterSync.js readUserShellTheme', e);
         }
     }
     if (iface?.settings_schema?.has_key('gtk-theme')) {
@@ -218,7 +218,7 @@ function readUserShellTheme(iface) {
             if (gtk.startsWith('Fluid-Glass'))
                 return gtk;
         } catch (e) {
-            reportError('login/greeterSync.js:201', e);
+            reportError('login/greeterSync.js readUserShellTheme #2', e);
         }
     }
     const scheme = iface?.settings_schema?.has_key('color-scheme')

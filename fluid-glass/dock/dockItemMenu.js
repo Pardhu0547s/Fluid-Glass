@@ -105,7 +105,6 @@ export const DockItemList = GObject.registerClass(
             this.height = dock._monitor.height;
 
             this._hidden = false;
-            this._hiddenFrames = 0;
 
             this._target = target;
 
@@ -287,7 +286,6 @@ export const DockItemList = GObject.registerClass(
         slideOut() {
             if (!this._hidden) {
                 this._hidden = true;
-                this._hiddenFrames = 80;
             }
         }
 

@@ -17,7 +17,6 @@ export const Integrations = class {
         );
         if (compiz && compiz.stateObj) {
             let stateObj = compiz.stateObj;
-            this._compiz = stateObj;
             if (stateObj._getIcon && !hook) {
                 stateObj.getIcon = stateObj._getIcon;
                 stateObj._getIcon = null;
@@ -33,7 +32,6 @@ export const Integrations = class {
 
     releaseCompiz() {
         this.hookCompiz(false);
-        this._compiz = null;
     }
 
     compiz_getIcon(actor) {

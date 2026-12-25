@@ -1,13 +1,14 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
-import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { BackdropGlass } from '../glass/rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../glass/actors.js';
-import { startSyncLoop, stopStageLoop, hexToColorArray } from '../glass/animation.js';
-import { sanitizeColorPreference, AdaptiveTextColor } from '../glass/contrastSampler.js';
+import { startSyncLoop, stopStageLoop } from '../glass/animation.js';
+import { AdaptiveText, TextPainter, restingRect } from '../glass/adaptiveText.js';
 import { SHADER_PADDING } from '../glass/actors.js';
+import { applyMaterial } from '../glass/material.js';
+import { IdleScan } from '../glass/idleScan.js';
 const SHADOW_ROOM = 48;
 const SIDES = ['top', 'bottom', 'left', 'right'];
 
@@ -59,7 +60,13 @@ export class TopBarManager {
         this._panel = _panel;
         this._panelBox = _panelBox;
         this._owner = _owner;
-        this._text = new AdaptiveTextColor(() => this._textRoots(), () => (this._glass ? [this._glass] : []), _logger, 'top bar');
+        this._text = new AdaptiveText({
+            settings: _settings,
+            prefix: 'top-bar',
+            glasses: () => [this._glass],
+            rect: () => restingRect(_panel),
+            painters: [new TextPainter(() => this._sections())],
+        });
     }
 
     setup() {
@@ -67,8 +74,6 @@ export class TopBarManager {
         watch('top-bar-style', () => this._apply());
         for (const key of ['tint-color', 'tint-strength', 'blur-radius', 'corner-radius', 'brightness', 'contrast', 'saturation'])
             watch(`top-bar-${key}`, () => this._applyMaterial());
-        for (const key of ['enable-adaptive-text-color', 'sample-interval-ms', 'adaptive-text-preference'])
-            watch(`top-bar-${key}`, () => this._syncText());
         for (const side of SIDES) {
             watch(`top-bar-margin-${side}`, () => this._applyLayout());
             watch(`top-bar-padding-${side}`, () => this._applyLayout());
@@ -100,7 +105,6 @@ export class TopBarManager {
         this._glass = glass;
         glass.reactive = false;
         glass.setPadding(SHADER_PADDING);
-        glass.setIsDock(false);
         glass.setMultiRegionMode(this._style === 'islands');
         glass.setShadowMaxRadius(SHADOW_ROOM - 8);
         Main.layoutManager.uiGroup.insert_child_below(glass, panelBox);
@@ -135,7 +139,7 @@ export class TopBarManager {
         });
         ensureGlassAllocated(this._glass);
         this._sync();
-        this._syncText();
+        this._text.start();
     }
 
     _connectBoxSignals() {
@@ -185,13 +189,7 @@ export class TopBarManager {
         const glass = this._glass;
         if (!glass)
             return;
-        glass.setTintColor(...hexToColorArray(this._settings.get_string(this._key('tint-color'))));
-        glass.setTintStrength(this._settings.get_double(this._key('tint-strength')));
-        glass.setBlurRadius(this._settings.get_int(this._key('blur-radius')));
-        glass.setCornerRadius(this._settings.get_double(this._key('corner-radius')));
-        glass.setBrightness(this._settings.get_double(this._key('brightness')));
-        glass.setContrast(this._settings.get_double(this._key('contrast')));
-        glass.setSaturation(this._settings.get_double(this._key('saturation')));
+        applyMaterial(glass, this._settings, 'top-bar');
     }
 
     _insets(kind) {
@@ -418,18 +416,6 @@ export class TopBarManager {
         actor.set_style(own ? `${own}; ${extra}` : extra);
     }
 
-    _syncText() {
-        if (!this._glass || !this._settings.get_boolean(this._key('enable-adaptive-text-color'))) {
-            this._text.clear();
-            return;
-        }
-        this._text.start(this._settings.get_int(this._key('sample-interval-ms')), sanitizeColorPreference(this._settings.get_string(this._key('adaptive-text-preference'))));
-    }
-
-    _textRoots() {
-        return this._sections().filter(box => box.mapped);
-    }
-
     _boxExtent(box) {
         let x0 = Infinity, x1 = -Infinity;
         let bx = 0;
@@ -474,7 +460,7 @@ export class TopBarManager {
             right = left - this._margin.left + barWidth - this._margin.right;
         }
         const rects = [];
-        const textAnimating = this._style === 'islands' && this._text.isAnimating();
+        const textAnimating = this._style === 'islands' && this._text.isFading;
         if (textAnimating)
             this._islandGeometryHoldFrames = 4;
         else if (this._islandGeometryHoldFrames > 0)
@@ -584,6 +570,7 @@ export class TopBarManager {
             this._settings.disconnect(id);
         this._settingsIds = [];
         this._remove();
+        this._text.destroy();
     }
 
     get _frameSlot() {
@@ -609,7 +596,7 @@ export class ExtraTopBarManager {
     _disconnects = [];
     _bars = new Map();
     _watched = new Map();
-    _idleId = 0;
+    _idleScan = new IdleScan(() => this._scan());
     _attached = 0;
 
     constructor(_path, _settings, _logger) {
@@ -621,7 +608,7 @@ export class ExtraTopBarManager {
     setup() {
         const uiGroup = Main.layoutManager.uiGroup;
         const scan = () => {
-            this._scheduleScan();
+            this._idleScan.schedule();
             return undefined;
         };
         for (const signal of ['child-added', 'child-removed']) {
@@ -634,17 +621,7 @@ export class ExtraTopBarManager {
         this._disconnects.push(() => Main.extensionManager.disconnect(extensionsId));
         const destroyId = uiGroup.connect('destroy', () => this.cleanup());
         this._disconnects.push(() => uiGroup.disconnect(destroyId));
-        this._scheduleScan();
-    }
-
-    _scheduleScan() {
-        if (this._idleId)
-            return;
-        this._idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            this._idleId = 0;
-            this._scan();
-            return GLib.SOURCE_REMOVE;
-        });
+        this._idleScan.schedule();
     }
 
     _scan() {
@@ -688,7 +665,7 @@ export class ExtraTopBarManager {
 
     _watch(panel) {
         const destroyId = panel.connect('destroy', () => this._unwatch(panel));
-        const styleId = panel.connect('notify::style-class', () => this._scheduleScan());
+        const styleId = panel.connect('notify::style-class', () => this._idleScan.schedule());
         this._watched.set(panel, [destroyId, styleId]);
     }
 
@@ -708,10 +685,7 @@ export class ExtraTopBarManager {
     }
 
     cleanup() {
-        if (this._idleId) {
-            GLib.Source.remove(this._idleId);
-            this._idleId = 0;
-        }
+        this._idleScan.cancel();
         for (const disconnect of this._disconnects)
             disconnect();
         this._disconnects = [];

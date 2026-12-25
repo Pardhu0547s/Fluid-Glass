@@ -75,7 +75,7 @@ dbus-run-session -- bash -c "
 " > "${LOG}" 2>&1 || true
 
 # Our own output, plus anything that looks like a JS error from any source.
-OUT="${REPO}/tests/last-run${FG_TEST_CONTROL:+-control}${FG_TEST_PART:+-${FG_TEST_PART}}${FG_TEST_AUDIT:+-audit}.log"
+OUT="${REPO}/tests/last-run${FG_TEST_CONTROL:+-control}${FG_TEST_PART:+-${FG_TEST_PART}}${FG_TEST_BACKDROPS:+-${FG_TEST_BACKDROPS//,/-}}${FG_TEST_AUDIT:+-audit}.log"
 cp "${LOG}" "${OUT}"
 echo "== Driver results"
 grep -E '\[FG-TEST\]' "${LOG}" || echo "(driver produced no output)"

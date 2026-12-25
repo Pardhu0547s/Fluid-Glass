@@ -5,13 +5,13 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
-import { hexToColorArray } from '../animation.js';
-import { AdaptiveTextColor, sanitizeColorPreference } from '../contrastSampler.js';
-import { connectClicks, PREFERRED_MIN_CONTRAST } from './widgets.js';
+import { AdaptiveText, TextPainter } from '../adaptiveText.js';
+import { connectClicks } from './widgets.js';
 import { FIELD_RANGE, DigitsMaker } from './glassText.js';
 import { coglContext } from '../shellVersion.js';
 import { WorkerProcess } from '../workers/workerProcess.js';
 import { reportError } from '../../core/log.js';
+import { applyMaterial } from '../material.js';
 const SHADOW_REACH = 40;
 const FONT_DELAY_MS = 120;
 const DATE_GAP = 6;
@@ -57,17 +57,19 @@ export class GlassClock {
         this._env = env;
         this.actor = new St.Widget({ name: 'fluid-glass-desktop-clock', reactive: true });
         this._glass = new BackdropGlass({
-            extensionPath: env.path, settings: env.settings, logger: env.logger, owner: 'desktop-clock', shapeTexture: true, underWindows: true,
+            extensionPath: env.path, settings: env.settings, logger: env.logger, owner: 'desktop-clock', shapeTexture: true, underWindows: true, carriesText: false,
         });
         this._glass.setPadding(0);
-        this._glass.setIsDock(false);
         this._glass.setShadowMaxRadius(SHADOW_REACH);
         this._source = new DigitsSource(env.path, env.logger);
         this._date = new St.Label({ style_class: 'fluid-glass-clock-date' });
         this.actor.add_child(this._glass);
         this.actor.add_child(this._date);
         connectClicks(this.actor, () => { }, (x, y) => env.menu(this, x, y));
-        this._adaptive = new AdaptiveTextColor(() => [this._date], () => [this._glass], env.logger, 'clock');
+        this._adaptive = new AdaptiveText({
+            settings: env.settings, prefix: 'desktop-widget', glasses: () => [this._glass],
+            painters: [new TextPainter(() => [this._date])],
+        });
         const watch = (key, fn) => this._settingsIds.push(env.settings.connect(`changed::${key}`, fn));
         for (const key of ['glass-clock-font', 'glass-clock-size', 'glass-clock-stretch', 'glass-clock-height', 'glass-clock-tall-style'])
             watch(key, () => {
@@ -78,33 +80,15 @@ export class GlassClock {
         watch('glass-clock-show-date', () => this._tick());
         for (const key of ['tint-color', 'tint-strength', 'blur-radius', 'brightness', 'contrast', 'saturation'])
             watch(`glass-clock-${key}`, () => this._applyMaterial());
-        for (const key of ['enable-adaptive-text-color', 'sample-interval-ms', 'adaptive-text-preference'])
-            watch(`desktop-widget-${key}`, () => this._syncAdaptive());
         this._interfaceIds.push(this._interfaceSettings.connect('changed::clock-format', () => this._tick()));
         this._interfaceIds.push(this._interfaceSettings.connect('changed::font-name', () => this._queueFont()));
         this._applyMaterial();
-        this._syncAdaptive();
+        this._adaptive.start();
         this._loadFont();
     }
 
     _applyMaterial() {
-        const s = this._env.settings;
-        const g = this._glass;
-        g.setTintColor(...hexToColorArray(s.get_string('glass-clock-tint-color')));
-        g.setTintStrength(s.get_double('glass-clock-tint-strength'));
-        g.setBlurRadius(s.get_int('glass-clock-blur-radius'));
-        g.setBrightness(s.get_double('glass-clock-brightness'));
-        g.setContrast(s.get_double('glass-clock-contrast'));
-        g.setSaturation(s.get_double('glass-clock-saturation'));
-    }
-
-    _syncAdaptive() {
-        const s = this._env.settings;
-        if (!s.get_boolean('desktop-widget-enable-adaptive-text-color')) {
-            this._adaptive.clear();
-            return;
-        }
-        this._adaptive.start(s.get_int('desktop-widget-sample-interval-ms'), sanitizeColorPreference(s.get_string('desktop-widget-adaptive-text-preference')), PREFERRED_MIN_CONTRAST);
+        applyMaterial(this._glass, this._env.settings, 'glass-clock');
     }
 
     _fontDescription() {
@@ -320,7 +304,7 @@ export class GlassClock {
             this._interfaceSettings.disconnect(id);
         this._settingsIds = [];
         this._interfaceIds = [];
-        this._adaptive.clear();
+        this._adaptive.destroy();
         this._source.destroy();
         this._font = null;
         this._shownFont = null;
@@ -369,7 +353,7 @@ export class DigitsSource {
                 try {
                     file.delete_finish(res);
                 } catch (e) {
-                    reportError('glass/desktop/clock.js:368', e);
+                    reportError('glass/desktop/clock.js make', e);
                 }
             });
         }

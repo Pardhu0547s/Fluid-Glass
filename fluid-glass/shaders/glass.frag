@@ -59,9 +59,11 @@ uniform float debug_view;
 uniform float brightness;
 uniform float contrast;
 uniform float saturation;
-uniform float legibility;
-// Text surfaces only (0 elsewhere): see `readability` below.
-uniform float readability;
+// 1 on glass that carries text, 0 on clear glass (dock, icons, glass digits).
+uniform float carries_text;
+// Appearance of text glass: 0 = dark glass under light text, 1 = light glass
+// under dark text. In between while it changes.
+uniform float light_scheme;
 
 uniform float dock_x;
 uniform float dock_y;
@@ -535,6 +537,33 @@ vec3 applySCB(vec3 color, float b, float c, float s) {
     return max(color, 0.0);
 }
 
+// Text glass keeps what shows through it on one side of the text's brightness,
+// so text has at least 4.5:1 contrast on any backdrop. Everything up to the
+// knee is left alone; past it, brightness eases towards the limit and never
+// crosses it. The limits are for #f5f5f7 and #1d1d1f text (luminance.js)
+// and leave room for a row's hover highlight.
+#define SCHEME_KNEE 0.26
+#define DARK_SCHEME_LIMIT 0.38
+#define LIGHT_SCHEME_LIMIT 0.42
+
+float easeToLimit(float x, float limit) {
+    float range = limit - SCHEME_KNEE;
+    return x <= SCHEME_KNEE ? x : SCHEME_KNEE + range * (1.0 - exp(-(x - SCHEME_KNEE) / range));
+}
+
+vec3 darkScheme(vec3 color) {
+    // Root of the weighted squares: close to the square root of the linear
+    // luminance, so saturated colors are not underestimated.
+    float level = sqrt(dot(color * color, vec3(0.2126, 0.7152, 0.0722)));
+    return color * (easeToLimit(level, DARK_SCHEME_LIMIT) / max(level, 0.001));
+}
+
+vec3 lightScheme(vec3 color) {
+    float darkness = 1.0 - dot(color, vec3(0.2126, 0.7152, 0.0722));
+    float keep = easeToLimit(darkness, LIGHT_SCHEME_LIMIT) / max(darkness, 0.001);
+    return vec3(1.0) - (vec3(1.0) - color) * keep;
+}
+
 void main() {
     vec2 resolution = vec2(resolution_x, resolution_y);
     vec2 uv = cogl_tex_coord_in[0].st;
@@ -726,28 +755,11 @@ void main() {
     }
 
     vec3 adjustedRefracted = applySCB(refractedRgb, brightness, contrast, saturation);
-    float backdropLuma = dot(adjustedRefracted, vec3(0.2126, 0.7152, 0.0722));
-    if (legibility > 0.0 && backdropLuma > 0.4) {
-        float compressed = 0.4 + (backdropLuma - 0.4) * (1.0 - 0.85 * legibility);
-        adjustedRefracted *= compressed / backdropLuma;
-    }
-    vec3 refracted = adjustedRefracted;
 
-    vec3 insideBaseColor = mix(refracted, activeTint, activeBaseStrength);
+    vec3 insideBaseColor = mix(adjustedRefracted, activeTint, activeBaseStrength);
     insideBaseColor = mix(insideBaseColor, vec3(tint_r, tint_g, tint_b), tint_strength);
-    // Readability (like macOS vibrancy): on glass that carries text, push the
-    // brightness away from the middle grey where neither light nor dark text
-    // reads well. Bright glass gets brighter, dark glass darker, smoothly; the
-    // pivot (0.47 encoded, about 0.19 linear) is where the adaptive text
-    // switches between light and dark. The push fades out towards black and
-    // white, so dark glass stays translucent instead of turning solid black.
-    if (readability > 0.0) {
-        float l = dot(insideBaseColor, vec3(0.2126, 0.7152, 0.0722));
-        float d = l - 0.47;
-        float reach = d < 0.0 ? 0.47 : 0.53;
-        float target = clamp(l + d * readability * (1.0 - abs(d) / reach), 0.0, 1.0);
-        insideBaseColor = clamp(insideBaseColor * (target / max(l, 0.001)), 0.0, 1.0);
-    }
+    if (carries_text > 0.5)
+        insideBaseColor = mix(darkScheme(insideBaseColor), lightScheme(insideBaseColor), light_scheme);
 
     vec3 baseColor = insideBaseColor;
 

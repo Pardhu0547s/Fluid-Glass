@@ -1,14 +1,14 @@
 import { MenuGlass, SHADER_PADDING, INTRO_WAIT_FRAMES, BOXPOINTER_EASED } from './menuGlass.js';
 import { ToggleStyles, ToggleBackdropGlass } from './quickSettingsToggles.js';
-import { stepMenuSpring, applyMenuFrame, showMenuAtRest, Spring, addFrameTicker, removeFrameTicker, normalizeAnimationIntervalMs, startSyncLoop, stopStageLoop, ToggleIntro, adaptiveColorTweener, hexToColorArray, motionAllowed } from '../animation.js';
+import { Spring, ToggleIntro, hexToColorArray, motionAllowed } from '../animation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
-import { StageContrastSampler, AdaptiveContrastConfig, AdaptiveClassContrast, sanitizeColorPreference } from '../contrastSampler.js';
-import { LayoutOpaqueActor, ensureGlassAllocated, isActorValid, getAllocatedSize, getTransformedRect, placeScreenGlass, resolveGlassOrigin, GLASS_SHADOW_MAX_RADIUS, setPositionIfChanged, setScaleIfChanged } from '../actors.js';
-import { MENU_NO_ANIMATION, QS_MENU_TOGGLE_CLASS } from '../shellVersion.js';
-const SAMPLE_PER_ELEMENT = true;
+import { AdaptiveText, ClassPainter } from '../adaptiveText.js';
+import { LayoutOpaqueActor, isActorValid, getAllocatedSize, getTransformedRect, placeScreenGlass, resolveGlassOrigin, setPositionIfChanged, setScaleIfChanged, stackGlassBelow } from '../actors.js';
+import { QS_MENU_TOGGLE_CLASS } from '../shellVersion.js';
+import { applyMaterial, materialKeys } from '../material.js';
 const BUTTON_ALPHA = 0.8;
 const INTRO_FIRST_STEP_S = 1 / 60;
 const INTRO_MAX_STEP_S = 1 / 30;
@@ -72,7 +72,6 @@ export class QuickSettingsManager extends MenuGlass {
     menu;
     animActor;
     glass;
-    _menuRoot = null;
     _toggleGlassHost = null;
     _lastScreenW;
     _lastScreenH;
@@ -87,33 +86,15 @@ export class QuickSettingsManager extends MenuGlass {
     _menuXoffset;
     _menuYoffset;
     _springScale;
-    _springStiffness;
-    _springDamping;
-    _springMass;
     _enableAnimation;
     _toggleAnimation = false;
-    _growFromButton = true;
     _openedFrom = null;
     _tickId;
-    _contrastSampler;
-    _adaptiveTimerId;
-    _adaptiveInFlight;
-    _styledActors;
-    _backdropColors = new Map();
-    _backdropSignals = new Map();
-    _sampleColors = new Map();
-    _dirtyBackdropRoots = new Set();
-    _backdropRefreshId = 0;
-    _applyingForeground = false;
-    _adaptiveGeneration = 0;
-    _awaitingOpenColors = false;
-    _openSampleId = 0;
+    _adaptive = null;
     _settingsSignals;
-    _adaptiveConfig;
     _stableBaseW;
     _stableBaseH;
     _lastBgW;
-    _lastBoundsSpace;
     _lastHostX;
     _lastHostY;
     _lastBgH;
@@ -155,35 +136,8 @@ export class QuickSettingsManager extends MenuGlass {
         this._menuXoffset = 0;
         this._menuYoffset = 0;
         this._springScale = new Spring(120, 8, 1.0);
-        this._springStiffness = 120;
-        this._springDamping = 8;
-        this._springMass = 1.0;
         this._enableAnimation = true;
         this._tickId = 0;
-        this._contrastSampler = new StageContrastSampler();
-        this._adaptiveTimerId = 0;
-        this._adaptiveInFlight = false;
-        this._styledActors = new Map();
-        this._adaptiveClass = new AdaptiveClassContrast({
-            label: 'quickSettings',
-            logger: this._logger,
-            perElement: () => Boolean(this._adaptiveConfig?.samplePerElement ?? SAMPLE_PER_ELEMENT),
-            intervalMs: 260,
-            lightClass: 'fluid-glass-qs-light',
-            darkClass: 'fluid-glass-qs-dark',
-            getRoot: () => this.menu?.box ?? this.menu?.actor ?? null,
-            getTargets: () => this._collectAdaptivePods(this.menu?.box ?? this.menu?.actor),
-            getGlasses: () => (this.glass && isActorValid(this.glass) ? [this.glass] : []),
-            getEnabled: () => Boolean(this._adaptiveConfig?.enabled),
-            getPreference: () => this._adaptiveConfig?.preference ?? 'auto',
-            shouldDefer: () => !this.menu?.isOpen || this._tickId !== 0 || !!this._intro?.running,
-            getInitialRect: () => {
-                const body = this._menuBodyRect();
-                if (!body || body[2] < 2 || body[3] < 2)
-                    return null;
-                return { x: Math.round(body[0]), y: Math.round(body[1]), width: Math.round(body[2]), height: Math.round(body[3]) };
-            },
-        });
         this._settingsSignals = [];
         this._buttonTimerId = 0;
         this._styledButtons = new Map();
@@ -201,11 +155,6 @@ export class QuickSettingsManager extends MenuGlass {
         this._bindSettings();
         this._enableAnimation = this._settings.get_boolean(this._animationKey());
         this._toggleAnimation = this._settings.get_boolean(this._key('toggle-animation'));
-        this._springStiffness = this._settings.get_double(this._key('spring-stiffness'));
-        this._springDamping = this._settings.get_double(this._key('spring-damping'));
-        this._springMass = this._settings.get_double(this._key('spring-mass'));
-        this._springScale.updateParams(this._springStiffness, this._springDamping, this._springMass);
-        this._growFromButton = this._settings.get_boolean(this._key('grow-from-button'));
         this._applyTo = this._settings.get_int(this._key('apply-to')) === 1 ? 'toggles' : 'background';
         this._toggleBaseStrength = this._settings.get_double(this._key('toggle-tint-strength'));
         this._toggleCornerRadius = this._settings.get_double(this._key('toggle-corner-radius'));
@@ -221,75 +170,24 @@ export class QuickSettingsManager extends MenuGlass {
         this.targetActor.translation_x = this._menuXoffset;
     }
 
-    _readSamplePerElement() {
-        const key = this._key('sample-per-element');
-        if (this._settings?.settings_schema?.has_key?.(key))
-            return this._settings.get_boolean(key);
-        return SAMPLE_PER_ELEMENT;
-    }
-
     _bindSettings() {
-        const connectSetting = (key, callback) => {
-            let id = this._settings.connect(`changed::${key}`, callback.bind(this));
-            this._settingsSignals.push(id);
-        };
-        connectSetting(this._enableKey, () => {
+        this._connectSetting(this._enableKey, () => {
             let enabled = this._settings.get_boolean(this._enableKey);
             if (enabled && !this._isEffectActive)
                 this._applyEffect();
             else if (!enabled && this._isEffectActive)
                 this._removeEffect();
         });
-        connectSetting(this._animationKey(), () => {
+        this._connectSetting(this._animationKey(), () => {
             this._enableAnimation = this._settings.get_boolean(this._animationKey());
         });
-        connectSetting(this._key('toggle-animation'), () => {
+        this._connectSetting(this._key('toggle-animation'), () => {
             this._toggleAnimation = this._settings.get_boolean(this._key('toggle-animation'));
         });
-        connectSetting(this._key('grow-from-button'), () => {
-            this._growFromButton = this._settings.get_boolean(this._key('grow-from-button'));
-        });
-        connectSetting(this._key('spring-stiffness'), () => {
-            this._springStiffness = this._settings.get_double(this._key('spring-stiffness'));
-            if (this._springScale)
-                this._springScale.updateParams(this._springStiffness, this._springDamping, this._springMass);
-        });
-        connectSetting(this._key('spring-damping'), () => {
-            this._springDamping = this._settings.get_double(this._key('spring-damping'));
-            if (this._springScale)
-                this._springScale.updateParams(this._springStiffness, this._springDamping, this._springMass);
-        });
-        connectSetting(this._key('spring-mass'), () => {
-            this._springMass = this._settings.get_double(this._key('spring-mass'));
-            if (this._springScale)
-                this._springScale.updateParams(this._springStiffness, this._springDamping, this._springMass);
-        });
-        connectSetting(this._key('animation-interval-ms'), () => {
-            this._animationInterval = this._settings.get_int(this._key('animation-interval-ms'));
-        });
-        connectSetting(this._key('tint-color'), () => {
-            this._tintColorArray = hexToColorArray(this._settings.get_string(this._key('tint-color')));
-            if (this.glass) {
-                this.glass.setTintColor(...this._tintColorArray);
-            }
-        });
-        connectSetting(this._key('tint-strength'), () => {
-            if (this.glass) {
-                this.glass.setTintStrength(this._settings.get_double(this._key('tint-strength')));
-            }
-        });
-        connectSetting(this._key('blur-radius'), () => {
-            if (this.glass) {
-                this.glass.setBlurRadius(this._settings.get_int(this._key('blur-radius')));
-            }
-        });
-        connectSetting(this._key('corner-radius'), () => {
-            this._cornerRadius = this._settings.get_double(this._key('corner-radius'));
-            if (this.glass && this._activeMode === 'background') {
-                this.glass.setCornerRadius(this._cornerRadius);
-            }
-        });
-        connectSetting(this._key('apply-to'), () => {
+        this._bindSpring();
+        for (const key of materialKeys(this._settings, this._keyPrefix))
+            this._connectSetting(key, () => this._applyMaterial());
+        this._connectSetting(this._key('apply-to'), () => {
             const newMode = this._settings.get_int(this._key('apply-to')) === 1 ? 'toggles' : 'background';
             this._applyTo = newMode;
             if (this._isEffectActive && this._activeMode !== null && this._activeMode !== newMode) {
@@ -297,78 +195,37 @@ export class QuickSettingsManager extends MenuGlass {
                 this._applyEffect();
             }
         });
-        connectSetting(this._key('toggle-tint-strength'), () => {
+        this._connectSetting(this._key('toggle-tint-strength'), () => {
             this._toggleBaseStrength = this._settings.get_double(this._key('toggle-tint-strength'));
         });
-        connectSetting(this._key('toggle-corner-radius'), () => {
-            this._toggleCornerRadius = this._settings.get_double(this._key('toggle-corner-radius'));
-            if (this.glass && this._activeMode === 'toggles') {
-                this.glass.setCornerRadius(this._toggleCornerRadius);
-            }
+        this._connectSetting(this._key('toggle-corner-radius'), () => this._applyMaterial());
+        this._connectSetting(this._key('glass-expand'), () => {
+            this._glassExpand = this._activeMode === 'toggles' ? 0 : this._settings.get_int(this._key('glass-expand'));
+            this.glass?.queue_redraw();
         });
-        connectSetting(this._key('glass-expand'), () => {
-            if (this.glass) {
-                this._glassExpand = this._settings.get_int(this._key('glass-expand'));
-            }
-        });
-        connectSetting(this._key('y-offset'), () => {
+        this._connectSetting(this._key('y-offset'), () => {
             if (this.targetActor) {
                 this._menuYoffset = this._settings.get_int(this._key('y-offset'));
                 this._applyMenuOffsets();
             }
         });
-        connectSetting(this._key('x-offset'), () => {
+        this._connectSetting(this._key('x-offset'), () => {
             if (this.targetActor) {
                 this._menuXoffset = this._settings.get_int(this._key('x-offset'));
                 this._applyMenuOffsets();
             }
         });
-        connectSetting(this._key('enable-adaptive-text-color'), () => {
-            if (this._adaptiveConfig)
-                this._adaptiveConfig.enabled = this._settings.get_boolean(this._key('enable-adaptive-text-color'));
-            if (this._adaptiveConfig?.enabled) {
-                if (this._isEffectActive && this.menu?.isOpen)
-                    this._startAdaptiveColorSampling(false);
-                return;
-            }
-            this._stopAdaptiveColorSampling();
-            this._clearAdaptiveStyles();
-            if (this._activeMode === 'background')
-                this._updateButtonAlpha();
-        });
-        connectSetting(this._key('adaptive-text-preference'), () => {
-            if (this._adaptiveConfig)
-                this._adaptiveConfig.preference = sanitizeColorPreference(this._settings.get_string(this._key('adaptive-text-preference')));
-            if (this._isEffectActive && this.menu?.isOpen && this._adaptiveConfig?.enabled)
-                this._adaptiveClass?.invalidate();
-        });
-        if (this._settings?.settings_schema?.has_key?.(this._key('sample-per-element'))) {
-            connectSetting(this._key('sample-per-element'), () => {
-                if (this._adaptiveConfig)
-                    this._adaptiveConfig.samplePerElement = this._readSamplePerElement();
-                if (this._isEffectActive && this.menu?.isOpen && this._adaptiveConfig?.enabled)
-                    this._adaptiveClass?.invalidate();
-            });
-        }
-        connectSetting(this._key('sample-interval-ms'), () => {
-            if (this._adaptiveConfig)
-                this._adaptiveConfig.sampleIntervalMs = this._settings.get_int(this._key('sample-interval-ms'));
-        });
-        connectSetting(this._key('brightness'), () => {
-            if (this.glass) {
-                this.glass.setBrightness(this._settings.get_double(this._key('brightness')));
-            }
-        });
-        connectSetting(this._key('saturation'), () => {
-            if (this.glass) {
-                this.glass.setSaturation(this._settings.get_double(this._key('saturation')));
-            }
-        });
-        connectSetting(this._key('contrast'), () => {
-            if (this.glass) {
-                this.glass.setContrast(this._settings.get_double(this._key('contrast')));
-            }
-        });
+    }
+
+    // As one sheet the glass has the menu's corners, as separate toggles theirs.
+    _applyMaterial() {
+        if (!this.glass)
+            return;
+        applyMaterial(this.glass, this._settings, this._keyPrefix);
+        this._tintColorArray = hexToColorArray(this._settings.get_string(this._key('tint-color')));
+        this._cornerRadius = this._settings.get_double(this._key('corner-radius'));
+        this._toggleCornerRadius = this._settings.get_double(this._key('toggle-corner-radius'));
+        this.glass.setCornerRadius(this._activeMode === 'toggles' ? this._toggleCornerRadius : this._cornerRadius);
     }
 
     _applyClassStyles() {
@@ -387,7 +244,6 @@ export class QuickSettingsManager extends MenuGlass {
         if (!this.targetActor)
             return;
         this._activeMode = this._applyTo;
-        this._tintColorArray = hexToColorArray(this._settings.get_string(this._key('tint-color')));
         if (this._activeMode === 'toggles') {
             this._applyToggleEffect();
         }
@@ -400,46 +256,14 @@ export class QuickSettingsManager extends MenuGlass {
         this._menuYoffset = this._settings.get_int(this._key('y-offset'));
         this._menuXoffset = this._settings.get_int(this._key('x-offset'));
         this._glassExpand = this._settings.get_int(this._key('glass-expand'));
-        this._animationInterval = this._settings.get_int(this._key('animation-interval-ms'));
-        this._adaptiveConfig = {
-            ...AdaptiveContrastConfig,
-            enabled: this._settings.get_boolean(this._key('enable-adaptive-text-color')),
-            samplePerElement: this._readSamplePerElement(),
-            sampleIntervalMs: this._settings.get_int(this._key('sample-interval-ms')),
-            preference: sanitizeColorPreference(this._settings.get_string(this._key('adaptive-text-preference'))),
-        };
+        this._createAdaptive();
         const glass = this._createGlass(false);
         this.animActor.set_pivot_point(0.5, 0.0);
-        let menuRoot = this.menu.actor;
-        while (menuRoot.get_parent() && menuRoot.get_parent() !== Main.layoutManager.uiGroup) {
-            const p = menuRoot.get_parent();
-            if (!p)
-                break;
-            menuRoot = p;
-        }
-        if (menuRoot.get_parent() === Main.layoutManager.uiGroup)
-            Main.layoutManager.uiGroup.insert_child_below(glass, menuRoot);
-        else
-            Main.layoutManager.uiGroup.add_child(glass);
-        let blurRadius = this._settings.get_int(this._key('blur-radius'));
-        let tintColorStr = this._settings.get_string(this._key('tint-color'));
-        let tintStrength = this._settings.get_double(this._key('tint-strength'));
-        this._cornerRadius = this._settings.get_double(this._key('corner-radius'));
-        let brightness = this._settings.get_double(this._key('brightness'));
-        let saturation = this._settings.get_double(this._key('saturation'));
-        let contrast = this._settings.get_double(this._key('contrast'));
+        stackGlassBelow(glass, this.menu.actor);
         glass.setPadding(SHADER_PADDING);
-        glass.setTintColor(...hexToColorArray(tintColorStr));
-        glass.setTintStrength(tintStrength);
-        glass.setCornerRadius(this._cornerRadius);
-        glass.setIsDock(false);
-        glass.setBrightness(brightness);
-        glass.setSaturation(saturation);
-        glass.setContrast(contrast);
-        glass.setBlurRadius(blurRadius);
+        this._applyMaterial();
         glass.hide();
         const startFrameSync = () => this._startFrameSync(() => this._syncGeometry(), 'QuickSettingsManager', true);
-        const stopFrameSync = () => this._stopFrameSync();
         this._signals = [];
         this._animSignalId = this.menu.connect('open-state-changed', (menu, isOpen) => {
             if (isOpen) {
@@ -450,14 +274,14 @@ export class QuickSettingsManager extends MenuGlass {
                 this._stableBaseW = undefined;
                 this._stableBaseH = undefined;
                 startFrameSync();
-                this._startAdaptiveColorSampling(true);
+                this._adaptive.start();
                 this._startButtonAlphaSampling();
                 this._startAnimation(1);
                 return;
             }
             this._applyClassStyles();
             this._applyMenuOffsets();
-            this._stopAdaptiveColorSampling();
+            this._adaptive.stop();
             this._stopButtonAlphaSampling();
             this._startAnimation(0);
         });
@@ -465,15 +289,10 @@ export class QuickSettingsManager extends MenuGlass {
             target: this.menu.actor,
             id: this.menu.actor.connect('notify::mapped', () => {
                 if (!this.menu.actor.mapped) {
-                    stopFrameSync();
+                    this._stopFrameSync();
                     this._forgetSubmenus();
-                    if (this.glass) {
-                        this.glass.hide();
-                        this.glass.opacity = 0;
-                    }
-                    if (this.animActor) {
-                        this.animActor.opacity = 0;
-                    }
+                    this._hideWhenUnmapped();
+                    this.animActor.opacity = 0;
                 }
             })
         });
@@ -503,52 +322,20 @@ export class QuickSettingsManager extends MenuGlass {
         this._regionGraceFrames = 0;
         this._glassExpand = 0;
         this._toggleBaseStrength = this._settings.get_double('quick-settings-toggle-tint-strength');
-        this._toggleCornerRadius = this._settings.get_double('quick-settings-toggle-corner-radius');
-        this._adaptiveConfig = {
-            ...AdaptiveContrastConfig,
-            enabled: this._settings.get_boolean('quick-settings-enable-adaptive-text-color'),
-            samplePerElement: this._readSamplePerElement(),
-            sampleIntervalMs: this._settings.get_int('quick-settings-sample-interval-ms'),
-            preference: sanitizeColorPreference(this._settings.get_string('quick-settings-adaptive-text-preference')),
-        };
+        this._createAdaptive();
         const glass = this._createGlass(true);
-        let menuRoot = this.menu.actor;
-        while (menuRoot.get_parent() && menuRoot.get_parent() !== Main.layoutManager.uiGroup) {
-            const p = menuRoot.get_parent();
-            if (!p)
-                break;
-            menuRoot = p;
-        }
-        this._menuRoot = menuRoot;
         if (!this._toggleGlassHost) {
             this._toggleGlassHost = new LayoutOpaqueActor();
             this._toggleGlassHost.set_name('fluid-glass-toggle-host');
         }
         this._toggleGlassHost.add_child(glass);
         this.animActor.insert_child_at_index(this._toggleGlassHost, 0);
-        if (menuRoot.get_parent() === Main.layoutManager.uiGroup)
-            Main.layoutManager.uiGroup.insert_child_below(glass.reader, menuRoot);
-        else
-            Main.layoutManager.uiGroup.add_child(glass.reader);
-        const blurRadius = this._settings.get_int('quick-settings-blur-radius');
-        const tintStrength = this._settings.get_double('quick-settings-tint-strength');
-        const brightness = this._settings.get_double('quick-settings-brightness');
-        const saturation = this._settings.get_double('quick-settings-saturation');
-        const contrast = this._settings.get_double('quick-settings-contrast');
+        stackGlassBelow(glass.reader, this.menu.actor);
         glass.setPadding(SHADER_PADDING);
-        this._tintColorArray = hexToColorArray(this._settings.get_string('quick-settings-tint-color'));
-        glass.setTintColor(...this._tintColorArray);
-        glass.setTintStrength(tintStrength);
-        glass.setCornerRadius(this._toggleCornerRadius);
-        glass.setIsDock(false);
-        glass.setBrightness(brightness);
-        glass.setSaturation(saturation);
-        glass.setContrast(contrast);
-        glass.setBlurRadius(blurRadius);
+        this._applyMaterial();
         glass.setMultiRegionMode(true);
         glass.hide();
         const startFrameSync = () => this._startFrameSync(() => this._syncToggleRegions(), 'QuickSettingsManager(toggles)', false);
-        const stopFrameSync = () => this._stopFrameSync();
         this._signals = [];
         this._animSignalId = this.menu.connect('open-state-changed', (menu, isOpen) => {
             if (isOpen) {
@@ -556,26 +343,23 @@ export class QuickSettingsManager extends MenuGlass {
                 this._forgetSubmenus();
                 this._startIntro();
                 startFrameSync();
-                this._startAdaptiveColorSampling(true);
+                this._adaptive.start();
                 this._toggleStyles.start();
                 return;
             }
             if (this._intro)
                 this._intro.running = false;
-            this._stopAdaptiveColorSampling();
+            this._adaptive.stop();
             this._toggleStyles.stop();
         });
         this._signals.push({
             target: this.menu.actor,
             id: this.menu.actor.connect('notify::mapped', () => {
                 if (!this.menu.actor.mapped) {
-                    stopFrameSync();
+                    this._stopFrameSync();
                     this._endIntro();
                     this._forgetSubmenus();
-                    if (this.glass) {
-                        this.glass.hide();
-                        this.glass.opacity = 0;
-                    }
+                    this._hideWhenUnmapped();
                 }
             })
         });
@@ -583,24 +367,6 @@ export class QuickSettingsManager extends MenuGlass {
         if (this.targetActor.mapped) {
             startFrameSync();
         }
-    }
-
-    _startFrameSync(sync, errorTag, honourFreeze) {
-        if (this._frameSignalId !== 0)
-            return;
-        startSyncLoop(this._frameSignalSlot, this._frameSlot, {
-            alive: () => !!this.glass && this.targetActor.mapped,
-            honourFreeze,
-            errorTag,
-            step: () => {
-                ensureGlassAllocated(this.glass);
-                sync();
-            },
-        });
-    }
-
-    _stopFrameSync() {
-        stopStageLoop(this._frameSignalSlot, this._frameSlot);
     }
 
     _getAccumulatedScale(actor) {
@@ -807,14 +573,13 @@ export class QuickSettingsManager extends MenuGlass {
     }
 
     _applyToggleBounds(glass, localBgX, localBgY, bgW, bgH, bgPosX, bgPosY, screenW, screenH) {
-        if (this._lastBoundsSpace === 'toggles' && this._lastBgW === bgW && this._lastBgH === bgH &&
+        if (this._lastBgW === bgW && this._lastBgH === bgH &&
             this._lastBgX === localBgX && this._lastBgY === localBgY &&
             this._lastHostX === bgPosX && this._lastHostY === bgPosY &&
             this._lastScreenW === screenW && this._lastScreenH === screenH)
             return;
         placeScreenGlass(glass, bgPosX, bgPosY, screenW, screenH, { x: localBgX, y: localBgY, w: bgW, h: bgH });
         glass.setResolution(screenW, screenH);
-        this._lastBoundsSpace = 'toggles';
         this._lastHostX = bgPosX;
         this._lastHostY = bgPosY;
         this._lastBgW = bgW;
@@ -835,56 +600,13 @@ export class QuickSettingsManager extends MenuGlass {
             this.glass.show();
         if (!this._enableAnimation)
             this.glass.opacity = this.targetActor.get_first_child()?.opacity ?? 255;
-        const { w, h, scaleX, scaleY } = this._measurePanel();
-        const [animAbsX, animAbsY] = this._resolvePanelOrigin(w);
-        let bgW = w + (this._glassExpand * 2) + (SHADER_PADDING * 2);
-        let bgH = h + (this._glassExpand * 2) + (SHADER_PADDING * 2);
-        let bgX = animAbsX - this._glassExpand - SHADER_PADDING;
-        let bgY = animAbsY - this._glassExpand - SHADER_PADDING;
-        if (!Number.isNaN(bgX) && !Number.isNaN(bgY) && w >= 1.0 && h >= 1.0) {
-            let monitor = this._getMenuMonitorGeometry();
-            let monitorX = monitor?.x ?? 0;
-            let monitorY = monitor?.y ?? 0;
-            let screenW = Math.max(1, monitor?.width ?? 1);
-            let screenH = Math.max(1, monitor?.height ?? 1);
-            this._applyPanelBounds(this.glass, bgX, bgY, bgW, bgH, monitorX, monitorY, screenW, screenH);
-            this.glass.syncSources();
-        }
+        // Without our animation, GNOME's container inside the menu scales it.
+        const container = this._enableAnimation ? this.targetActor : this.targetActor.get_first_child() ?? this.targetActor;
+        const { w, h, scaleX, scaleY } = this._measureMenu(container);
+        this._placeMenuGlass(...this._resolvePanelOrigin(w), w, h);
+        this.glass.syncSources();
         this._applyGlassScale(scaleX, scaleY);
         this._adjustSubmenuPositions();
-    }
-
-    _panelScale() {
-        let [scaleX, scaleY] = this.animActor.get_scale();
-        if (!this._enableAnimation) {
-            let gnomeAnimContainer = this.targetActor.get_first_child();
-            if (gnomeAnimContainer) {
-                scaleX *= gnomeAnimContainer.scale_x;
-                scaleY *= gnomeAnimContainer.scale_y;
-            }
-        }
-        else {
-            scaleX *= this.targetActor.get_scale()[0];
-            scaleY *= this.targetActor.get_scale()[1];
-        }
-        return [scaleX, scaleY];
-    }
-
-    _measurePanel() {
-        let [inW, inH] = getAllocatedSize(this.animActor);
-        inW = Number.isNaN(inW) || inW <= 0 ? (this._stableBaseW || 1) : inW;
-        inH = Number.isNaN(inH) || inH <= 0 ? (this._stableBaseH || 1) : inH;
-        const [scaleX, scaleY] = this._panelScale();
-        const targetW = Math.round(inW);
-        const targetH = Math.round(inH);
-        this._stableBaseW = targetW;
-        this._stableBaseH = targetH;
-        return {
-            w: Math.max(1, this._stableBaseW * scaleX),
-            h: Math.max(1, this._stableBaseH * scaleY),
-            scaleX,
-            scaleY,
-        };
     }
 
     _resolvePanelOrigin(w) {
@@ -894,26 +616,6 @@ export class QuickSettingsManager extends MenuGlass {
                 return [0, 0];
             return [(monitor.width / 2) - (w / 2), (Main.panel.height || 27) + (this._menuYoffset ?? 0)];
         });
-    }
-
-    _applyPanelBounds(glass, bgX, bgY, bgW, bgH, monitorX, monitorY, screenW, screenH) {
-        if (this._lastBoundsSpace === 'panel' && this._lastBgW === bgW && this._lastBgH === bgH &&
-            this._lastBgX === bgX && this._lastBgY === bgY &&
-            this._lastScreenW === screenW && this._lastScreenH === screenH)
-            return;
-        let localBgX = bgX - monitorX;
-        let localBgY = bgY - monitorY;
-        placeScreenGlass(glass, monitorX, monitorY, screenW, screenH, { x: localBgX, y: localBgY, w: bgW, h: bgH });
-        glass.setShadowMaxRadius(GLASS_SHADOW_MAX_RADIUS);
-        glass.setResolution(screenW, screenH);
-        glass.setGlassGeometry(localBgX, localBgY, bgW, bgH);
-        this._lastBoundsSpace = 'panel';
-        this._lastBgW = bgW;
-        this._lastBgH = bgH;
-        this._lastBgX = bgX;
-        this._lastBgY = bgY;
-        this._lastScreenW = screenW;
-        this._lastScreenH = screenH;
     }
 
     _collectAdaptivePods(actor, pods = [], inSystemItem = false) {
@@ -943,59 +645,17 @@ export class QuickSettingsManager extends MenuGlass {
         return pods;
     }
 
-    _clearAdaptiveStyles() {
-        this._adaptiveClass?.clearClasses();
-        this._clearBackdropTracking();
-        for (const [actor, originalStyle] of this._styledActors.entries()) {
-            adaptiveColorTweener.cancel(actor);
-            actor._currentTargetColor = undefined;
-            actor._currentInsensitiveState = undefined;
-            if (isActorValid(actor))
-                actor.set_style(originalStyle || null);
-        }
-        this._styledActors.clear();
-    }
-
-    _clearBackdropTracking() {
-        this._adaptiveGeneration++;
-        if (this._backdropRefreshId)
-            global.compositor.get_laters().remove(this._backdropRefreshId);
-        this._backdropRefreshId = 0;
-        for (const [actor, ids] of this._backdropSignals) {
-            if (isActorValid(actor)) {
-                for (const id of ids)
-                    actor.disconnect(id);
-            }
-        }
-        this._backdropSignals.clear();
-        this._backdropColors.clear();
-        this._sampleColors.clear();
-        this._dirtyBackdropRoots.clear();
-    }
-
-    _startAdaptiveColorSampling(skipAnimations = false) {
-        if (!this._adaptiveConfig?.enabled) {
-            this._adaptiveClass?.stop(true);
-            return;
-        }
-        this._adaptiveClass?.start(skipAnimations);
-    }
-
-    _stopAdaptiveColorSampling() {
-        this._adaptiveClass?.stop(false);
-        this._clearBackdropTracking();
-        if (this._adaptiveUnsubscribe) {
-            this._adaptiveUnsubscribe();
-            this._adaptiveUnsubscribe = null;
-        }
-        if (this._adaptiveTimerId !== 0) {
-            GLib.source_remove(this._adaptiveTimerId);
-            this._adaptiveTimerId = 0;
-        }
-        if (this._openSampleId !== 0) {
-            GLib.source_remove(this._openSampleId);
-            this._openSampleId = 0;
-        }
+    _createAdaptive() {
+        this._adaptive = new AdaptiveText({
+            settings: this._settings,
+            prefix: this._keyPrefix,
+            glasses: () => [this.glass],
+            rect: () => {
+                const body = this._menuBodyRect();
+                return body && { x: body[0], y: body[1], width: body[2], height: body[3] };
+            },
+            painters: [new ClassPainter(() => this._collectAdaptivePods(this.menu.box), 'fluid-glass-qs-light', 'fluid-glass-qs-dark')],
+        });
     }
 
     _findAllButtons(actor, foundButtons = []) {
@@ -1055,14 +715,7 @@ export class QuickSettingsManager extends MenuGlass {
         if (!button || button._isUpdatingAlpha)
             return;
         button._isUpdatingAlpha = true;
-        const foreground = this._styledActors.has(button) ? (button.get_style() || '').split(';')
-            .filter(rule => /^\s*(color|-st-icon-foreground-color)\s*:/.test(rule)).join(';') : '';
         this._applyButtonAlpha(button, targetAlpha);
-        if (foreground) {
-            const base = (button.get_style() || '').split(';')
-                .filter(rule => !/^\s*(color|-st-icon-foreground-color)\s*:/.test(rule)).join(';');
-            button.set_style(`${base};${foreground};`);
-        }
         button._isUpdatingAlpha = false;
     }
 
@@ -1076,8 +729,7 @@ export class QuickSettingsManager extends MenuGlass {
         for (let button of buttons) {
             if (!this._styledButtons.has(button)) {
                 if (button instanceof St.Widget) {
-                    let origStyle = this._styledActors.get(button) ?? button.get_style();
-                    this._styledButtons.set(button, origStyle || '');
+                    this._styledButtons.set(button, button.get_style() || '');
                 }
                 const updateHandler = () => {
                     if (!this.menu?.isOpen)
@@ -1147,41 +799,6 @@ export class QuickSettingsManager extends MenuGlass {
                 button.disconnect(id);
         }
         this._buttonSignalIds.clear();
-    }
-
-    _startAnimation(targetValue) {
-        if (this._tickId !== 0) {
-            removeFrameTicker(this._tickId);
-            this._tickId = 0;
-        }
-        if (!this._enableAnimation || !motionAllowed()) {
-            showMenuAtRest(this.glass, this.animActor);
-            return;
-        }
-        if (this.animActor) {
-            this.animActor.remove_all_transitions();
-            this.animActor.set_pivot_point(0.5, 0);
-        }
-        if (this.glass)
-            this.glass.remove_all_transitions();
-        this._springScale.target = targetValue;
-        if (this._tickId === 0) {
-            let lastTime = GLib.get_monotonic_time();
-            this._tickId = addFrameTicker(() => {
-                if (!this.glass || !this.targetActor) {
-                    this._tickId = 0;
-                    return GLib.SOURCE_REMOVE;
-                }
-                let currentTime = GLib.get_monotonic_time();
-                let elapsedMs = (currentTime - lastTime) / 1000;
-                lastTime = currentTime;
-                const frame = stepMenuSpring(this._springScale, elapsedMs);
-                if (frame.stopped)
-                    this._tickId = 0;
-                applyMenuFrame(frame, this.animActor, this.glass, this.menu.actor, () => this._syncGeometry());
-                return frame.stopped ? GLib.SOURCE_REMOVE : GLib.SOURCE_CONTINUE;
-            }, normalizeAnimationIntervalMs(this._animationInterval));
-        }
     }
 
     _adjustSubmenuPositions() {
@@ -1263,21 +880,16 @@ export class QuickSettingsManager extends MenuGlass {
         if (!this._isEffectActive)
             return;
         this._isEffectActive = false;
-        this._stopAdaptiveColorSampling();
-        this._clearAdaptiveStyles();
+        this._adaptive?.destroy();
+        this._adaptive = null;
         this._clearButtonStyles();
         this._clearSubmenuFix();
         this._endIntro();
         this._toggleStyles.clear();
         this._disconnectEffectSignals();
-        this._restoreMenuActors();
-        const glass = this.glass;
-        this.glass = null;
-        if (glass) {
-            glass.cleanup();
-            if (isActorValid(glass))
-                glass.destroy();
-        }
+        if (!this._actorDestroyed)
+            this._resetMenuActors();
+        this._destroyGlass();
         if (this._toggleGlassHost) {
             if (isActorValid(this._toggleGlassHost))
                 this._toggleGlassHost.destroy();
@@ -1288,7 +900,6 @@ export class QuickSettingsManager extends MenuGlass {
         this._lastScreenW = undefined;
         this._lastScreenH = undefined;
         this._lastBgW = undefined;
-        this._lastBoundsSpace = undefined;
         this._lastBgH = undefined;
         this._lastBgX = undefined;
         this._lastBgY = undefined;
@@ -1304,38 +915,12 @@ export class QuickSettingsManager extends MenuGlass {
             this._animSignalId = 0;
         }
         this._openedFrom = null;
-        if (this._tickId !== 0) {
-            removeFrameTicker(this._tickId);
-            this._tickId = 0;
-        }
+        this._stopAnimation();
         this._stopFrameSync();
-    }
-
-    _restoreMenuActors() {
-        this.targetActor.remove_style_class_name('fluid-glass-transparent');
-        if (this.animActor) {
-            this.animActor.remove_style_class_name('fluid-glass-transparent');
-            this.animActor.translation_x = 0;
-            this.animActor.translation_y = 0;
-            this.animActor.set_scale(1.0, 1.0);
-            this.animActor.opacity = 255;
-        }
-        this.targetActor.translation_y = 0;
-        this.targetActor.translation_x = 0;
-        this.targetActor.set_scale(1.0, 1.0);
-        this.targetActor.opacity = 255;
-        if (this.menu.actor) {
-            this.menu.actor.opacity = 255;
-            this.menu.actor.translation_x = 0;
-            this.menu.actor.translation_y = 0;
-            if (this.menu.isOpen)
-                this.menu.close(MENU_NO_ANIMATION);
-        }
     }
 
     cleanup() {
         this._stopFrameSync();
-        this._adaptiveClass?.destroy();
         for (let sigId of this._settingsSignals)
             this._settings.disconnect(sigId);
         this._settingsSignals = [];

@@ -150,7 +150,6 @@ export const WindowMethods = {
     },
 
     _onScrollEvent(obj, evt) {
-        this._lastScrollEvent = evt;
         let target = this._nearestIcon;
         if (target) {
             if (this._scrollCounter < -2 || this._scrollCounter > 2)
@@ -174,7 +173,6 @@ export const WindowMethods = {
         (MAX_SCROLL_RESOLUTION * this.extension.scroll_sensitivity || 0);
 
             if (icon._appwell && icon._appwell.app) {
-                this._lastScrollObject = icon;
                 let direction = evt.get_scroll_direction();
                 switch (direction) {
                     case Clutter.ScrollDirection.UP:

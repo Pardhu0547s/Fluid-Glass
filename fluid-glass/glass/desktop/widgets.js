@@ -11,17 +11,17 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { formatTime } from 'resource:///org/gnome/shell/misc/dateUtils.js';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
-import { hexToColorArray, addFrameTicker, removeFrameTicker } from '../animation.js';
-import { AdaptiveTextColor, sanitizeColorPreference } from '../contrastSampler.js';
+import { addFrameTicker, removeFrameTicker } from '../animation.js';
+import { AdaptiveText, TextPainter } from '../adaptiveText.js';
 import { verticalBoxParams } from '../shellVersion.js';
 import { ContentLens } from '../rendering/pipelines.js';
 import { SHADER_PADDING } from '../actors.js';
 import { MPRIS_PREFIX, MPRIS_PATH, PLAYER_IFACE } from '../../core/dbusNames.js';
 import { PROJECT_URL, USER_AGENT } from '../../core/identity.js';
 import { reportError } from '../../core/log.js';
+import { applyMaterial } from '../material.js';
 const SHADOW_MARGIN = 40;
 const CLICK_SLOP = 6;
-export const PREFERRED_MIN_CONTRAST = 3;
 export const CARD_WIDTH = 300;
 
 export function connectClicks(actor, onClick, onMenu) {
@@ -72,20 +72,20 @@ export class GlassCard {
             outline: 'desktop-widget', underWindows: true,
         });
         this.glass.setPadding(SHADER_PADDING);
-        this.glass.setIsDock(false);
         this.glass.setShadowMaxRadius(SHADOW_MARGIN - 8);
         this.actor.add_child(this.glass);
         this.box = new St.BoxLayout({ style_class: 'fluid-glass-desktop-card', width, ...verticalBoxParams() });
         this.actor.add_child(this.box);
         connectClicks(this.actor, () => this.activate(), (x, y) => env.menu(this, x, y));
-        this._text = new AdaptiveTextColor(() => [this.box], () => [this.glass], env.logger, `desktop ${id}`);
+        this._text = new AdaptiveText({
+            settings: env.settings, prefix: 'desktop-widget', glasses: () => [this.glass],
+            painters: [new TextPainter(() => [this.box])],
+        });
         const watch = (key, fn) => this._settingsIds.push(env.settings.connect(`changed::${key}`, fn));
         for (const key of ['tint-color', 'tint-strength', 'blur-radius', 'corner-radius', 'brightness', 'contrast', 'saturation'])
             watch(`desktop-widget-${key}`, () => this._applyMaterial());
-        for (const key of ['enable-adaptive-text-color', 'sample-interval-ms', 'adaptive-text-preference'])
-            watch(`desktop-widget-${key}`, () => this._syncText());
         this._applyMaterial();
-        this._syncText();
+        this._text.start();
     }
 
     activate() {
@@ -104,24 +104,8 @@ export class GlassCard {
 
     _applyMaterial() {
         const s = this.env.settings;
-        const g = this.glass;
-        g.setTintColor(...hexToColorArray(s.get_string('desktop-widget-tint-color')));
-        g.setTintStrength(s.get_double('desktop-widget-tint-strength'));
-        g.setBlurRadius(s.get_int('desktop-widget-blur-radius'));
-        g.setCornerRadius(s.get_double('desktop-widget-corner-radius'));
-        g.setBrightness(s.get_double('desktop-widget-brightness'));
-        g.setContrast(s.get_double('desktop-widget-contrast'));
-        g.setSaturation(s.get_double('desktop-widget-saturation'));
+        applyMaterial(this.glass, s, 'desktop-widget');
         this.box.set_style(`border-radius: ${s.get_double('desktop-widget-corner-radius')}px;`);
-    }
-
-    _syncText() {
-        const s = this.env.settings;
-        if (!s.get_boolean('desktop-widget-enable-adaptive-text-color')) {
-            this._text.clear();
-            return;
-        }
-        this._text.start(s.get_int('desktop-widget-sample-interval-ms'), sanitizeColorPreference(s.get_string('desktop-widget-adaptive-text-preference')), PREFERRED_MIN_CONTRAST);
     }
 
     contentChanged() {
@@ -155,8 +139,9 @@ export class GlassCard {
             this.glass.setResolution(w + m * 2, h + m * 2);
             this.glass.setGlassGeometry(m - p, m - p, w + p * 2, h + p * 2);
             this.actor.set_size(w, h);
-            this._text.invalidate();
         }
+        if (changed)
+            this._text.invalidate();
         if (shown && this.actor.mapped) {
             ensureGlassAllocated(this.glass);
             this.glass.syncSources();
@@ -168,7 +153,7 @@ export class GlassCard {
         for (const id of this._settingsIds)
             this.env.settings.disconnect(id);
         this._settingsIds = [];
-        this._text.clear();
+        this._text.destroy();
         this.glass.cleanup();
         if (isActorValid(this.actor))
             this.actor.destroy();
@@ -849,7 +834,7 @@ let Gst = null;
 try {
     Gst = (await import('gi://Gst?version=1.0')).default;
 } catch (e) {
-    reportError('glass/desktop/widgets.js:848', e);
+    reportError('glass/desktop/widgets.js destroy', e);
 }
 const RATE = 48000;
 const BANDS = 256;

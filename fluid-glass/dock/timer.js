@@ -180,6 +180,8 @@ export const Timer = class {
         return this.subscribe(obj);
     }
 
+    // Runs `func` once after `delay`. Passing back the object this returned
+    // starts the wait over, which debounces it.
     runOnce(func, delay, name) {
         if (typeof func === 'object') {
             func._time = 0;
@@ -188,28 +190,6 @@ export const Timer = class {
         let obj = {
             _name: name,
             _type: 'once',
-            _time: 0,
-            _delay: delay,
-            _func: func,
-            onUpdate: (s, dt) => {
-                s._time += dt;
-                if (s._time >= s._delay) {
-                    s._func(s);
-                    this.unsubscribe(s);
-                }
-            },
-        };
-        return this.subscribe(obj);
-    }
-
-    runDebounced(func, delay, name) {
-        if (typeof func === 'object') {
-            func._time = 0;
-            return this.subscribe(func);
-        }
-        let obj = {
-            _name: name,
-            _type: 'debounced',
             _time: 0,
             _delay: delay,
             _func: func,

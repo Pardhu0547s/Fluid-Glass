@@ -11,7 +11,7 @@ function _stopClient(simple) {
     try {
         simple?.get_client()?.call_stop(null, null);
     } catch (e) {
-        reportError('topbar/services/geolocation.js:10', e);
+        reportError('topbar/services/geolocation.js _stopClient', e);
     }
 }
 
@@ -97,7 +97,7 @@ export const GeoLocator = GObject.registerClass({
                 try {
                     simple.get_client().distance_threshold = DISTANCE_THRESHOLD_M;
                 } catch (e) {
-                    reportError('topbar/services/geolocation.js:95', e);
+                    reportError('topbar/services/geolocation.js start', e);
                 }
                 this._simpleId = simple.connect('notify::location', () => this._sync());
                 this._sync();

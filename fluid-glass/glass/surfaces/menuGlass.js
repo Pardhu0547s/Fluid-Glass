@@ -1,10 +1,13 @@
-// Shared by the glass behind top-bar menus (uiManager.js) and behind Quick
+// Shared by the glass behind top-bar menus (menuManager.js) and behind Quick
 // Settings (quickSettingsManager.js): settings keys, where the glass sits on
-// screen and its scale while opening.
+// screen and the opening animation.
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import { getAllocatedSize, resolveMonitorGeometry, placeScreenGlass, applyGlassScale, GLASS_SHADOW_MAX_RADIUS } from '../actors.js';
-export { SHADER_PADDING } from '../actors.js';
+import { applyGlassScale, ensureGlassAllocated, getAllocatedSize, isActorValid, placeScreenGlass, resolveMonitorGeometry, GLASS_SHADOW_MAX_RADIUS, SHADER_PADDING } from '../actors.js';
+import { addFrameTicker, applyMenuFrame, motionAllowed, normalizeAnimationIntervalMs, removeFrameTicker, showMenuAtRest, startSyncLoop, stepMenuSpring, stopStageLoop } from '../animation.js';
+import { MENU_NO_ANIMATION } from '../shellVersion.js';
+export { SHADER_PADDING };
 
 // How many frames to wait for a menu to appear before showing it at rest.
 export const INTRO_WAIT_FRAMES = 30;
@@ -97,4 +100,132 @@ export class MenuGlass {
         this._lastScreenH = screenH;
     }
 
+    _connectSetting(key, callback) {
+        this._settingsSignals.push(this._settings.connect(`changed::${key}`, callback));
+    }
+
+    // Reads the opening spring from the settings and follows them.
+    _bindSpring() {
+        const read = () => {
+            const [stiffness, damping, mass] = ['stiffness', 'damping', 'mass']
+                .map(name => this._settings.get_double(this._key(`spring-${name}`)));
+            this._springScale.updateParams(stiffness, damping, mass);
+        };
+        for (const name of ['stiffness', 'damping', 'mass'])
+            this._connectSetting(this._key(`spring-${name}`), read);
+        read();
+        const interval = this._key('animation-interval-ms');
+        const readInterval = () => { this._animationInterval = this._settings.get_int(interval); };
+        this._connectSetting(interval, readInterval);
+        readInterval();
+    }
+
+    // Springs the menu and its glass to open (1) or closed (0).
+    _startAnimation(targetValue) {
+        this._stopAnimation();
+        if (!this._enableAnimation || !motionAllowed()) {
+            showMenuAtRest(this.glass, this.animActor);
+            return;
+        }
+        this.animActor.remove_all_transitions();
+        this.animActor.set_pivot_point(0.5, 0);
+        this.glass?.remove_all_transitions();
+        this._springScale.target = targetValue;
+        let last = GLib.get_monotonic_time();
+        this._tickId = addFrameTicker(() => {
+            if (!this.glass || !this.targetActor) {
+                this._tickId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            const now = GLib.get_monotonic_time();
+            const frame = stepMenuSpring(this._springScale, (now - last) / 1000);
+            last = now;
+            if (frame.stopped)
+                this._tickId = 0;
+            applyMenuFrame(frame, this.animActor, this.glass, this.menu.actor, () => this._syncGeometry());
+            return frame.stopped ? GLib.SOURCE_REMOVE : GLib.SOURCE_CONTINUE;
+        }, normalizeAnimationIntervalMs(this._animationInterval));
+    }
+
+    _stopAnimation() {
+        if (this._tickId)
+            removeFrameTicker(this._tickId);
+        this._tickId = 0;
+    }
+
+    _startFrameSync(sync, errorTag, honourFreeze) {
+        if (this._frameSignalId !== 0)
+            return;
+        startSyncLoop(this._frameSignalSlot, this._frameSlot, {
+            alive: () => !!this.glass && this.targetActor.mapped,
+            honourFreeze,
+            errorTag,
+            step: () => {
+                ensureGlassAllocated(this.glass);
+                sync();
+            },
+        });
+    }
+
+    _stopFrameSync() {
+        stopStageLoop(this._frameSignalSlot, this._frameSlot);
+    }
+
+    // The size of the menu box as it shows, scaled by its own animation and by
+    // the container around it.
+    _measureMenu(container = this.targetActor) {
+        let [width, height] = getAllocatedSize(this.animActor);
+        width = width > 0 ? width : (this._stableBaseW || 1);
+        height = height > 0 ? height : (this._stableBaseH || 1);
+        this._stableBaseW = Math.round(width);
+        this._stableBaseH = Math.round(height);
+        const [outerX, outerY] = container.get_scale(), [innerX, innerY] = this.animActor.get_scale();
+        const scaleX = innerX * outerX, scaleY = innerY * outerY;
+        return {
+            w: Math.max(1, this._stableBaseW * scaleX),
+            h: Math.max(1, this._stableBaseH * scaleY),
+            scaleX,
+            scaleY,
+        };
+    }
+
+    // Puts the glass behind a menu box of w x h at x, y. Returns the monitor.
+    _placeMenuGlass(x, y, w, h) {
+        const pad = this._glassExpand + SHADER_PADDING;
+        const monitor = this._getMenuMonitorGeometry();
+        const monitorX = monitor?.x ?? 0, monitorY = monitor?.y ?? 0;
+        if (Number.isFinite(x) && Number.isFinite(y))
+            this._applyGlassBounds(this.glass, x - pad, y - pad, w + pad * 2, h + pad * 2, monitorX, monitorY,
+                Math.max(1, monitor?.width ?? 1), Math.max(1, monitor?.height ?? 1));
+        return { monitorX, monitorY };
+    }
+
+    _hideWhenUnmapped() {
+        this.glass?.hide();
+        if (this.glass)
+            this.glass.opacity = 0;
+    }
+
+    // Undoes what the animation and the offsets did to the menu's actors.
+    _resetMenuActors() {
+        const { targetActor, animActor, menu } = this;
+        for (const actor of [targetActor, animActor]) {
+            actor.remove_style_class_name('fluid-glass-transparent');
+            actor.set_translation(0, 0, 0);
+            actor.set_scale(1.0, 1.0);
+            actor.opacity = 255;
+        }
+        if (menu.isOpen)
+            menu.close(MENU_NO_ANIMATION);
+    }
+
+    _destroyGlass() {
+        const glass = this.glass;
+        this.glass = null;
+        if (!glass)
+            return;
+        glass.cleanup();
+        if (isActorValid(glass))
+            glass.destroy();
+    }
 }

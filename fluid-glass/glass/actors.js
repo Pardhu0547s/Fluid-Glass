@@ -203,3 +203,17 @@ export const LayoutOpaqueActor = safeRegisterClass(class LayoutOpaqueActor exten
 
 // Room around every glass surface for its shadow and rim (px).
 export const SHADER_PADDING = 20;
+
+// Puts `glass` right below `actor` on the stage and returns the actor's
+// ancestor (or itself) that sits in GNOME's UI group.
+export function stackGlassBelow(glass, actor) {
+    const uiGroup = Main.layoutManager.uiGroup;
+    let root = actor;
+    while (root.get_parent() && root.get_parent() !== uiGroup)
+        root = root.get_parent();
+    if (root.get_parent() === uiGroup)
+        uiGroup.insert_child_below(glass, root);
+    else
+        uiGroup.add_child(glass);
+    return root;
+}

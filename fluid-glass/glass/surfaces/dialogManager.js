@@ -10,7 +10,7 @@ import * as DateMenu from 'resource:///org/gnome/shell/ui/dateMenu.js';
 import * as UnlockDialog from 'resource:///org/gnome/shell/ui/unlockDialog.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {attachGlass, attachMultiRegionGlass} from '../glassEffect.js';
-import {AdaptiveClassContrast} from '../contrastSampler.js';
+import {AdaptiveText, ClassPainter, restingRect} from '../adaptiveText.js';
 import {isActorValid} from '../actors.js';
 import {springIn} from '../animation.js';
 import { reportError } from '../../core/log.js';
@@ -315,27 +315,20 @@ export class DialogManager {
 
         const opts = this._makeRestackOptions(dialog, modalActor, 'dialogManager');
         const handle = attachGlass(dialog, opts);
-        const adaptiveClasses = ['fluid-glass-modal-light', 'fluid-glass-modal-dark'];
-        const adaptive = this._createAdaptiveContrast(
-            'modalDialog',
-            dialog,
-            handle,
-            adaptiveClasses[0],
-            adaptiveClasses[1]
-        );
+        const adaptive = this._createAdaptive(dialog, handle, 'fluid-glass-modal');
         const destroyIds = [
             [dialog, dialog.connect('destroy', () => this._detachActor(dialog))],
             [dialog, dialog.connect('notify::mapped', () => {
                 if (dialog.mapped) {
-                    adaptive.start(true);
+                    adaptive.start();
                     this._popIn(dialog);
                 } else {
-                    adaptive.stop(false);
+                    adaptive.stop();
                 }
             })],
         ];
         if (dialog.mapped) {
-            adaptive.start(true);
+            adaptive.start();
             this._popIn(dialog);
         }
         if (modalActor !== dialog) {
@@ -347,7 +340,6 @@ export class DialogManager {
         this._handles.set(dialog, {
             handle,
             adaptive,
-            adaptiveClasses,
             destroyIds,
             styleClass: 'fluid-glass-modal-dialog',
             lightbox,
@@ -454,30 +446,13 @@ export class DialogManager {
         });
     }
 
-    _createAdaptiveContrast(label, targetActor, handle, lightClass, darkClass) {
-        return new AdaptiveClassContrast({
-            label,
-            logger: this._logger,
-            perElement: false,
-            intervalMs: 280,
-            lightClass,
-            darkClass,
-            getTargets: () => (targetActor && isActorValid(targetActor) ? [targetActor] : []),
-            getGlasses: () => (handle.glass && isActorValid(handle.glass) ? [handle.glass] : []),
-            getEnabled: () => {
-                try {
-                    return this._settings?.get_boolean('menu-enable-adaptive-text-color') ?? true;
-                } catch (_e) {
-                    return true;
-                }
-            },
-            getPreference: () => {
-                try {
-                    return this._settings?.get_string('menu-adaptive-text-preference') ?? 'auto';
-                } catch (_e) {
-                    return 'auto';
-                }
-            },
+    _createAdaptive(actor, handle, className) {
+        return new AdaptiveText({
+            settings: this._settings,
+            prefix: 'menu',
+            glasses: () => [handle.glass],
+            rect: () => restingRect(actor),
+            painters: [new ClassPainter(() => [actor], `${className}-light`, `${className}-dark`)],
         });
     }
 
@@ -495,24 +470,17 @@ export class DialogManager {
 
         const opts = this._makeRestackOptions(menu.box, menu.actor, 'uiPopupGlass');
         const handle = attachGlass(menu.box, opts);
-        const adaptiveClasses = ['fluid-glass-ui-popup-light', 'fluid-glass-ui-popup-dark'];
-        const adaptive = this._createAdaptiveContrast(
-            'uiPopup',
-            menu.box,
-            handle,
-            adaptiveClasses[0],
-            adaptiveClasses[1]
-        );
+        const adaptive = this._createAdaptive(menu.box, handle, 'fluid-glass-ui-popup');
         const openId = menu.connect?.('open-state-changed', (_m, isOpen) => {
             if (isOpen) {
-                adaptive.start(true);
+                adaptive.start();
                 this._popIn(menu.box, ...this._menuPivot(menu));
             } else {
-                adaptive.stop(false);
+                adaptive.stop();
             }
         });
         if (menu.isOpen || (menu.actor.visible && menu.actor.mapped)) {
-            adaptive.start(true);
+            adaptive.start();
             // Menus that GNOME opens in the same moment it creates them (the
             // window menu) are already open when this runs.
             this._popIn(menu.box, ...this._menuPivot(menu));
@@ -523,7 +491,7 @@ export class DialogManager {
         ];
         if (openId)
             destroyIds.push([menu, openId]);
-        this._uiPopups.set(menu, {handle, adaptive, adaptiveClasses, destroyIds, styledActors, popActor: menu.box});
+        this._uiPopups.set(menu, {handle, adaptive, destroyIds, styledActors, popActor: menu.box});
     }
 
     _attachUiSurface(surfaceActor, rootActor) {
@@ -538,27 +506,20 @@ export class DialogManager {
         this._addTempClasses(styledActors, surfaceActor, ['fluid-glass-transparent', 'fluid-glass-ui-surface']);
         const opts = this._makeRestackOptions(surfaceActor, rootActor, 'uiSurfaceGlass');
         const handle = attachGlass(surfaceActor, opts);
-        const adaptiveClasses = ['fluid-glass-ui-surface-light', 'fluid-glass-ui-surface-dark'];
-        const adaptive = this._createAdaptiveContrast(
-            'uiSurface',
-            surfaceActor,
-            handle,
-            adaptiveClasses[0],
-            adaptiveClasses[1]
-        );
+        const adaptive = this._createAdaptive(surfaceActor, handle, 'fluid-glass-ui-surface');
         const destroyIds = [
             [surfaceActor, surfaceActor.connect('destroy', () => this._detachStyledEntry(this._uiSurfaces, surfaceActor))],
             [surfaceActor, surfaceActor.connect('notify::mapped', () => {
                 if (surfaceActor.mapped) {
-                    adaptive.start(true);
+                    adaptive.start();
                     this._popIn(surfaceActor);
                 } else {
-                    adaptive.stop(false);
+                    adaptive.stop();
                 }
             })],
         ];
         if (surfaceActor.mapped) {
-            adaptive.start(true);
+            adaptive.start();
             this._popIn(surfaceActor);
         }
         if (rootActor !== surfaceActor) {
@@ -567,7 +528,7 @@ export class DialogManager {
                 rootActor.connect('destroy', () => this._detachStyledEntry(this._uiSurfaces, surfaceActor)),
             ]);
         }
-        this._uiSurfaces.set(surfaceActor, {handle, adaptive, adaptiveClasses, destroyIds, styledActors, popActor: surfaceActor});
+        this._uiSurfaces.set(surfaceActor, {handle, adaptive, destroyIds, styledActors, popActor: surfaceActor});
     }
 
     _detachStyledEntry(map, key) {
@@ -591,13 +552,9 @@ export class DialogManager {
                     try { actor.remove_style_class_name?.(cls); } catch (_e) {
                         // Expected: the object may already be gone.
                     }
-                for (const cls of (entry.adaptiveClasses ?? []))
-                    try { actor.remove_style_class_name?.(cls); } catch (_e) {
-                        // Expected: the object may already be gone.
-                    }
             }
         }
-        entry.adaptive?.destroy();
+        entry.adaptive.destroy();
         entry.handle?.destroy();
     }
 
@@ -788,7 +745,7 @@ export class DialogManager {
         }
         if (entry.radial && entry.prevRadialEnabled !== null) {
             try { entry.radial.enabled = entry.prevRadialEnabled; } catch (e) {
-                reportError('glass/surfaces/dialogManager.js:775', e);
+                reportError('glass/surfaces/dialogManager.js _detachActor', e);
             }
         }
         if (entry.lightboxAddedClass && entry.lightbox && isActorValid(entry.lightbox)) {
@@ -801,13 +758,7 @@ export class DialogManager {
                 // Expected: the object may already be gone.
             }
         }
-        for (const cls of (entry.adaptiveClasses ?? [])) {
-            if (isActorValid(actor))
-                try { actor.remove_style_class_name?.(cls); } catch (_e) {
-                    // Expected: the object may already be gone.
-                }
-        }
-        entry.adaptive?.destroy();
+        entry.adaptive.destroy();
         entry.handle?.destroy();
     }
 
@@ -885,7 +836,7 @@ export class DialogManager {
                 try {
                     folderModal.background_color = clearBg;
                 } catch (e) {
-                    reportError('glass/surfaces/dialogManager.js:862', e);
+                    reportError('glass/surfaces/dialogManager.js _attachFolderDialog', e);
                 }
                 syncingBg = false;
             }
@@ -924,14 +875,7 @@ export class DialogManager {
         if (overviewGroup && isActorValid(shade) && handle.glass?.get_parent?.() === overviewGroup)
             overviewGroup.set_child_below_sibling(shade, handle.glass);
 
-        const adaptiveClasses = ['fluid-glass-folder-light', 'fluid-glass-folder-dark'];
-        const adaptive = this._createAdaptiveContrast(
-            'appFolderDialog',
-            viewBox,
-            handle,
-            adaptiveClasses[0],
-            adaptiveClasses[1]
-        );
+        const adaptive = this._createAdaptive(viewBox, handle, 'fluid-glass-folder');
 
         const destroyIds = [
             [folderModal, folderModal.connect('notify::background-color', syncShadeFromModal)],
@@ -942,9 +886,9 @@ export class DialogManager {
             })],
             [viewBox, viewBox.connect('notify::mapped', () => {
                 if (viewBox.mapped)
-                    adaptive.start(true);
+                    adaptive.start();
                 else
-                    adaptive.stop(false);
+                    adaptive.stop();
             })],
             [folderModal, folderModal.connect('destroy', () => this._detachFolderDialog(folderModal))],
             [viewBox, viewBox.connect('destroy', () => this._detachFolderDialog(folderModal))],
@@ -956,13 +900,12 @@ export class DialogManager {
             ]);
         }
         if (viewBox.mapped)
-            adaptive.start(true);
+            adaptive.start();
 
         this._folderDialogs.set(folderModal, {
             viewBox,
             handle,
             adaptive,
-            adaptiveClasses,
             styledActors,
             shade,
             getLastShadeAlpha: () => lastShadeAlpha,
@@ -988,10 +931,6 @@ export class DialogManager {
                     try { actor.remove_style_class_name?.(cls); } catch (_e) {
                         // Expected: the object may already be gone.
                     }
-                for (const cls of (entry.adaptiveClasses ?? []))
-                    try { actor.remove_style_class_name?.(cls); } catch (_e) {
-                        // Expected: the object may already be gone.
-                    }
             }
         }
         if (isActorValid(folderModal) && folderModal.visible) {
@@ -1000,7 +939,7 @@ export class DialogManager {
                 const alpha = entry.getLastShadeAlpha?.() || 204;
                 folderModal.background_color = new ColorCtor({red: 0, green: 0, blue: 0, alpha});
             } catch (e) {
-                reportError('glass/surfaces/dialogManager.js:967', e);
+                reportError('glass/surfaces/dialogManager.js _detachFolderDialog', e);
             }
         }
         if (entry.shade && isActorValid(entry.shade)) {
@@ -1008,7 +947,7 @@ export class DialogManager {
                 // Expected: the object may already be gone.
             }
         }
-        entry.adaptive?.destroy();
+        entry.adaptive.destroy();
         entry.handle?.destroy();
     }
 

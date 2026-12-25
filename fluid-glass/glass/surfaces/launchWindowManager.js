@@ -13,7 +13,7 @@ import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extensi
 
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
-import { startSyncLoop, stopStageLoop, RectTween, Spring, stepMenuSpring, springIn, motionAllowed } from '../animation.js';
+import { startSyncLoop, stopStageLoop, RectTween, springIn } from '../animation.js';
 import { verticalBoxParams } from '../shellVersion.js';
 import { APP_FOLDERS_SCHEMA } from './launchWindow/appFolders.js';
 import { GridMethods } from './launchWindow/grid.js';
@@ -21,6 +21,7 @@ import { FoldersMethods } from './launchWindow/folders.js';
 import { DragDropMethods } from './launchWindow/dragDrop.js';
 import { MenusMethods } from './launchWindow/menus.js';
 import { SHADER_PADDING } from '../actors.js';
+import { OpeningSpring } from './openingSpring.js';
 
 const SHADOW_MARGIN = 60;
 const CORNER_RADIUS = 28.0;
@@ -38,7 +39,6 @@ export class LaunchWindow {
         this._glass = null;
         this._panel = null;
         this._entry = null;
-        this._clearBtn = null;
         this._moreBtn = null;
         this._chipsWrap = null;
         this._chipsRow = null;
@@ -81,11 +81,9 @@ export class LaunchWindow {
         this._tiles = [];
         this._selectedIndex = -1;
         this._cols = 7;
-        this._rows = 4;
         this._currentPage = 0;
         this._nPages = 1;
         this._pageScroll = null;
-        this._pageDotsBox = null;
         this._pageDots = [];
         this._scrollView = null;
         this._scrollCooldownId = 0;
@@ -452,7 +450,6 @@ export class LaunchWindow {
             outline: 'launcher',
         });
         glass.setPadding(SHADER_PADDING);
-        glass.setIsDock(false);
         glass.setShadowMaxRadius(SHADOW_MARGIN - 10);
 
         root.add_child(glass);
@@ -504,7 +501,6 @@ export class LaunchWindow {
             outline: 'launcher',
         });
         floatGlass.setPadding(SHADER_PADDING);
-        floatGlass.setIsDock(false);
         floatGlass.setShadowMaxRadius(SHADOW_MARGIN - 10);
         floatGlass.hide();
         root.insert_child_below(floatGlass, popupLayer);
@@ -689,7 +685,6 @@ export class LaunchWindow {
         }));
 
         this._entry = entry;
-        this._clearBtn = clearBtn;
         this._moreBtn = moreBtn;
     }
 
@@ -769,29 +764,16 @@ export class LaunchWindow {
         const now = GLib.get_monotonic_time();
 
         if (!this._shapeStarted) {
-            // Opens with the same spring as the menus and the Control Center:
-            // the window and its glass grow together from the centre.
             this._shapeStarted = true;
             this._shape.start(rest, rest, now);
-            panel.set_pivot_point(0.5, 0.5);
-            if (motionAllowed()) {
-                const spring = new Spring(120, 22, 1.0);
-                spring.target = 1;
-                this._pop = {spring, last: now};
-            }
+            this._opening = new OpeningSpring(panel, now);
         } else {
             this._shape.setTarget(rest, now);
         }
 
         let x, y, gw, gh;
-        if (this._pop) {
-            const frame = stepMenuSpring(this._pop.spring, (now - this._pop.last) / 1000);
-            this._pop.last = now;
-            const k = frame.stopped ? 1 : frame.scale;
-            panel.set_scale(k, k);
-            [x, y, gw, gh] = [rest[0] + w * (1 - k) / 2, rest[1] + h * (1 - k) / 2, w * k, h * k];
-            if (frame.stopped)
-                this._pop = null;
+        if (this._opening.running) {
+            [x, y, gw, gh] = this._opening.step(rest, now);
         } else {
             [x, y, gw, gh] = this._shape.rect(now);
         }
@@ -846,7 +828,7 @@ export class LaunchWindow {
 
     _keepTicking() {
         const ticker = this._ticker;
-        const left = this._pop ? TICK_MS : this._shape.remaining(GLib.get_monotonic_time());
+        const left = this._opening?.running ? TICK_MS : this._shape.remaining(GLib.get_monotonic_time());
         if (!ticker || ticker.is_playing() || left <= 0)
             return;
         ticker.set_duration(Math.ceil(left) + TICK_MS);
@@ -928,7 +910,7 @@ export class LaunchWindow {
         const floatGlass = this._floatGlass;
         this._stopFloatSpring?.();
         this._stopFloatSpring = null;
-        this._pop = null;
+        this._opening = null;
         this._floatGlass = null;
         this._clearUi();
         this._tiles = [];

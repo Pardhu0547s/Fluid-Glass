@@ -6,18 +6,20 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {sanitizeFontFamily, sanitizeFontWeight} from './cssValues.js';
 import {resolveAccentColor} from '../core/distroColors.js';
-import {
-    captureBackdropStripSamples,
-    decideUseDarkText,
-    isHighContrast,
-    subscribeContrastEvents,
-} from '../glass/contrastSampler.js';
-import { log, reportError } from '../core/log.js';
+import {isHighContrast} from '../glass/appearance.js';
+import {readStage} from '../glass/backdropSampling.js';
+import {backingOpacity, meanLuminance, wantsDarkText} from '../glass/luminance.js';
+import {subscribeSceneEvents} from '../glass/sceneEvents.js';
+import {log} from '../core/log.js';
 
 const FILE_NAME = 'fluid-glass-dynamic.css';
 const OVERVIEW_CLASS = 'fluid-glass-overview-transparent';
 const SECTION_DARK_CLASS = 'fluid-glass-bar-dark';
 const SECTION_LIGHT_CLASS = 'fluid-glass-bar-light';
+// Longest side of the picture of what is behind the bar, in pixels.
+const BAR_READ_EDGE = 640;
+// A backing fainter than this is not worth drawing.
+const MIN_BACKING = 0.06;
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
@@ -34,15 +36,12 @@ export class ThemeManager {
         this._desktop = null;
         this._desktopId = 0;
         this._desktopAccentId = 0;
-        this._background = null;
-        this._backgroundId = 0;
-        this._fullscreenId = 0;
-        this._monitorsId = 0;
         this._contrastId = 0;
         this._contrastSerial = 0;
         this._autoTextIsDark = null;
+        this._backing = 0;
         this._sectionDark = {left: null, center: null, right: null};
-        this._unsubscribeContrast = null;
+        this._unsubscribeScene = null;
         this._themeContext = null;
         this._themeChangedId = 0;
         this._overviewShowingId = 0;
@@ -107,23 +106,9 @@ export class ThemeManager {
                 this._rebuild();
             });
 
-        this._background = new Gio.Settings({
-            schema_id: 'org.gnome.desktop.background',
-        });
-        this._backgroundId = this._background.connect(
-            'changed', () => this.requestContrastUpdate(600));
-
-        this._fullscreenId = global.display.connect(
-            'in-fullscreen-changed', () => this.requestContrastUpdate(200));
-        this._monitorsId = Main.layoutManager.connect(
-            'monitors-changed', () => this.requestContrastUpdate(200));
-
-        this._unsubscribeContrast = subscribeContrastEvents((reason) => {
-            if (reason === 'theme') {
-                this._autoTextIsDark = null;
-                this._clearSectionContrastClasses();
-            }
-            this.requestContrastUpdate(reason === 'theme' ? 60 : 160);
+        this._unsubscribeScene = subscribeSceneEvents(() => {
+            this._rebuild();
+            this.requestContrastUpdate(0);
         });
 
         this._themeContext = St.ThemeContext.get_for_stage(global.stage);
@@ -222,17 +207,14 @@ export class ThemeManager {
     }
 
     _usesAdaptiveContrast() {
-        try {
-            if (this._glassSettings?.settings_schema?.has_key('top-bar-enable-adaptive-text-color') &&
-                !this._glassSettings.get_boolean('top-bar-enable-adaptive-text-color'))
-                return false;
-        } catch (e) {
-            reportError('topbar/theme.js:224', e);
-        }
+        if (this._glassSettings?.settings_schema?.has_key('top-bar-enable-adaptive-text-color') &&
+            !this._glassSettings.get_boolean('top-bar-enable-adaptive-text-color'))
+            return false;
         return this._panelIsTransparentNow();
     }
 
     _clearSectionContrastClasses() {
+        this._backing = 0;
         this._sectionDark = {left: null, center: null, right: null};
         const p = Main.panel;
         if (!p)
@@ -271,39 +253,40 @@ export class ThemeManager {
             width: Math.max(1, monitor.width),
             height: Math.max(8, Math.min(48, Math.round(rawH))),
         };
-        const samples = await captureBackdropStripSamples(rect, panel ? [panel] : null, 96);
-        if (!this._enabled || serial !== this._contrastSerial || !samples)
+        const image = await readStage(rect, BAR_READ_EDGE, [panel]);
+        const overall = image && meanLuminance(image);
+        if (!this._enabled || serial !== this._contrastSerial || overall === null)
             return;
 
-        const darkText = decideUseDarkText(samples.overall, 'auto', this._autoTextIsDark);
-
-        if (panel && rect.width > 0) {
-            const sections = [
-                ['left', panel._leftBox],
-                ['center', panel._centerBox],
-                ['right', panel._rightBox],
-            ];
-            for (const [slot, box] of sections) {
-                if (!box || !box.mapped || box.width <= 0)
-                    continue;
-                let bx = 0;
-                try {
-                    [bx] = box.get_transformed_position();
-                } catch (_e) {
-                    continue;
-                }
-                const rel0 = clamp01((bx - rect.x) / rect.width);
-                const rel1 = clamp01((bx + box.width - rect.x) / rect.width);
-                const secLuma = rel1 > rel0 ? samples.sliceLuminance(rel0, rel1) : samples.overall;
-                const secDark = decideUseDarkText(secLuma, 'auto', this._sectionDark[slot]);
-                this._sectionDark[slot] = secDark;
-                this._applySectionClass(box, secDark);
-            }
+        const sections = Object.entries({
+            left: panel._leftBox, center: panel._centerBox, right: panel._rightBox,
+        }).filter(([, box]) => box?.mapped && box.width > 0).map(([slot, box]) => {
+            const x = box.get_transformed_position()[0] - rect.x;
+            const column = px => Math.round(clamp01(px / rect.width) * image.width);
+            const span = [column(x), column(x + box.width)];
+            const luminance = meanLuminance(image, ...span) ?? overall;
+            return {slot, box, span, dark: wantsDarkText(luminance, 'auto', this._sectionDark[slot])};
+        });
+        const darkText = wantsDarkText(overall, 'auto', this._autoTextIsDark);
+        // Where no text color is readable by itself (a busy or mid-tone
+        // wallpaper), the whole bar takes one color on a faint backing, as
+        // strong as that needs and no stronger.
+        const needed = dark => Math.max(0, ...sections.map(s => backingOpacity(image, dark ?? s.dark, ...s.span)));
+        let backing = 0;
+        if (needed(null) >= MIN_BACKING) {
+            backing = Math.ceil(needed(darkText) * 20) / 20;
+            for (const section of sections)
+                section.dark = darkText;
+        }
+        for (const {slot, box, dark} of sections) {
+            this._sectionDark[slot] = dark;
+            this._applySectionClass(box, dark);
         }
 
-        if (darkText === this._autoTextIsDark)
+        if (darkText === this._autoTextIsDark && backing === this._backing)
             return;
         this._autoTextIsDark = darkText;
+        this._backing = backing;
         this._rebuild();
     }
 
@@ -333,8 +316,11 @@ export class ThemeManager {
         const lines = [];
         const panel = [];
 
+        const backing = this._backing > 0
+            ? `background-color: rgba(${useDarkFg ? '255, 255, 255' : '0, 0, 0'}, ${this._backing});`
+            : 'background-color: transparent;';
         if (appearance === 'tahoe-transparent')
-            panel.push('background-color: transparent;');
+            panel.push(backing);
         else if (appearance === 'translucent') {
             panel.push('background-color: rgba(22, 28, 38, 0.45);');
             panel.push('border-bottom: 1px solid rgba(255, 255, 255, 0.18);');
@@ -381,11 +367,10 @@ export class ThemeManager {
         lines.push(`.fluid-glass-control-center-icon { color: rgb(${fg}) !important; }`);
 
         // No shadows on top-bar text and icons: they blur the letters.
-        const shadow = 'none';
-        lines.push(`#panel.fluid-glass { text-shadow: ${shadow}; }`);
-        lines.push(`#panel.fluid-glass StIcon { icon-shadow: ${shadow}; }`);
+        lines.push('#panel.fluid-glass { text-shadow: none; }');
+        lines.push('#panel.fluid-glass StIcon { icon-shadow: none; }');
 
-        lines.push(`#panel.fluid-glass.${OVERVIEW_CLASS} { background-color: transparent; }`);
+        lines.push(`#panel.fluid-glass.${OVERVIEW_CLASS} { ${backing} }`);
 
         const pad = gi('h-padding', 10);
         const spacing = gi('item-spacing', 0);
@@ -417,12 +402,9 @@ export class ThemeManager {
             lines.push('#panel.fluid-glass .panel-button:active, #panel.fluid-glass .panel-button:checked { background-color: transparent; }');
         }
 
-        for (const [cls, col, sh] of [
-            [SECTION_DARK_CLASS, darkFg, 'none'],
-            [SECTION_LIGHT_CLASS, lightFg, 'none'],
-        ]) {
-            lines.push(`#panel.fluid-glass .${cls}, #panel.fluid-glass .${cls} .panel-button, #panel.fluid-glass .${cls} .panel-button StLabel, #panel.fluid-glass .${cls} .panel-button .fluid-glass-active-app, #panel.fluid-glass .${cls} .fluid-glass-system-logo-glyph, #panel.fluid-glass .${cls} .fluid-glass-system-logo-silhouette, #panel.fluid-glass .${cls} .system-status-icon, #panel.fluid-glass .${cls} StIcon, #panel.fluid-glass .${cls} .clock-display-box .clock, #panel.fluid-glass .${cls} .fluid-glass-battery-percentage, #panel.fluid-glass .${cls} .fluid-glass-control-center-icon { color: rgb(${col}) !important; text-shadow: ${sh}; }`);
-            lines.push(`#panel.fluid-glass .${cls} StIcon { icon-shadow: ${sh}; }`);
+        for (const [cls, col] of [[SECTION_DARK_CLASS, darkFg], [SECTION_LIGHT_CLASS, lightFg]]) {
+            lines.push(`#panel.fluid-glass .${cls}, #panel.fluid-glass .${cls} .panel-button, #panel.fluid-glass .${cls} .panel-button StLabel, #panel.fluid-glass .${cls} .panel-button .fluid-glass-active-app, #panel.fluid-glass .${cls} .fluid-glass-system-logo-glyph, #panel.fluid-glass .${cls} .fluid-glass-system-logo-silhouette, #panel.fluid-glass .${cls} .system-status-icon, #panel.fluid-glass .${cls} StIcon, #panel.fluid-glass .${cls} .clock-display-box .clock, #panel.fluid-glass .${cls} .fluid-glass-battery-percentage, #panel.fluid-glass .${cls} .fluid-glass-control-center-icon { color: rgb(${col}) !important; text-shadow: none; }`);
+            lines.push(`#panel.fluid-glass .${cls} StIcon { icon-shadow: none; }`);
             lines.push(`#panel.fluid-glass .${cls} .panel-button:hover { background-color: rgba(${col}, ${hov}); }`);
             if (showMenuBg) {
                 lines.push(`#panel.fluid-glass .${cls} .panel-button:active, #panel.fluid-glass .${cls} .panel-button:checked, #panel.fluid-glass .${cls} .panel-button:focus { background-color: rgba(${col}, ${act}); }`);
@@ -573,9 +555,9 @@ export class ThemeManager {
         this._enabled = false;
         this._contrastSerial++;
 
-        if (this._unsubscribeContrast) {
-            this._unsubscribeContrast();
-            this._unsubscribeContrast = null;
+        if (this._unsubscribeScene) {
+            this._unsubscribeScene();
+            this._unsubscribeScene = null;
         }
         if (this._contrastId) {
             GLib.Source.remove(this._contrastId);
@@ -601,18 +583,6 @@ export class ThemeManager {
         if (this._desktopGtkThemeId && this._desktop) {
             this._desktop.disconnect(this._desktopGtkThemeId);
             this._desktopGtkThemeId = 0;
-        }
-        if (this._backgroundId && this._background) {
-            this._background.disconnect(this._backgroundId);
-            this._backgroundId = 0;
-        }
-        if (this._fullscreenId) {
-            global.display.disconnect(this._fullscreenId);
-            this._fullscreenId = 0;
-        }
-        if (this._monitorsId) {
-            Main.layoutManager.disconnect(this._monitorsId);
-            this._monitorsId = 0;
         }
         if (this._themeChangedId && this._themeContext) {
             this._themeContext.disconnect(this._themeChangedId);
@@ -652,7 +622,6 @@ export class ThemeManager {
 
         this._themeContext = null;
         this._desktop = null;
-        this._background = null;
         this._settings = null;
         this._glassSettings = null;
         this._masterSettings = null;

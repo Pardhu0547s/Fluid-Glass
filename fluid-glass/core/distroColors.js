@@ -148,7 +148,7 @@ function getHostSystemAccentColor() {
             }
         }
     } catch (e) {
-        reportError('core/distroColors.js:132', e);
+        reportError('core/distroColors.js getHostSystemAccentColor', e);
     }
 
     try {
@@ -164,7 +164,7 @@ function getHostSystemAccentColor() {
                 return liked;
         }
     } catch (e) {
-        reportError('core/distroColors.js:151', e);
+        reportError('core/distroColors.js getHostSystemAccentColor #2', e);
     }
 
     return '#007aff';
@@ -213,7 +213,7 @@ export function readGreeterPrefs() {
             if (parsed && typeof parsed === 'object')
                 return parsed;
         } catch (e) {
-            reportError('core/distroColors.js:201', e);
+            reportError('core/distroColors.js readGreeterPrefs', e);
         }
     }
     return null;
@@ -241,7 +241,7 @@ export function syncGreeterPrefs(updates) {
             GLib.file_set_contents(path, payload);
             GLib.chmod(path, 0o644);
         } catch (e) {
-            reportError('core/distroColors.js:228', e);
+            reportError('core/distroColors.js syncGreeterPrefs', e);
         }
     }
 }
