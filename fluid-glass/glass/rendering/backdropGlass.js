@@ -28,6 +28,7 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
             repaint: () => this._queueRepaint(),
             outline: params.outline,
             carriesText: params.carriesText,
+            alwaysDark: params.alwaysDark,
         });
         this._loadShaders();
     }
@@ -189,7 +190,6 @@ export const GlassActor = safeRegisterClass(class GlassActor extends Clutter.Act
 
     get carriesText() { return this._renderer.carriesText; }
 
-    setLightScheme(light, animate) { this._renderer.setLightScheme(light, animate); }
 
     setTintColor(r, g, b) { this._renderer.setTintColor(r, g, b); }
 

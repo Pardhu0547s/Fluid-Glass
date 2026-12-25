@@ -32,7 +32,7 @@ extension.js                 enable(): starts three subsystems, each on its own 
 | `fluid-glass/core/` | Shared plumbing: presets, error reporting, distro accent colours, greeter settings paths |
 | `fluid-glass/theme/` | Desktop look (macOS ↔ system switch), GTK theme sync for older apps |
 | `fluid-glass/login/` | Login screen: settings snapshot (`greeterSync.js`), the root sync script (`sync-gdm.sh`) |
-| `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, material settings, text colors (`adaptiveText.js`) |
+| `fluid-glass/glass/` | The glass engine: renderer, shaders glue, actors, animation, material settings, text colors (`glassText.js`) |
 | `fluid-glass/glass/surfaces/` | One manager per surface; `menuGlass.js` is the base shared by menus and Quick Settings; `launchWindow/` holds the Applications window's grid, folders, drag and drop, and menus; `appGridBackground.js` and `appGridFolderDialog.js` belong to the custom app grid |
 | `fluid-glass/glass/desktop/`, `rendering/` | Desktop widgets; the glass itself: `backdropGlass.js` copies what is behind a surface, `pipelines.js` blurs it, `glassRenderer.js` sets the shader's values |
 | `fluid-glass/topbar/` | Top bar: `widgets/` (menus, Control Center with `controlCenter/` for its editor and icon, Notification Center with `nc/` for its widgets), `services/` (Wi-Fi, battery, weather, …), `compat/` (GNOME internals), `adapters/` (other extensions) |
@@ -53,21 +53,22 @@ Outside the extension:
 
 ## Text on glass
 
-Every surface with text makes one choice: light text on dark glass, or dark
-text on light glass.
+Glass follows the system's style: light text on dark glass in the dark style,
+dark text on light glass in the light style. It never changes with what is
+behind it.
 
-1. `sceneEvents.js` reports that what is behind the glass may have changed.
-2. `adaptiveText.js` reads the picture behind the surface
-   (`backdropSampling.js`), takes its brightness (`luminance.js`), and sets the
-   text color or a light/dark style class.
+1. `appearance.js` reports the system's style, high contrast and the Liquid
+   Glass slider.
+2. `glassText.js` sets the text color, or a light/dark style class.
 3. The shader (`darkScheme`, `lightScheme` in `glass.frag`) holds the backdrop on
-   the other side of the text's brightness, so the text stays readable even
-   where one menu covers both a black and a white area.
+   the other side of the text's brightness, so the text stays readable over
+   both a black and a white area.
 
 `textBlurMonitor.js` frosts a surface while text shows through it. The top bar
 has no glass: `topbar/theme.js` gives each of its sections light or dark text,
-whichever reads better on the wallpaper. Glass without text (the
-dock) passes `carriesText: false` and stays clear.
+whichever reads better on the wallpaper. `sceneEvents.js` tells it when that may
+have changed, and `backdropSampling.js` and `luminance.js` measure it. Glass
+without text (the dock) passes `carriesText: false` and stays clear.
 
 ## Where to put a change
 
@@ -118,7 +119,7 @@ every surface and checks three things:
 `tests/audit-report.py` adds text contrast, measured from screenshots.
 `FG_TEST_PART=contrast tests/run-headless.sh` measures the contrast of every
 label and symbol on every surface over six backdrops (`tests/driver/contrast.js`;
-`FG_TEST_BACKDROPS=white,browser` picks some). It must stay at 4.5:1, or 3:1
+`FG_TEST_BACKDROPS=white,browser` picks some, `FG_TEST_STYLE=dark` one style). It must stay at 4.5:1, or 3:1
 for large or dimmed text and symbols.
 `tests/run-gdm-sync.sh` checks the login screen sync in a throwaway folder.
 

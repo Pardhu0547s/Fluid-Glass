@@ -11,7 +11,7 @@ import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ContentLens } from '../rendering/pipelines.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
 import { startSyncLoop, stopStageLoop, RectTween, RectSpring } from '../animation.js';
-import { AdaptiveText, TextPainter } from '../adaptiveText.js';
+import { GlassText, TextPainter } from '../glassText.js';
 import { SHADER_PADDING } from '../actors.js';
 import { applyMaterial } from '../material.js';
 import { OpeningSpring } from './openingSpring.js';
@@ -88,13 +88,7 @@ export class Launcher {
         this._path = _path;
         this._settings = _settings;
         this._logger = _logger;
-        this._text = new AdaptiveText({
-            settings: _settings,
-            prefix: 'launcher',
-            glasses: () => [this._glass],
-            rect: () => this._targetRect(),
-            painters: [new TextPainter(() => (this._panel ? [this._panel] : []), { inherit: true })],
-        });
+        this._text = new GlassText(new TextPainter(() => (this._panel ? [this._panel] : []), { inherit: true }));
         this._pins = new PinStore(_settings);
     }
 
@@ -684,7 +678,6 @@ export class Launcher {
         this._resultsBox.get_vadjustment().value = 0;
         this._tileCount = 0;
         this._select(Math.min(this._selected, Math.max(this._items.length - 1, 0)), false);
-        this._text.invalidate();
     }
 
     _resultIcon(result, size) {
@@ -865,19 +858,11 @@ export class Launcher {
         }
         view.set_child(page);
         this._select(Math.min(this._selected, Math.max(this._items.length - 1, 0)));
-        this._text.invalidate();
-    }
-
-    // Where the panel ends up once its size animation is over.
-    _targetRect() {
-        const width = this._panelWidth(this._view === 'pinned', this._root.width);
-        const [, height] = this._panel.get_preferred_height(width);
-        return { x: this._root.x + this._panel.x, y: this._root.y + this._panel.y, width, height };
     }
 
     cleanup() {
         this.close();
-        this._text.destroy();
+        this._text.clear();
         if (this._keybinding)
             Main.wm.removeKeybinding('launcher-shortcut');
         this._keybinding = false;

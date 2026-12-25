@@ -261,7 +261,7 @@ export class ThemeManager {
                 const column = px => Math.round(clamp01(px / rect.width) * image.width);
                 luminance = meanLuminance(image, column(x), column(x + box.width)) ?? overall;
             }
-            this._sectionDark[slot] = wantsDarkText(luminance, 'auto', this._sectionDark[slot]);
+            this._sectionDark[slot] = wantsDarkText(luminance, this._sectionDark[slot]);
             this._applySectionClass(box, this._sectionDark[slot]);
         }
     }

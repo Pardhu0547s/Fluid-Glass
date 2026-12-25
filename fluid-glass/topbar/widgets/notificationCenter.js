@@ -21,7 +21,7 @@ import {
     WeatherWidget,
 } from './ncWidgets.js';
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
-import {AdaptiveText, ClassPainter, restingRect} from '../../glass/adaptiveText.js';
+import {GlassText, ClassPainter} from '../../glass/glassText.js';
 import {motionAllowed, noteMotion} from '../../glass/animation.js';
 import { log, reportError } from '../../core/log.js';
 
@@ -81,7 +81,7 @@ export class FluidGlassNotificationCenter {
         this._open = false;
         this._closing = false;
         this._enabled = false;
-        this._adaptive = null;
+        this._glassText = null;
         this._glassSettingsIds = [];
         this._masterSettingsIds = [];
     }
@@ -150,11 +150,10 @@ export class FluidGlassNotificationCenter {
             visible: false,
         });
         // At logout GNOME destroys this overlay before the extension is
-        // disabled; stop the text-colour sampler then, so it never reads the
-        // destroyed widgets.
+        // disabled; stop coloring its text then.
         this._root.connect('destroy', () => {
             this._open = false;
-            this._adaptive?.stop();
+            this._glassText?.stop();
         });
         this._column = new St.BoxLayout({
             name: 'fluidGlassNotificationCenter',
@@ -260,13 +259,7 @@ export class FluidGlassNotificationCenter {
         this._syncNotifications();
         this._position();
 
-        this._adaptive = new AdaptiveText({
-            settings: this._extension.getGlassSettings(),
-            prefix: 'notification',
-            glasses: () => [this._glassHandle?.glass],
-            rect: () => restingRect(this._columnScroll),
-            painters: [new ClassPainter(() => [this._column], 'fluid-glass-nc-light', 'fluid-glass-nc-dark')],
-        });
+        this._glassText = new GlassText(new ClassPainter(() => [this._column], 'fluid-glass-nc-light', 'fluid-glass-nc-dark'));
         this._rebuildGlass();
 
         const glassSettings = this._extension?.getGlassSettings?.();
@@ -356,7 +349,6 @@ export class FluidGlassNotificationCenter {
         } catch (e) {
             log.error('attachMultiRegionGlass notificationCenter:', e);
         }
-        this._adaptive.refresh();
     }
 
     _glassWanted(glassSettings) {
@@ -1094,7 +1086,7 @@ export class FluidGlassNotificationCenter {
                 }
             },
         });
-        this._adaptive.start();
+        this._glassText.start();
     }
 
     close(animate = true) {
@@ -1103,7 +1095,7 @@ export class FluidGlassNotificationCenter {
 
         this._open = false;
         this._closing = animate;
-        this._adaptive.stop();
+        this._glassText.stop();
         this._hookedDateMenu?.remove_style_pseudo_class('active');
 
         if (this._grab) {
@@ -1157,9 +1149,9 @@ export class FluidGlassNotificationCenter {
             return;
         this._enabled = false;
         this.close(false);
-        if (this._adaptive) {
-            this._adaptive.destroy();
-            this._adaptive = null;
+        if (this._glassText) {
+            this._glassText.clear();
+            this._glassText = null;
         }
         const gs = this._extension?.getGlassSettings?.();
         for (const id of this._glassSettingsIds)

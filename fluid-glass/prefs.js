@@ -567,17 +567,14 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
                 onChange: v => setAll('corner-radius', Math.round(v)),
             });
 
-            if (this._hasKey(this.sGlass, 'panel-menu-enable-adaptive-text-color')) {
+            if (this._hasKey(this.sGlass, 'top-bar-enable-adaptive-text-color')) {
                 const adaptiveRow = new Adw.SwitchRow({
-                    title: _('Adaptive Text Color'),
-                    subtitle: _('Automatically switch text and icons between dark and light based on the background behind glass'),
-                    active: this.sGlass.get_boolean('panel-menu-enable-adaptive-text-color'),
+                    title: _('Adaptive Top Bar Text'),
+                    subtitle: _('Switch the top bar between white and black text, whichever is easier to read on the wallpaper'),
+                    active: this.sGlass.get_boolean('top-bar-enable-adaptive-text-color'),
                 });
-                adaptiveRow.connect('notify::active', r => {
-                    const enabled = r.get_active();
-                    setAll('enable-adaptive-text-color', enabled);
-                    this.sGlass.set_boolean('top-bar-enable-adaptive-text-color', enabled);
-                });
+                adaptiveRow.connect('notify::active', r =>
+                    this.sGlass.set_boolean('top-bar-enable-adaptive-text-color', r.get_active()));
                 groupShaders.add(adaptiveRow);
             }
         }

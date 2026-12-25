@@ -87,7 +87,7 @@ async function readScaled(texture, [s0, t0, s1, t1], width, height, patient = fa
 }
 
 // The part of `rect` a backdrop copy covers, or null.
-export function coveredBy(copy, rect) {
+function coveredBy(copy, rect) {
     const [x0, y0, x1, y1] = copy.rect;
     const x = Math.max(rect.x, x0);
     const y = Math.max(rect.y, y0);

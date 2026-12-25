@@ -1,6 +1,7 @@
 // Measures the real contrast of every label and symbol Fluid Glass shows.
 //
-// For each backdrop (a white page, a terminal, ...) and each surface: open it,
+// For the dark and the light style, each backdrop (a white page, a terminal,
+// ...) and each surface: open it, check that the glass has the style's color,
 // note the text colors, hide the text, take a screenshot and compare each
 // color with the pixels that were behind it. WCAG and Apple's guidelines ask
 // for 4.5:1, or 3:1 for large text and symbols; dimmed secondary text is held
@@ -217,7 +218,7 @@ async function surfaces(extension, sleep) {
         },
         Launcher.instance && {name: 'launcher', open: () => Launcher.instance.open(), root: () => Launcher.instance._panel, close: () => Launcher.instance.close()},
         LaunchWindow.instance && {
-            name: 'Applications', open: () => Main.overview.showApps(), root: () => LaunchWindow.instance._panel,
+            name: 'Applications', alwaysDark: true, open: () => Main.overview.showApps(), root: () => LaunchWindow.instance._panel,
             close: () => { Main.overview.showApps(); Main.overview.hide(); },
         },
     ].filter(Boolean);
@@ -226,12 +227,17 @@ async function surfaces(extension, sleep) {
 export async function runContrast({extension, log, check, sleep, screenshot}) {
     // FG_TEST_BACKDROPS=white,black: only these backdrops.
     const names = (GLib.getenv('FG_TEST_BACKDROPS') ?? Object.keys(BACKDROPS).join(',')).split(',');
+    // FG_TEST_STYLE=dark: only this style.
+    const styles = (GLib.getenv('FG_TEST_STYLE') ?? 'dark,light').split(',');
     const shots = GLib.getenv('FG_TEST_SHOTS');
     const dir = shots ?? GLib.dir_make_tmp('fg-contrast-XXXXXX');
     Main.overview.hide();
     await sleep(1000);
     const list = await surfaces(extension, sleep);
-    for (const name of names) {
+    const {liveBackdropGlasses} = await import(`file://${extension.path}/glass/rendering/glassRegistry.js`);
+    const desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    for (const [scheme, name] of styles.flatMap(style => names.map(backdrop => [style, backdrop]))) {
+        desktop.set_string('color-scheme', `prefer-${scheme}`);
         const wall = new St.Widget({
             layout_manager: new Clutter.FixedLayout(), clip_to_allocation: true,
             width: global.stage.width, height: global.stage.height,
@@ -246,13 +252,16 @@ export async function runContrast({extension, log, check, sleep, screenshot}) {
             surface.keepOpen?.();
             await sleep(SETTLE_MS);
             const root = surface.root();
-            const where = `${surface.name} over ${name}`;
+            const where = `${surface.name} over ${name}, ${scheme} style`;
             if (!root?.mapped) {
                 check(false, `${where}: opens`);
                 continue;
             }
+            const isLight = g => scheme === 'light' && !(surface.alwaysDark && g._owner.startsWith('launcher'));
+            const switched = [...liveBackdropGlasses].filter(g => g.mapped && g.uniformValues.get('light_scheme') !== Number(isLight(g)));
+            check(switched.length === 0, `${where}: glass follows the system style${switched.map(g => `; not ${g._owner}`).join('')}`);
             if (shots)
-                await screenshot(`${dir}/${where.replace(/ /g, '-')}.png`);
+                await screenshot(`${dir}/${where.replace(/,? /g, '-')}.png`);
             const texts = textOf(root);
             const opacities = texts.map(t => t.actor.opacity);
             texts.forEach(t => { t.actor.opacity = 0; });
@@ -290,5 +299,6 @@ export async function runContrast({extension, log, check, sleep, screenshot}) {
         wall.destroy();
         await sleep(200);
     }
-    log('INFO', `contrast measured over ${names.join(', ')}`);
+    desktop.reset('color-scheme');
+    log('INFO', `contrast measured in the ${styles.join(' and ')} style over ${names.join(', ')}`);
 }

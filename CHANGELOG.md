@@ -28,6 +28,9 @@ landed on `main`.
 - ESLint and ShellCheck in the checks and CI (TD-03).
 
 ### Changed
+- Glass no longer changes between light and dark with what is behind it. It
+  follows Dark Mode. "Adaptive Text Color" is now "Adaptive Top Bar Text" and
+  only covers the top bar, which has no glass.
 - **Liquid Glass slider** (Settings → General): one slider for all glass, the
   Dock included, from clear to frosted. It starts in the middle and replaces
   Menu Frost.

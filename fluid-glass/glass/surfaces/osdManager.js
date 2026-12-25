@@ -3,7 +3,7 @@ import St from 'gi://St';
 import GLib from 'gi://GLib';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { isActorValid, ensureGlassAllocated, setClipIfChanged, getTransformedRect, stackGlassBelow } from '../actors.js';
-import { AdaptiveText, TextPainter, restingRect } from '../adaptiveText.js';
+import { GlassText, TextPainter } from '../glassText.js';
 import { isFrameSyncFrozen, SAME_FRAME_WINDOW_US, startStageLoop, stopStageLoop, springIn } from '../animation.js';
 import { SHADER_PADDING } from '../actors.js';
 import { reportFrameLoopError } from '../../core/log.js';
@@ -137,7 +137,7 @@ export class OsdManager {
             this._stopFrameSync();
             for (const state of this._osdStates) {
                 state._wasVisible = false;
-                state.adaptive.stop();
+                state.glassText.stop();
                 if (state.glass?.visible)
                     state.glass.hide();
             }
@@ -173,18 +173,12 @@ export class OsdManager {
             _lastScreenH: undefined,
             _stableBaseH: undefined,
             _wasVisible: false,
-            adaptive: null,
+            glassText: null,
             _destroyId: 0,
             _visibleId: 0,
             _mappedId: 0,
         };
-        state.adaptive = new AdaptiveText({
-            settings: this._settings,
-            prefix: 'osd',
-            glasses: () => [state.glass],
-            rect: () => restingRect(targetBox),
-            painters: [new TextPainter(() => [targetBox])],
-        });
+        state.glassText = new GlassText(new TextPainter(() => [targetBox]));
         this._osdStates.push(state);
         state._visibleId = osdWindow.connect('notify::visible', () => {
             state._stopSpring?.();
@@ -231,11 +225,11 @@ export class OsdManager {
         let isVisible = currentOpacity > 0;
         if (isVisible && !state._wasVisible) {
             state._wasVisible = true;
-            state.adaptive.start();
+            state.glassText.start();
         }
         else if (!isVisible && state._wasVisible) {
             state._wasVisible = false;
-            state.adaptive.stop();
+            state.glassText.stop();
         }
         glass.opacity = currentOpacity;
         if (!isVisible) {
@@ -326,8 +320,8 @@ export class OsdManager {
     _destroyGlass(state) {
         state._stopSpring?.();
         state._stopSpring = null;
-        state.adaptive?.destroy();
-        state.adaptive = null;
+        state.glassText?.clear();
+        state.glassText = null;
         const glass = state.glass;
         if (!glass)
             return;

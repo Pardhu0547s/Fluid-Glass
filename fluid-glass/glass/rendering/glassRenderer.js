@@ -41,13 +41,14 @@ export class GlassRenderer {
 
     constructor(params) {
         this._repaint = params.repaint;
-        // Glass that carries text adapts its brightness to keep it readable;
-        // clear glass shows the backdrop as it is.
+        // Glass that carries text holds its brightness on the other side of the
+        // text's, so that it stays readable; clear glass shows the backdrop as it is.
         this._carriesText = params.carriesText ?? true;
-        this._lightScheme = false;
+        // For surfaces whose text is always light.
+        this._alwaysDark = params.alwaysDark ?? false;
         this._schemeTickId = 0;
         this._baseTint = 0;
-        this._unsubscribeAppearance = subscribeAppearance(() => this._applyAppearance());
+        this._unsubscribeAppearance = subscribeAppearance(() => this._applyAppearance(true));
         this.passes = new RenderPasses();
         this.pipelines = new ShaderPipelines(params.logger);
         this.blur = new BlurRenderer(this.pipelines, this.passes, () => this._repaint());
@@ -57,7 +58,7 @@ export class GlassRenderer {
         this.material.initialize();
         this.uniforms.set('carries_text', this._carriesText ? 1.0 : 0.0);
         this.uniforms.set('light_scheme', 0.0);
-        this._applyAppearance();
+        this._applyAppearance(false);
         if (params.settings && params.outline) {
             this._outline = new OutlineBinding(params.settings, params.outline, () => this._applyOutline());
             this._outline.initialize();
@@ -155,20 +156,22 @@ export class GlassRenderer {
         return this._carriesText;
     }
 
-    _applyAppearance() {
-        this.setLightScheme(this._lightScheme);
+    _applyAppearance(animate) {
+        this._applyScheme(animate);
         this._applyBlur();
         this._applyTint();
     }
 
-    // Switch text glass between its light (dark text) and dark (light text)
-    // appearance.
-    setLightScheme(light, animate = false) {
-        this._lightScheme = light;
-        const target = this._lightScheme ? 1.0 : 0.0;
+    _isDark() {
+        return this._alwaysDark || isDarkStyle();
+    }
+
+    // Light glass (for dark text) in the system's light style, dark glass (for
+    // light text) in its dark style.
+    _applyScheme(animate) {
+        const target = this._isDark() ? 0.0 : 1.0;
         const start = this.uniforms.values.get('light_scheme') ?? 0.0;
         this._stopSchemeFade();
-        this._applyTint();
         if (start === target)
             return;
         if (!animate || !motionAllowed()) {
@@ -221,8 +224,7 @@ export class GlassRenderer {
     }
 
     _applyTint() {
-        const light = this._carriesText ? this._lightScheme : !isDarkStyle();
-        const neutral = light ? [1, 1, 1] : NEUTRAL_DARK;
+        const neutral = this._isDark() ? NEUTRAL_DARK : [1, 1, 1];
         let least = FULL_FROST_TINT * glassFrost() ** FROST_TINT_CURVE;
         // Nearly opaque, in the color the surface's text is meant for.
         if (isHighContrast())

@@ -448,6 +448,7 @@ export class LaunchWindow {
             logger: this._logger,
             owner: 'launcher',
             outline: 'launcher',
+            alwaysDark: true,
         });
         glass.setPadding(SHADER_PADDING);
         glass.setShadowMaxRadius(SHADOW_MARGIN - 10);
@@ -499,6 +500,7 @@ export class LaunchWindow {
             logger: this._logger,
             owner: 'launcherMenu',
             outline: 'launcher',
+            alwaysDark: true,
         });
         floatGlass.setPadding(SHADER_PADDING);
         floatGlass.setShadowMaxRadius(SHADOW_MARGIN - 10);

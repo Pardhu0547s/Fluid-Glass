@@ -491,6 +491,7 @@ export function attachMultiRegionGlass(containerActor, getItems, options = {}) {
         logger,
         owner: options.owner ?? 'multiRegionGlass',
         outline: options.outline ?? 'panel-menu',
+        alwaysDark: options.alwaysDark,
     });
 
     glass.set_size(1, 1);

@@ -4,7 +4,7 @@ import GLib from 'gi://GLib';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { isActorValid, ensureGlassAllocated, getTransformedRect, resolveMonitorGeometry, setClipIfChanged, stackGlassBelow } from '../actors.js';
 import { addFrameTicker, removeFrameTicker, addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop, springIn } from '../animation.js';
-import { AdaptiveText, TextPainter } from '../adaptiveText.js';
+import { GlassText, TextPainter } from '../glassText.js';
 import { SHADER_PADDING } from '../actors.js';
 import { applyMaterial, materialKeys } from '../material.js';
 
@@ -41,7 +41,7 @@ export class NotificationManager {
     _lastScreenW;
     _lastScreenH;
     _liveMonitorOrigin = null;
-    _adaptive = null;
+    _glassText = null;
     _glassExpand;
     _baseTint;
     _currentTint;
@@ -181,14 +181,8 @@ export class NotificationManager {
             step: () => this._syncFrame(),
         });
         this._syncFrame();
-        this._adaptive = new AdaptiveText({
-            settings: this._settings,
-            prefix: 'notification',
-            glasses: () => [this.glass],
-            rect: () => this._restRect(),
-            painters: [new TextPainter(() => [targetActor])],
-        });
-        this._adaptive.start();
+        this._glassText = new GlassText(new TextPainter(() => [targetActor]));
+        this._glassText.start();
     }
 
     _syncFrame() {
@@ -308,8 +302,8 @@ export class NotificationManager {
     _cleanupCurrentBanner() {
         this._stopBannerSpring?.();
         this._stopBannerSpring = null;
-        this._adaptive?.destroy();
-        this._adaptive = null;
+        this._glassText?.clear();
+        this._glassText = null;
         if (this.currentBanner && this.tray._bannerBin) {
             this.tray._bannerBin.translation_y = this._originalBannerOffset;
         }
@@ -356,19 +350,5 @@ export class NotificationManager {
             this._settings.disconnect(sigId);
         this._settingsSignals = [];
         this._removeEffect();
-    }
-
-    _restRect() {
-        const banner = this.currentBanner;
-        const bin = this.tray._bannerBin;
-        const parent = bin.get_parent();
-        if (!banner || !parent || !banner.has_allocation())
-            return null;
-        const [px, py] = parent.get_transformed_position();
-        const box = banner.get_allocation_box();
-        const y = Number(bin.get_transition('y')?.get_interval().peek_final_value() ?? bin.y);
-        const rect = { x: px + bin.x + bin.translation_x + box.x1, y: py + y + bin.translation_y + box.y1,
-            width: box.get_width(), height: box.get_height() };
-        return [rect.x, rect.y].every(Number.isFinite) && rect.width > 0 && rect.height > 0 ? rect : null;
     }
 }

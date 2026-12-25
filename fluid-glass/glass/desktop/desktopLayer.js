@@ -8,7 +8,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { MonitorGroup } from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import { isActorValid } from '../actors.js';
 import { addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop } from '../animation.js';
-import { AdaptiveText, TextPainter } from '../adaptiveText.js';
+import { GlassText, TextPainter } from '../glassText.js';
 import { MenuManager } from '../surfaces/menuManager.js';
 import { WeatherWidget, EventsWidget, MediaWidget } from './widgets.js';
 import { parseAnchors, parsePositions, placeAtFraction, fractionOf, sanitizeAnchor, stackAt, stackColumns, snapMove, placeBeside } from './placement.js';
@@ -138,12 +138,7 @@ export class DesktopLayer {
             errorTag: 'DesktopLayer',
             step: () => this._step(),
         });
-        // The widgets are one group: all of them have light text or dark text.
-        this._cardText = new AdaptiveText({
-            settings: this._settings, prefix: 'desktop-widget',
-            glasses: () => [...this._items.values()].map(card => card.glass),
-            painters: [new TextPainter(() => [...this._items.values()].map(card => card.box))],
-        });
+        this._cardText = new GlassText(new TextPainter(() => [...this._items.values()].map(card => card.box)));
         this._cardText.start();
         const menu = new PopupMenu.PopupMenu(Main.layoutManager.dummyCursor, 0, St.Side.TOP);
         // Tells dialogManager.js, before it sees the menu, that it has its own glass.
@@ -194,7 +189,7 @@ export class DesktopLayer {
         for (const { target, id } of this._signals)
             target.disconnect(id);
         this._signals = [];
-        this._cardText?.destroy();
+        this._cardText?.clear();
         this._cardText = null;
         this._menuGlass?.cleanup();
         this._menuGlass = null;
@@ -258,7 +253,6 @@ export class DesktopLayer {
         if (this._needsLayout) {
             this._needsLayout = false;
             this._layout();
-            this._cardText.invalidate();
         }
         this._edit?.sync();
     }

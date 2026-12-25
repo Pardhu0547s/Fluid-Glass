@@ -81,15 +81,6 @@
     <key name="menu-y-offset" type="i">
       <default>17</default> <summary>Y offset</summary>
     </key>
-    <key name="menu-enable-adaptive-text-color" type="b">
-      <default>true</default>
-      <summary>Enable adaptive text color</summary>
-    </key>
-    <key name="menu-adaptive-text-preference" type="s">
-      <default>"auto"</default>
-      <summary>Preferred text color</summary>
-      <description>Which text color to settle on when the background does not clearly favour either one: "auto", "light" or "dark".</description>
-    </key>
     <key name="menu-tint-color" type="s">
       <default>"#ffffff"</default>
       <summary>Tint color (Hex)</summary>
@@ -204,15 +195,6 @@
       <summary>Match Quick Settings height</summary>
       <description>Scales the panel menu so its opened height matches the Quick Settings menu, so the two panel dropdowns line up. Overrides the manual scale.</description>
     </key>
-    <key name="panel-menu-enable-adaptive-text-color" type="b">
-      <default>true</default>
-      <summary>Enable adaptive text color</summary>
-    </key>
-    <key name="panel-menu-adaptive-text-preference" type="s">
-      <default>"auto"</default>
-      <summary>Preferred text color</summary>
-      <description>Which text color to settle on when the background does not clearly favour either one: "auto", "light" or "dark".</description>
-    </key>
     <key name="menu-settled-height-scale" type="d">
       <default>0.0</default>
       <summary>Remembered Quick Settings height ratio</summary>
@@ -251,15 +233,6 @@
     <key name="enable-notification-glass" type="b">
       <default>true</default>
       <summary>Enable glass effect for Notifications</summary>
-    </key>
-    <key name="notification-enable-adaptive-text-color" type="b">
-      <default>true</default>
-      <summary>Enable adaptive text color</summary>
-    </key>
-    <key name="notification-adaptive-text-preference" type="s">
-      <default>"auto"</default>
-      <summary>Preferred text color</summary>
-      <description>Which text color to settle on when the background does not clearly favour either one: "auto", "light" or "dark".</description>
     </key>
     <key name="notification-tint-color" type="s">
       <default>"#ffffff"</default>
@@ -327,15 +300,6 @@
       <summary>Animation interval (ms)</summary>
       <description>Minimum time between open/close animation updates. The animation is driven by the frame clock, so anything up to one frame (16) means every frame; 33 and 50 cap it at 30 and 20 fps.</description>
     </key>
-    <key name="quick-settings-enable-adaptive-text-color" type="b">
-      <default>true</default>
-      <summary>Enable adaptive text color</summary>
-    </key>
-    <key name="quick-settings-adaptive-text-preference" type="s">
-      <default>"auto"</default>
-      <summary>Preferred text color</summary>
-      <description>Which text color to settle on when the background does not clearly favour either one: "auto", "light" or "dark".</description>
-    </key>
     <key name="quick-settings-tint-color" type="s">
       <default>"#ffffff"</default>
       <summary>Tint color (Hex)</summary>
@@ -384,15 +348,6 @@
     <key name="enable-osd-glass" type="b">
       <default>true</default>
       <summary>Enable glass effect for OSD</summary>
-    </key>
-    <key name="osd-enable-adaptive-text-color" type="b">
-      <default>true</default>
-      <summary>Enable adaptive text color</summary>
-    </key>
-    <key name="osd-adaptive-text-preference" type="s">
-      <default>"auto"</default>
-      <summary>Preferred text color</summary>
-      <description>Which text color to settle on when the background does not clearly favour either one: "auto", "light" or "dark".</description>
     </key>
     <key name="osd-tint-color" type="s">
       <default>"#ffffff"</default>
@@ -557,15 +512,6 @@
       <default>1.0</default>
       <summary>Saturation</summary>
     </key>
-    <key name="desktop-widget-enable-adaptive-text-color" type="b">
-      <default>true</default>
-      <summary>Adapt the desktop items' text color to what is behind them</summary>
-    </key>
-    <key name="desktop-widget-adaptive-text-preference" type="s">
-      <default>"auto"</default>
-      <summary>Preferred text color</summary>
-      <description>"light" or "dark" decides when both are equally readable; "auto" favours neither.</description>
-    </key>
 
     <key name="enable-launcher" type="b">
       <default>true</default>
@@ -621,15 +567,6 @@
     <key name="launcher-saturation" type="d">
       <default>1.0</default>
       <summary>Saturation</summary>
-    </key>
-    <key name="launcher-enable-adaptive-text-color" type="b">
-      <default>true</default>
-      <summary>Adapt the launcher's text color to what is behind it</summary>
-    </key>
-    <key name="launcher-adaptive-text-preference" type="s">
-      <default>"auto"</default>
-      <summary>Preferred text color</summary>
-      <description>"light" or "dark" decides when both are equally readable; "auto" favours neither.</description>
     </key>
     <key name="launcher-pinned" type="aa{ss}">
       <default>[]</default>

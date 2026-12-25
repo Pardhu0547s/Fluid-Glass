@@ -4,7 +4,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { attachGlass, SHADER_PADDING } from '../glass/glassEffect.js';
-import { AdaptiveText, ClassPainter } from '../glass/adaptiveText.js';
+import { GlassText, ClassPainter } from '../glass/glassText.js';
 import { isActorValid } from '../glass/actors.js';
 import { motionAllowed } from '../glass/animation.js';
 
@@ -45,8 +45,6 @@ export const DockTooltip = GObject.registerClass(
             this._pointerSide = 1.0;
             this._pointerSize = POINTER_DEPTH_PX;
             this._pointerOffset = 0.0;
-            this._boxX = 0;
-            this._boxY = 0;
             this._boxW = 0;
             this._boxH = 0;
 
@@ -87,13 +85,7 @@ export const DockTooltip = GObject.registerClass(
                 },
             });
 
-            this._adaptive = new AdaptiveText({
-                settings: glassSettings,
-                prefix: 'menu',
-                glasses: () => [this._glassHandle.glass],
-                rect: () => ({ x: this._boxX, y: this._boxY, width: this._boxW, height: this._boxH }),
-                painters: [new ClassPainter(() => [this], 'fluid-glass-dock-tooltip-light', 'fluid-glass-dock-tooltip-dark')],
-            });
+            this._glassText = new GlassText(new ClassPainter(() => [this], 'fluid-glass-dock-tooltip-light', 'fluid-glass-dock-tooltip-dark'));
         }
 
         get isActive() {
@@ -167,9 +159,7 @@ export const DockTooltip = GObject.registerClass(
             ];
         }
 
-        // Fade in the first time; afterwards only re-check the text contrast
-        // when the text changed or the tooltip jumped.
-        _revealTooltip(textChanged, movedFar) {
+        _revealTooltip() {
             if (!this._shown) {
                 this._shown = true;
                 this._raiseAboveDock();
@@ -185,9 +175,7 @@ export const DockTooltip = GObject.registerClass(
                 } else {
                     this.opacity = 255;
                 }
-                this._adaptive.start();
-            } else if (textChanged || movedFar) {
-                this._adaptive.invalidate();
+                this._glassText.start();
             }
         }
 
@@ -213,10 +201,6 @@ export const DockTooltip = GObject.registerClass(
             const icy = iy + ih * 0.5;
             const [x, y] = this._keepOnMonitor(...this._besideIcon(cfg.side, iconRect, dockRect, w, h, gap), w, h, monitor, margin);
 
-            const prevX = this._boxX;
-            const prevY = this._boxY;
-            this._boxX = x;
-            this._boxY = y;
             this.set_position(x, y);
 
             this._pointerSide = cfg.side;
@@ -231,15 +215,14 @@ export const DockTooltip = GObject.registerClass(
                 this._pointerOffset
             );
 
-            const movedFar = Math.abs(x - prevX) > 24 || Math.abs(y - prevY) > 24;
-            this._revealTooltip(textChanged, movedFar);
+            this._revealTooltip();
         }
 
         hideTooltip() {
             if (!this._shown || this._destroyed)
                 return;
             this._shown = false;
-            this._adaptive.stop();
+            this._glassText.stop();
             this.remove_all_transitions();
             if (!motionAllowed()) {
                 this.opacity = 0;
@@ -268,8 +251,8 @@ export const DockTooltip = GObject.registerClass(
             try { this.remove_all_transitions(); } catch (_e) {
                 // Expected: the object may already be gone.
             }
-            this._adaptive.destroy();
-            this._adaptive = null;
+            this._glassText.clear();
+            this._glassText = null;
             this._glassHandle?.destroy();
             this._glassHandle = null;
             super.destroy();

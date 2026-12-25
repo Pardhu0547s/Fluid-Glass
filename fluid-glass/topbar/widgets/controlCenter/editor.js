@@ -379,6 +379,5 @@ export const EditorMethods = {
                 grid.push({actor: tile, shape: 'wide'});
         }
         this._grid.setModules(grid);
-        this._adaptive?.invalidate();
     },
 };

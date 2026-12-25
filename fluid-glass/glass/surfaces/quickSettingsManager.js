@@ -4,7 +4,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
-import { AdaptiveText, ClassPainter } from '../adaptiveText.js';
+import { GlassText, ClassPainter } from '../glassText.js';
 import { isActorValid, getAllocatedSize, resolveGlassOrigin, stackGlassBelow } from '../actors.js';
 import { applyMaterial, materialKeys } from '../material.js';
 const BUTTON_ALPHA = 0.8;
@@ -81,7 +81,7 @@ export class QuickSettingsManager extends MenuGlass {
     _springScale;
     _enableAnimation;
     _tickId;
-    _adaptive = null;
+    _glassText = null;
     _settingsSignals;
     _stableBaseW;
     _stableBaseH;
@@ -200,7 +200,7 @@ export class QuickSettingsManager extends MenuGlass {
         this._menuYoffset = this._settings.get_int(this._key('y-offset'));
         this._menuXoffset = this._settings.get_int(this._key('x-offset'));
         this._glassExpand = this._settings.get_int(this._key('glass-expand'));
-        this._createAdaptive();
+        this._glassText = new GlassText(new ClassPainter(() => this._collectPods(this.menu.box), 'fluid-glass-qs-light', 'fluid-glass-qs-dark'));
         const glass = this._createGlass();
         this.animActor.set_pivot_point(0.5, 0.0);
         stackGlassBelow(glass, this.menu.actor);
@@ -217,14 +217,14 @@ export class QuickSettingsManager extends MenuGlass {
                 this._stableBaseW = undefined;
                 this._stableBaseH = undefined;
                 startFrameSync();
-                this._adaptive.start();
+                this._glassText.start();
                 this._startButtonAlphaSampling();
                 this._startAnimation(1);
                 return;
             }
             this._applyClassStyles();
             this._applyMenuOffsets();
-            this._adaptive.stop();
+            this._glassText.stop();
             this._stopButtonAlphaSampling();
             this._startAnimation(0);
         });
@@ -284,12 +284,11 @@ export class QuickSettingsManager extends MenuGlass {
         });
     }
 
-    _collectAdaptivePods(actor, pods = [], inSystemItem = false) {
-        if (!actor || !isActorValid(actor) || !actor.visible)
+    _collectPods(actor, pods = [], inSystemItem = false) {
+        if (!isActorValid(actor))
             return pods;
         if (actor instanceof St.Widget) {
             if (actor.has_style_class_name('quick-toggle-has-menu') ||
-                actor.has_style_class_name('quick-toggle-has-menu') ||
                 actor.has_style_class_name('quick-toggle') ||
                 actor.has_style_class_name('quick-slider') ||
                 actor.has_style_class_name('quick-toggle-menu')) {
@@ -307,21 +306,8 @@ export class QuickSettingsManager extends MenuGlass {
         const nextSystemItem = inSystemItem ||
             (actor instanceof St.Widget && actor.has_style_class_name('quick-settings-system-item'));
         for (const child of actor.get_children())
-            this._collectAdaptivePods(child, pods, nextSystemItem);
+            this._collectPods(child, pods, nextSystemItem);
         return pods;
-    }
-
-    _createAdaptive() {
-        this._adaptive = new AdaptiveText({
-            settings: this._settings,
-            prefix: this._keyPrefix,
-            glasses: () => [this.glass],
-            rect: () => {
-                const body = this._menuBodyRect();
-                return body && { x: body[0], y: body[1], width: body[2], height: body[3] };
-            },
-            painters: [new ClassPainter(() => this._collectAdaptivePods(this.menu.box), 'fluid-glass-qs-light', 'fluid-glass-qs-dark')],
-        });
     }
 
     _findAllButtons(actor, foundButtons = []) {
@@ -526,8 +512,8 @@ export class QuickSettingsManager extends MenuGlass {
         if (!this._isEffectActive)
             return;
         this._isEffectActive = false;
-        this._adaptive?.destroy();
-        this._adaptive = null;
+        this._glassText?.clear();
+        this._glassText = null;
         this._clearButtonStyles();
         this._clearSubmenuFix();
         this._disconnectEffectSignals();

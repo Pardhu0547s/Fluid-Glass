@@ -23,7 +23,7 @@ run() {
 # by side with the other checks (one after another on machines under 6 cores);
 # their results are printed at the end.
 declare -A shell_pid=()
-CONTRAST_BACKDROPS=(white,black grey,browser terminal,colors)
+CONTRAST_RUNS=("white,black-"{dark,light} "grey,browser-"{dark,light} "terminal,colors-"{dark,light})
 start_shell() {
     local job="$1"; shift
     "$@" >"${TMP}/${job}.out" 2>&1 &
@@ -33,8 +33,8 @@ start_shell() {
 if ! ${QUICK}; then
     start_shell stress env FG_TEST_PART=stress "${REPO}/tests/run-headless.sh" 30
     start_shell ui env FG_TEST_PART=ui "${REPO}/tests/run-headless.sh" 30
-    for backdrops in "${CONTRAST_BACKDROPS[@]}"; do
-        start_shell "contrast-${backdrops}" env FG_TEST_PART=contrast FG_TEST_BACKDROPS="${backdrops}" "${REPO}/tests/run-headless.sh" 30
+    for contrast in "${CONTRAST_RUNS[@]}"; do
+        start_shell "contrast-${contrast}" env FG_TEST_PART=contrast FG_TEST_BACKDROPS="${contrast%-*}" FG_TEST_STYLE="${contrast#*-}" "${REPO}/tests/run-headless.sh" 30
     done
     start_shell audit env FG_TEST_AUDIT=1 FG_TEST_UBUNTU=1 "${REPO}/tests/run-headless.sh" 200
     start_shell login "${REPO}/tests/run-login-screen.sh"
@@ -106,7 +106,7 @@ else
 fi
 
 if ! ${QUICK}; then
-    for job in stress ui "${CONTRAST_BACKDROPS[@]/#/contrast-}" audit login; do
+    for job in stress ui "${CONTRAST_RUNS[@]/#/contrast-}" audit login; do
         case "${job}" in
             stress) step "Headless GNOME Shell: settings stress and enable/disable cycles" ;;
             ui) step "Headless GNOME Shell: surfaces and features" ;;

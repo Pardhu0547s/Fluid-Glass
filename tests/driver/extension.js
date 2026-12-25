@@ -1079,8 +1079,6 @@ async function checkFeatures(master) {
                 const menuGlasses = [...liveBackdropGlasses].filter(g => g.mapped && /^(menu:|uiPopup)/.test(g._owner)).map(g => g._owner);
                 check(layer._menu.isOpen && menuGlasses.length === 1, `a widget's menu has one glass (${menuGlasses.join(', ')})`);
                 layer._menu.close(false);
-                const schemes = [...layer._items.values()].map(card => card.glass._renderer._lightScheme);
-                check(new Set(schemes).size === 1, `desktop widgets share one text color (light glass: ${schemes.join(', ')})`);
                 ds.set_strv('desktop-widgets', ['weather', 'events']);
                 await sleep(800);
                 const mediaGone = !layer._items.has('media');

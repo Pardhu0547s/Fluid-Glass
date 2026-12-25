@@ -6,7 +6,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
-import { AdaptiveText, ClassPainter, TextPainter, restingRect } from '../adaptiveText.js';
+import { GlassText, ClassPainter, TextPainter } from '../glassText.js';
 import { getAllocatedSize, isActorValid, resolveGlassOrigin, stackGlassBelow } from '../actors.js';
 import { applyMaterial, materialKeys } from '../material.js';
 const TILE_OUTSET = 4;
@@ -48,7 +48,7 @@ export class MenuManager extends MenuGlass {
     _measureLaterIds = new Set();
     _restoreQuickSettings = null;
     _tickId;
-    _adaptive = null;
+    _glassText = null;
     _settingsSignals;
     _isEffectActive;
     _stableBaseW;
@@ -444,16 +444,9 @@ export class MenuManager extends MenuGlass {
         this.animActor.translation_x = this._menuXoffset;
         this.animActor.translation_y = this._menuYoffset;
         this._glassExpand = this._settings.get_int(this._key('glass-expand'));
-        this._adaptive = new AdaptiveText({
-            settings: this._settings,
-            prefix: this._keyPrefix,
-            glasses: () => [this.glass],
-            rect: () => restingRect(this.animActor),
-            painters: [
-                new ClassPainter(() => [this.animActor], 'fluid-glass-light', 'fluid-glass-dark'),
-                new TextPainter(() => [this.menu.actor], { skip: actor => this._isCard(actor) }),
-            ],
-        });
+        this._glassText = new GlassText(
+            new ClassPainter(() => [this.animActor], 'fluid-glass-light', 'fluid-glass-dark'),
+            new TextPainter(() => [this.menu.actor], { skip: actor => this._isCard(actor) }));
         const glass = new BackdropGlass({
             extensionPath: this.extensionPath, settings: this._settings, logger: this._logger, owner: this._label,
             outline: this._keyPrefix,
@@ -478,10 +471,10 @@ export class MenuManager extends MenuGlass {
                     this._stableBaseW = undefined;
                     this._stableBaseH = undefined;
                     startFrameSync();
-                    this._adaptive.start();
+                    this._glassText.start();
                 }
                 else {
-                    this._adaptive.stop();
+                    this._glassText.stop();
                 }
             })
         });
@@ -620,8 +613,8 @@ export class MenuManager extends MenuGlass {
         if (!this._isEffectActive)
             return;
         this._isEffectActive = false;
-        this._adaptive?.destroy();
-        this._adaptive = null;
+        this._glassText?.clear();
+        this._glassText = null;
         this._disconnectEffectSources();
         this._restoreMenuActors();
         this._releaseGlass();

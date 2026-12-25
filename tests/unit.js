@@ -566,7 +566,7 @@ test('looking for text stays cheap in a large picture', () => {
 
 // --------------------------------------------------------------- luminance
 {
-    const {LIGHT_TEXT, DARK_TEXT, linearChannel, meanLuminance, wantsDarkText, weightedMean} = await load('glass/luminance.js');
+    const {LIGHT_TEXT, DARK_TEXT, linearChannel, meanLuminance, wantsDarkText} = await load('glass/luminance.js');
     const flat = (...rgb) => ({data: Uint8Array.from([...rgb, ...rgb]), width: 2, height: 1, stride: 6, channels: 3});
     const grey = v => Math.round(Math.max(0, Math.min(1, v)) * 255);
     const luminanceOf = hex => meanLuminance(flat(...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))));
@@ -577,13 +577,9 @@ test('looking for text stays cheap in a large picture', () => {
         near(meanLuminance(flat(0, 0, 0)), 0, 'black', 1e-6);
         eq(meanLuminance({data: new Uint8Array(4), width: 1, height: 1, stride: 4, channels: 4}), null, 'transparent');
     });
-    test('weightedMean: larger areas count for more, unknown values for nothing', () => {
-        near(weightedMean([1, 0], [3, 1]), 0.75, 'weighted', 1e-9);
-        eq([weightedMean([null, 0.5], [9, 1]), weightedMean([null], [1]), weightedMean([], [])], [0.5, null, null]);
-    });
     test('wantsDarkText: keeps its answer near the pivot', () => {
         eq([wantsDarkText(1), wantsDarkText(0)], [true, false]);
-        eq([wantsDarkText(0.2, 'auto', false), wantsDarkText(0.2, 'auto', true)], [false, true]);
+        eq([wantsDarkText(0.2, false), wantsDarkText(0.2, true)], [false, true]);
     });
     test('glass shader limits leave 4.5:1 for both text colors, also under a hover highlight', () => {
         const [, bytes] = GLib.file_get_contents(`${EXT}/shaders/glass.frag`);

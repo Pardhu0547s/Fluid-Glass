@@ -28,7 +28,7 @@ import {
 import {CCGrid} from './ccGrid.js';
 import {bundledIcon} from '../icons.js';
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
-import {AdaptiveText, ClassPainter, restingRect} from '../../glass/adaptiveText.js';
+import {GlassText, ClassPainter} from '../../glass/glassText.js';
 import {Spring, stepMenuSpring, addFrameTicker, removeFrameTicker, motionAllowed } from '../../glass/animation.js';
 
 import {
@@ -71,7 +71,7 @@ export const ControlCenter = GObject.registerClass({
         this._syncing = false;
         this._disposed = false;
         this._glassHandle = null;
-        this._adaptive = null;
+        this._glassText = null;
 
         this.connect('destroy', () => {
             this._disposed = true;
@@ -395,13 +395,7 @@ export const ControlCenter = GObject.registerClass({
 
         this.menu.box.add_child(content);
 
-        this._adaptive = new AdaptiveText({
-            settings: this._extension.getGlassSettings(),
-            prefix: 'panel-menu',
-            glasses: () => [this._glassHandle?.glass],
-            rect: () => restingRect(this.menu.box),
-            painters: [new ClassPainter(() => [this.menu.box], 'fluid-glass-cc-light', 'fluid-glass-cc-dark')],
-        });
+        this._glassText = new GlassText(new ClassPainter(() => [this.menu.box], 'fluid-glass-cc-light', 'fluid-glass-cc-dark'));
         this._rebuildGlass();
 
         const glassSettings = this._extension?.getGlassSettings?.();
@@ -485,9 +479,9 @@ export const ControlCenter = GObject.registerClass({
                 this.menu.box.set_pivot_point(0.5, 0);
                 this._syncAppearance();
                 startSpring(1);
-                this._adaptive.start();
+                this._glassText.start();
             } else {
-                this._adaptive.stop();
+                this._glassText.stop();
                 startSpring(0);
             }
         });
@@ -535,7 +529,6 @@ export const ControlCenter = GObject.registerClass({
         } catch (e) {
             log.error('attachMultiRegionGlass:', e);
         }
-        this._adaptive.refresh();
     }
 
     _getVisibleModules() {
@@ -786,9 +779,9 @@ export const ControlCenter = GObject.registerClass({
         this._adapters = null;
         this._iface = this._notif = null;
         this._extension = null;
-        if (this._adaptive) {
-            this._adaptive.destroy();
-            this._adaptive = null;
+        if (this._glassText) {
+            this._glassText.clear();
+            this._glassText = null;
         }
         if (this._glassHandle) {
             this._glassHandle.destroy();
