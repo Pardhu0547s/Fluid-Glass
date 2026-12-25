@@ -12,7 +12,6 @@ import { formatTime } from 'resource:///org/gnome/shell/misc/dateUtils.js';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
 import { addFrameTicker, removeFrameTicker } from '../animation.js';
-import { AdaptiveText, TextPainter } from '../adaptiveText.js';
 import { verticalBoxParams } from '../shellVersion.js';
 import { ContentLens } from '../rendering/pipelines.js';
 import { SHADER_PADDING } from '../actors.js';
@@ -60,7 +59,6 @@ export class GlassCard {
     _settingsIds = [];
     _lastSize = '';
     _lastShown = false;
-    _text;
     _shown = true;
 
     constructor(id, env, width) {
@@ -77,15 +75,10 @@ export class GlassCard {
         this.box = new St.BoxLayout({ style_class: 'fluid-glass-desktop-card', width, ...verticalBoxParams() });
         this.actor.add_child(this.box);
         connectClicks(this.actor, () => this.activate(), (x, y) => env.menu(this, x, y));
-        this._text = new AdaptiveText({
-            settings: env.settings, prefix: 'desktop-widget', glasses: () => [this.glass],
-            painters: [new TextPainter(() => [this.box])],
-        });
         const watch = (key, fn) => this._settingsIds.push(env.settings.connect(`changed::${key}`, fn));
         for (const key of ['tint-color', 'tint-strength', 'blur-radius', 'corner-radius', 'brightness', 'contrast', 'saturation'])
             watch(`desktop-widget-${key}`, () => this._applyMaterial());
         this._applyMaterial();
-        this._text.start();
     }
 
     activate() {
@@ -106,11 +99,6 @@ export class GlassCard {
         const s = this.env.settings;
         applyMaterial(this.glass, s, 'desktop-widget');
         this.box.set_style(`border-radius: ${s.get_double('desktop-widget-corner-radius')}px;`);
-    }
-
-    contentChanged() {
-        this._text.invalidate();
-        this.env.relayout();
     }
 
     size() {
@@ -140,8 +128,6 @@ export class GlassCard {
             this.glass.setGlassGeometry(m - p, m - p, w + p * 2, h + p * 2);
             this.actor.set_size(w, h);
         }
-        if (changed)
-            this._text.invalidate();
         if (shown && this.actor.mapped) {
             ensureGlassAllocated(this.glass);
             this.glass.syncSources();
@@ -153,7 +139,6 @@ export class GlassCard {
         for (const id of this._settingsIds)
             this.env.settings.disconnect(id);
         this._settingsIds = [];
-        this._text.destroy();
         this.glass.cleanup();
         if (isActorValid(this.actor))
             this.actor.destroy();
@@ -216,7 +201,7 @@ export class EventsWidget extends GlassCard {
         this._list.destroy_all_children();
         if (!source?.hasCalendars) {
             this._list.add_child(new St.Label({ text: 'No calendars', style_class: 'lg-dim' }));
-            this.contentChanged();
+            this.env.relayout();
             return;
         }
         const now = new Date();
@@ -240,7 +225,7 @@ export class EventsWidget extends GlassCard {
         }
         if (events.length === 0)
             this._list.add_child(new St.Label({ text: 'Nothing else today or tomorrow', style_class: 'lg-dim' }));
-        this.contentChanged();
+        this.env.relayout();
     }
 
     destroy() {
@@ -395,7 +380,7 @@ export class WeatherWidget extends GlassCard {
             this._showShellWeather();
         }
         else {
-            this._show('Install GNOME Weather, or choose a place in the Liquid Glass preferences');
+            this._show('Install GNOME Weather to see the forecast here');
         }
     }
 
@@ -416,18 +401,19 @@ export class WeatherWidget extends GlassCard {
     _show(report) {
         if (typeof report === 'string') {
             this._place.text = 'Weather';
-            this._icon.icon_name = 'weather-severe-alert-symbolic';
-            this._temp.text = '';
+            this._icon.icon_name = 'weather-few-clouds-symbolic';
+            this._temp.visible = false;
             this._summary.text = report;
             this._summary.clutter_text.line_wrap = true;
             this._hours.destroy_all_children();
             this._credit.visible = false;
-            this.contentChanged();
+            this.env.relayout();
             return;
         }
         this._place.text = report.place;
         this._icon.icon_name = report.icon;
         this._temp.text = report.temp;
+        this._temp.visible = true;
         this._summary.text = report.range ? `${report.summary}\n${report.range}` : report.summary;
         this._hours.destroy_all_children();
         for (const hour of report.hours) {
@@ -439,7 +425,7 @@ export class WeatherWidget extends GlassCard {
         }
         this._credit.text = report.credit;
         this._credit.visible = !!report.credit;
-        this.contentChanged();
+        this.env.relayout();
     }
 
     _gweatherUnit() {
@@ -495,7 +481,7 @@ export class WeatherWidget extends GlassCard {
             return;
         const info = client.info;
         if (!client.hasLocation) {
-            this._show('Choose a location in GNOME Weather, or a place in the Liquid Glass preferences');
+            this._show('Choose a location in GNOME Weather');
             return;
         }
         if (!info.is_valid()) {
@@ -752,7 +738,7 @@ export class MediaWidget extends GlassCard {
         const playing = this._property(player, 'PlaybackStatus') === 'Playing';
         this._playButton.child.icon_name = playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
         this._listen(playing);
-        this.contentChanged();
+        this.env.relayout();
     }
 
     _listen(playing) {
@@ -903,7 +889,7 @@ export class AudioSpectrum {
             Gst.init(null);
         let pipeline;
         try {
-            pipeline = Gst.parse_launch('pulsesrc device=@DEFAULT_MONITOR@ client-name="Liquid Glass" latency-time=10000 buffer-time=40000 ' +
+            pipeline = Gst.parse_launch('pulsesrc device=@DEFAULT_MONITOR@ client-name="Fluid Glass" latency-time=10000 buffer-time=40000 ' +
                 `! audio/x-raw,rate=${RATE},channels=1 ! audioconvert ` +
                 `! spectrum bands=${BANDS} threshold=${THRESHOLD_DB} interval=${INTERVAL_MS * 1000000} ! fakesink sync=false`);
         }

@@ -5,7 +5,7 @@ import { getTransformedRect, isActorValid } from './actors.js';
 import { addFrameTicker, crossFadeColorAt, hexToRgb, motionAllowed, removeFrameTicker } from './animation.js';
 import { isDarkGlass } from './appearance.js';
 import { coveredBy, ownBackgroundLuminance, readBackdropCopy, readStage } from './backdropSampling.js';
-import { DARK_TEXT, LIGHT_TEXT, meanLuminance, throughGlass, wantsDarkText } from './luminance.js';
+import { DARK_TEXT, LIGHT_TEXT, meanLuminance, throughGlass, wantsDarkText, weightedMean } from './luminance.js';
 import { subscribeSceneEvents } from './sceneEvents.js';
 import { reportError } from '../core/log.js';
 
@@ -226,14 +226,15 @@ export class TextPainter {
 //                     `<prefix>-adaptive-text-preference` live
 //   glasses()         the surface's glass actors
 //   rect()            the part of the stage the surface covers when at rest;
-//                     by default, what the first painter's actors cover
+//                     by default, each of the first painter's actors counts
+//                     for the area it covers
 //   painters          ClassPainter / TextPainter objects that show the choice
 export class AdaptiveText {
     constructor({ settings, prefix, glasses, rect, painters }) {
         this._settings = settings;
         this._keys = { enable: `${prefix}-enable-adaptive-text-color`, preference: `${prefix}-adaptive-text-preference` };
         this._glasses = glasses;
-        this._rect = rect ?? (() => this._paintedRect());
+        this._rects = rect ? () => [rect()] : () => this._paintedRects();
         this._painters = painters;
         this._darkText = null;
         this._run = 0;
@@ -351,14 +352,16 @@ export class AdaptiveText {
         const glasses = this._liveGlasses();
         if (!this._settings.get_boolean(this._keys.enable) || (isDarkGlass() && glasses.some(glass => glass.carriesText)))
             return false;
-        const rect = this._rect();
-        if (!rect || rect.width < 1 || rect.height < 1) {
+        const rects = this._rects().filter(rect => rect?.width >= 1 && rect.height >= 1);
+        if (rects.length === 0) {
             // Not laid out yet: look again shortly.
             if (this._retries-- > 0)
                 this._updateSoon();
             return this._darkText ?? false;
         }
-        const luminance = await this._measure(rect, glasses);
+        const areas = rects.map(rect => rect.width * rect.height);
+        const measured = await Promise.all(rects.map(rect => this._measure(rect, glasses)));
+        const luminance = weightedMean(measured, areas);
         if (luminance === null)
             return this._darkText ?? false;
         return wantsDarkText(luminance, this._settings.get_string(this._keys.preference), this._darkText);
@@ -378,16 +381,10 @@ export class AdaptiveText {
         return luminance !== null && glass ? throughGlass(luminance, glass.uniformValues) : luminance;
     }
 
-    _paintedRect() {
-        const rects = this._painters[0].actors().filter(actor => actor.mapped).map(actor => getTransformedRect(actor));
-        if (rects.length === 0)
-            return null;
-        const x = Math.min(...rects.map(r => r[0]));
-        const y = Math.min(...rects.map(r => r[1]));
-        return {
-            x, y,
-            width: Math.max(...rects.map(r => r[0] + r[2])) - x,
-            height: Math.max(...rects.map(r => r[1] + r[3])) - y,
-        };
+    _paintedRects() {
+        return this._painters[0].actors().filter(actor => actor.mapped).map(actor => {
+            const [x, y, width, height] = getTransformedRect(actor);
+            return { x, y, width, height };
+        });
     }
 }

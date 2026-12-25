@@ -28,7 +28,7 @@ function findByStyleClass(root, className, out = []) {
 
 // Style classes of menus that already have their own Fluid Glass styling.
 const OWNED_MENU_CLASSES = ['fluid-glass-cc-menu', 'fluid-glass-system-menu', 'fluid-glass-status-menu',
-    'fluid-glass-transparent'];
+    'fluid-glass-desktop-menu', 'fluid-glass-transparent'];
 const OWNED_MENU_BOX_CLASSES = ['fluid-glass-cc-popup', 'fluid-glass-menu-root',
     'fluid-glass-system-menu-content', 'fluid-glass-status-menu-content',
     'fluid-glass-extra-status-menu-content', 'fluid-glass-ui-popup-content'];

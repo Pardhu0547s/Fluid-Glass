@@ -85,5 +85,9 @@ grep -nE 'JS ERROR|JS WARNING|Error:|TypeError|ReferenceError|SyntaxError|Except
   | grep -vE '\[FG-TEST\] (PASS|INFO)' | head -200
 echo
 echo "Full log: ${OUT}"
+# An error Fluid Glass catches is only logged, so it has to fail the run here.
+# "unable to lay out" is the dock waiting for its first size.
+CAUGHT="$(grep -aE '\[Fluid Glass\]' "${LOG}" | grep -av 'dock: unable to lay out' | sort | uniq -c || true)"
+if [ -n "${CAUGHT}" ]; then echo "FAIL errors Fluid Glass logged:"; echo "${CAUGHT}"; exit 1; fi
 if grep -q '\[FG-TEST\] FAIL' "${LOG}" || grep -q 'JS ERROR' "${LOG}"; then exit 1; fi
 grep -q '\[FG-TEST\] DONE' "${LOG}" || { echo "Driver did not finish"; exit 1; }

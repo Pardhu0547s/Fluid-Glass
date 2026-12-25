@@ -442,7 +442,11 @@ export const Services = class {
                     try {
                         enumerator = dir.enumerate_children_finish(res);
                     } catch (err) {
-                        reject(err);
+                        // No such folder: nothing recent in it.
+                        if (err.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+                            resolve([[], 0]);
+                        else
+                            reject(err);
                         return;
                     }
                     const readBatch = () => {

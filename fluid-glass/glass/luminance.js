@@ -43,6 +43,18 @@ export function meanLuminance({ data, width, height, stride, channels }, x0 = 0,
     return weight > 0 ? sum / weight : null;
 }
 
+// Mean of the values that are not null, or null when none is known.
+export function weightedMean(values, weights) {
+    let sum = 0, weight = 0;
+    values.forEach((value, i) => {
+        if (value === null)
+            return;
+        sum += value * weights[i];
+        weight += weights[i];
+    });
+    return weight > 0 ? sum / weight : null;
+}
+
 // Luminance of a backdrop as seen through glass with these shader uniforms.
 export function throughGlass(luminance, uniforms) {
     const get = (name, fallback) => uniforms.get(name) ?? fallback;

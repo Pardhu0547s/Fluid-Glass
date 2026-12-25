@@ -651,7 +651,7 @@ test('wallpaper-like backdrops are not text (gradient, blobs, outlines)', () => 
 
 // --------------------------------------------------------------- luminance
 {
-    const {LIGHT_TEXT, DARK_TEXT, linearChannel, meanLuminance, backingOpacity, wantsDarkText} = await load('glass/luminance.js');
+    const {LIGHT_TEXT, DARK_TEXT, linearChannel, meanLuminance, backingOpacity, wantsDarkText, weightedMean} = await load('glass/luminance.js');
     const flat = (...rgb) => ({data: Uint8Array.from([...rgb, ...rgb]), width: 2, height: 1, stride: 6, channels: 3});
     const grey = v => Math.round(Math.max(0, Math.min(1, v)) * 255);
     const luminanceOf = hex => meanLuminance(flat(...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))));
@@ -661,6 +661,10 @@ test('wallpaper-like backdrops are not text (gradient, blobs, outlines)', () => 
         near(meanLuminance(flat(255, 255, 255)), 1, 'white', 1e-6);
         near(meanLuminance(flat(0, 0, 0)), 0, 'black', 1e-6);
         eq(meanLuminance({data: new Uint8Array(4), width: 1, height: 1, stride: 4, channels: 4}), null, 'transparent');
+    });
+    test('weightedMean: larger areas count for more, unknown values for nothing', () => {
+        near(weightedMean([1, 0], [3, 1]), 0.75, 'weighted', 1e-9);
+        eq([weightedMean([null, 0.5], [9, 1]), weightedMean([null], [1]), weightedMean([], [])], [0.5, null, null]);
     });
     test('wantsDarkText: keeps its answer near the pivot', () => {
         eq([wantsDarkText(1), wantsDarkText(0)], [true, false]);

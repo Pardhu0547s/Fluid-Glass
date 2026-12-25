@@ -9,8 +9,9 @@ import { MonitorGroup } from 'resource:///org/gnome/shell/ui/workspaceAnimation.
 import { isActorValid } from '../actors.js';
 import { addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop } from '../animation.js';
 import { MENU_ANIMATION, canCloneSource, resetHoverCursor, setHoverCursor } from '../shellVersion.js';
+import { AdaptiveText, TextPainter } from '../adaptiveText.js';
 import { MenuManager } from '../surfaces/menuManager.js';
-import { WeatherWidget, EventsWidget, MediaWidget } from './widgets.js';
+import { GlassCard, WeatherWidget, EventsWidget, MediaWidget } from './widgets.js';
 import { parseAnchors, parsePositions, placeAtFraction, fractionOf, sanitizeAnchor, stackAt, stackColumns, snapMove, placeBeside, resizeRect } from './placement.js';
 import { GlassClock } from './clock.js';
 export const WIDGET_IDS = ['weather', 'events', 'media'];
@@ -36,6 +37,7 @@ export class DesktopLayer {
     _menu = null;
     _menuManager = null;
     _menuGlass = null;
+    _cardText = null;
     _edit = null;
 
     constructor(_path, _settings, _logger, _openPreferences) {
@@ -102,6 +104,7 @@ export class DesktopLayer {
             this._items.set(id, item);
             this._container.add_child(item.actor);
         }
+        this._cardText.refresh();
         this._queueLayout();
     }
 
@@ -142,7 +145,16 @@ export class DesktopLayer {
             errorTag: 'DesktopLayer',
             step: () => this._step(),
         });
+        // The widgets are one group: all of them have light text or dark text.
+        this._cardText = new AdaptiveText({
+            settings: this._settings, prefix: 'desktop-widget',
+            glasses: () => this._cards().map(card => card.glass),
+            painters: [new TextPainter(() => this._cards().map(card => card.box))],
+        });
+        this._cardText.start();
         const menu = new PopupMenu.PopupMenu(Main.layoutManager.dummyCursor, 0, St.Side.TOP);
+        // Tells dialogManager.js, before it sees the menu, that it has its own glass.
+        menu.actor.add_style_class_name('fluid-glass-desktop-menu');
         Main.layoutManager.uiGroup.add_child(menu.actor);
         menu.actor.hide();
         this._menu = menu;
@@ -151,6 +163,10 @@ export class DesktopLayer {
         this._menuGlass = new MenuManager(this._path, this._settings, this._logger, { menu }, false, 'enable-extra-menu-glass', 'panel-menu', 'menu:desktop', false, 'desktop-widget-menu-animation');
         this._menuGlass.setup();
         this._syncWorkspace();
+    }
+
+    _cards() {
+        return [...this._items.values()].filter(item => item instanceof GlassCard);
     }
 
     _firstWorkspaceOnly() {
@@ -189,6 +205,8 @@ export class DesktopLayer {
         for (const { target, id } of this._signals)
             target.disconnect(id);
         this._signals = [];
+        this._cardText?.destroy();
+        this._cardText = null;
         this._menuGlass?.cleanup();
         this._menuGlass = null;
         this._menu?.destroy();
@@ -251,6 +269,7 @@ export class DesktopLayer {
         if (this._needsLayout) {
             this._needsLayout = false;
             this._layout();
+            this._cardText.invalidate();
         }
         this._edit?.sync();
     }

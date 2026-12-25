@@ -400,10 +400,6 @@ export const EditorMethods = {
                 grid.push({actor: tile, shape: 'wide'});
         }
         this._grid.setModules(grid);
-        if (this._adaptive?.isEnabled()) {
-            if (this.menu?.box)
-                this._adaptive.applyPending([this.menu.box]);
-            this._adaptive.invalidate();
-        }
+        this._adaptive?.invalidate();
     },
 };
