@@ -26,6 +26,15 @@ bash "${SYNC}" --sys-root "${R}" --user-name "$(id -un)" --user-home "${H}" --pr
 ok "a preset change reaches the login screen" "grep -qx \"glass-preset='deep-frosted'\" '${KEYS}' && grep -qx 'menu-tiles=true' '${KEYS}'"
 ok "settings-only sync leaves the code alone" "[[ -f '${R}/usr/share/gnome-shell/extensions/${UUID}/marker' ]]"
 
+# Settings saved while a sync is running must not be missed.
+prefs "'midnight-glass'" true
+bash "${SYNC}" --sys-root "${R}" --user-name "$(id -un)" --user-home "${H}" --prefs-only --prefs-json "${H}/.config/fluid-glass/greeter-prefs.json" >/dev/null 2>&1 &
+sync_pid=$!
+for _ in {1..100}; do grep -qx "glass-preset='midnight-glass'" "${KEYS}" && break; sleep 0.05; done
+prefs "'electric-neon'" false
+wait "${sync_pid}"
+ok "settings saved during a sync still arrive" "grep -qx \"glass-preset='electric-neon'\" '${KEYS}' && grep -qx 'menu-tiles=false' '${KEYS}'"
+
 # A bad value (wrong type) and an unknown key are skipped; the rest still
 # reaches the login screen and dconf can compile it (TD-07 regression).
 printf '{"schemas": {"master": {"glass-preset": "\x27crystal\x27"}, "glass": {"menu-tiles": "not-a-bool", "glass-text-blur": "0.4", "no-such-key": "1"}}}\n' > "${H}/.config/fluid-glass/greeter-prefs.json"

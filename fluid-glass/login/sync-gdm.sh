@@ -12,6 +12,7 @@ REMOVE="false"
 PREFS_ONLY="false"
 SYNCED_ICONS=()
 AUTO_SYNC="false"
+ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -138,6 +139,8 @@ if [[ "${PREFS_ONLY}" == "true" && ! -d "${SYS_EXT_DIR}" ]]; then
   echo "Fluid Glass is not on the login screen yet; run ./install.sh first." >&2
   exit 1
 fi
+
+PREFS_SUM_BEFORE="$(sha256sum 2>/dev/null < "${PREFS_JSON:-/dev/null}" || true)"
 
 if [[ "${PREFS_ONLY}" != "true" ]]; then
 mkdir -p "${SYS_EXT_DIR}"
@@ -633,4 +636,15 @@ if [[ -z "${SYS_ROOT}" ]] && command -v restorecon >/dev/null 2>&1; then
   for iname in "${SYNCED_ICONS[@]}"; do
     [[ -d "${SYS_ICONS_DIR}/${iname}" ]] && restorecon -RF "${SYS_ICONS_DIR}/${iname}" 2>/dev/null || true
   done
+fi
+
+# systemd does not notice settings saved while this runs. Give a save that
+# belongs to the same change a moment to arrive, and start over if one did (a
+# few times at most, so that nothing can keep this going forever).
+if [[ "${PREFS_ONLY}" == "true" ]]; then
+  sleep 1
+  round="${FG_SYNC_ROUND:-1}"
+  if (( round < 5 )) && [[ "$(sha256sum 2>/dev/null < "${PREFS_JSON:-/dev/null}" || true)" != "${PREFS_SUM_BEFORE}" ]]; then
+    FG_SYNC_ROUND=$((round + 1)) exec bash "${BASH_SOURCE[0]}" "${ARGS[@]}"
+  fi
 fi

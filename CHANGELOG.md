@@ -6,6 +6,8 @@ landed on `main`.
 ## Unreleased
 
 ### Fixed
+- The login screen no longer misses settings saved while it was still copying
+  the previous ones.
 - A login-screen sync loop that could freeze the desktop, and a GNOME Shell
   crash when the theme or icons changed while the dock was rebuilt.
 - The dock's generated launchers and stylesheet moved from the shared /tmp to
@@ -29,6 +31,8 @@ landed on `main`.
 - ESLint and ShellCheck in the checks and CI (TD-03).
 
 ### Changed
+- Glass no longer blurs when there is text behind it. Settings → Advanced →
+  Blur Text Behind Glass turns that back on.
 - Applications grows out of the Dock's Apps icon and shrinks back into it.
 - Clearer glass: dark glass is no longer mixed with white, bright backgrounds
   keep their detail instead of turning flat grey, and the Liquid Glass slider

@@ -64,7 +64,8 @@ behind it.
    the other side of the text's brightness, so the text stays readable over
    both a black and a white area.
 
-`textBlurMonitor.js` frosts a surface while text shows through it. The top bar
+`textBlurMonitor.js` can frost a surface while text shows through it (off by
+default: `glass-text-blur`). The top bar
 has no glass: `topbar/theme.js` gives each of its sections light or dark text,
 whichever reads better on the wallpaper. `sceneEvents.js` tells it when that may
 have changed, and `backdropSampling.js` and `luminance.js` measure it. Glass
