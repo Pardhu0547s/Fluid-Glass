@@ -26,6 +26,8 @@ const CODE = Array.from({length: 90}, (_, i) =>
 const LIGHT = [245, 245, 247], DARK = [29, 29, 31];
 
 const BACKDROPS = {
+    // Only by name: FG_TEST_BACKDROPS=picture FG_TEST_PICTURE=/path/file.png.
+    picture: wall => wall.set_style(`background-image: url("${GLib.getenv('FG_TEST_PICTURE')}"); background-size: cover;`),
     white: wall => wall.set_style('background-color: #ffffff;'),
     black: wall => wall.set_style('background-color: #000000;'),
     grey: wall => wall.set_style('background-color: #808080;'),
@@ -226,7 +228,7 @@ async function surfaces(extension, sleep) {
 
 export async function runContrast({extension, log, check, sleep, screenshot}) {
     // FG_TEST_BACKDROPS=white,black: only these backdrops.
-    const names = (GLib.getenv('FG_TEST_BACKDROPS') ?? Object.keys(BACKDROPS).join(',')).split(',');
+    const names = (GLib.getenv('FG_TEST_BACKDROPS') ?? Object.keys(BACKDROPS).filter(name => name !== 'picture').join(',')).split(',');
     // FG_TEST_STYLE=dark: only this style.
     const styles = (GLib.getenv('FG_TEST_STYLE') ?? 'dark,light').split(',');
     const shots = GLib.getenv('FG_TEST_SHOTS');

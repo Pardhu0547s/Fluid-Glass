@@ -416,17 +416,17 @@ vec3 applySCB(vec3 color, float b, float c, float s) {
 }
 
 // Text glass keeps what shows through it on one side of the text's brightness,
-// so text has at least 4.5:1 contrast on any backdrop. Everything up to the
-// knee is left alone; past it, brightness eases towards the limit and never
-// crosses it. The limits are for #f5f5f7 and #1d1d1f text (luminance.js)
-// and leave room for a row's hover highlight.
-#define SCHEME_KNEE 0.26
-#define DARK_SCHEME_LIMIT 0.38
+// so text has at least 4.5:1 contrast on any backdrop. The curve starts out
+// leaving the backdrop as it is and bends evenly towards the limit, so bright
+// and dark parts stay apart and the glass looks clear. The limits are for
+// #f5f5f7 and #1d1d1f text (luminance.js) and leave room for a row's hover
+// highlight.
+#define DARK_SCHEME_LIMIT 0.41
 #define LIGHT_SCHEME_LIMIT 0.42
 
+// 0 stays 0 and 1 becomes `limit`.
 float easeToLimit(float x, float limit) {
-    float range = limit - SCHEME_KNEE;
-    return x <= SCHEME_KNEE ? x : SCHEME_KNEE + range * (1.0 - exp(-(x - SCHEME_KNEE) / range));
+    return x / (1.0 + (1.0 / limit - 1.0) * x * sqrt(x));
 }
 
 vec3 darkScheme(vec3 color) {

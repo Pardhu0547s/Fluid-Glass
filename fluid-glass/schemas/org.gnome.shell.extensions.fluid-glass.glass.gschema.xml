@@ -239,7 +239,7 @@
       <summary>Tint color (Hex)</summary>
     </key>
     <key name="notification-tint-strength" type="d">
-      <default>0.36</default>
+      <default>0.12</default>
       <summary>Tint strength</summary>
     </key>
     <key name="notification-blur-radius" type="i">
@@ -305,7 +305,7 @@
       <summary>Tint color (Hex)</summary>
     </key>
     <key name="quick-settings-tint-strength" type="d">
-      <default>0.36</default>
+      <default>0.12</default>
       <summary>Custom color strength</summary>
       <description>How strongly quick-settings-tint-color is applied. Independent of quick-settings-toggle-tint-strength.</description>
     </key>
@@ -405,7 +405,7 @@
 
     <key name="glass-frost" type="d">
       <range min="0.0" max="1.0"/>
-      <default>0.5</default>
+      <default>0.0</default>
       <summary>Liquid Glass</summary>
       <description>How frosted all glass is: 0 is clear, 1 is nearly solid. A surface whose own blur or tint is stronger keeps that.</description>
     </key>
@@ -527,7 +527,7 @@
       <summary>Tint color (Hex)</summary>
     </key>
     <key name="launcher-tint-strength" type="d">
-      <default>0.5</default>
+      <default>0.12</default>
       <summary>Tint strength</summary>
     </key>
     <key name="launcher-blur-radius" type="i">

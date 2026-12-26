@@ -4833,7 +4833,7 @@
     max-height: 40px !important;
     min-width: 0 !important;
     border-radius: 999px !important;
-    background-color: rgba(255, 255, 255, 0.06) !important;
+    background-color: rgba(255, 255, 255, 0.03) !important;
     border: 1px solid rgba(255, 255, 255, 0.24) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
     color: #f5f5f7 !important;
@@ -4856,7 +4856,7 @@
 
 .quick-settings .quick-toggle:checked,
 .quick-settings .quick-toggle-has-menu:checked {
-    background-color: rgba(255, 255, 255, 0.08) !important;
+    background-color: rgba(255, 255, 255, 0.05) !important;
     border-color: rgba(255, 255, 255, 0.36) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
     color: #f5f5f7 !important;
@@ -4864,7 +4864,7 @@
 
 .quick-settings .quick-toggle:checked:hover,
 .quick-settings .quick-toggle-has-menu:checked:hover {
-    background-color: rgba(255, 255, 255, 0.12) !important;
+    background-color: rgba(255, 255, 255, 0.10) !important;
 }
 
 .quick-settings .quick-toggle > StBoxLayout,

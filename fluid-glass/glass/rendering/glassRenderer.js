@@ -230,7 +230,8 @@ export class GlassRenderer {
         if (isHighContrast())
             least = Math.max(least, HIGH_CONTRAST_TINT);
         const tint = Math.max(this._baseTint, least);
-        const color = this._baseTint < least ? neutral : this._tintColor ?? [1, 1, 1];
+        // White would turn dark glass milky.
+        const color = this._baseTint < least || this._isDark() ? neutral : this._tintColor ?? [1, 1, 1];
         const [r, g, b] = color;
         this.uniforms.set('tint_r', r);
         this.uniforms.set('tint_g', g);
