@@ -16,8 +16,7 @@ export const WeatherWidget = GObject.registerClass({
         super._init('weather', size, onActivated);
         this._sky = '';
         this._openPreferences = openPreferences;
-        this._service = new WeatherService(settings);
-        this._serviceId = this._service.connect('changed', () => this._sync());
+        this._follow(new WeatherService(settings));
         this._sync();
     }
 
@@ -139,14 +138,6 @@ export const WeatherWidget = GObject.registerClass({
             row.add_child(item);
         }
         return row;
-    }
-
-    _onDispose() {
-        if (this._serviceId && this._service)
-            this._service.disconnect(this._serviceId);
-        this._serviceId = 0;
-        this._service?.destroy();
-        this._service = null;
     }
 });
 

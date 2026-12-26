@@ -167,7 +167,16 @@ export const WidgetCard = GObject.registerClass({
         this._onActivated = null;
     }
 
+    // Follows the service this card shows, and owns it.
+    _follow(service) {
+        this._service = service;
+        this._serviceId = service.connect('changed', () => this._sync());
+    }
+
     _onDispose() {
+        this._service?.disconnect(this._serviceId);
+        this._service?.destroy();
+        this._service = null;
     }
 });
 

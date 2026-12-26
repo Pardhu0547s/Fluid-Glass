@@ -500,6 +500,20 @@ export class FluidGlassNotificationCenter {
             message.remove_style_class_name('fluid-glass-nc-collapsed-stack-front');
     }
 
+    _removeNativeClickGesture(dateMenu) {
+        if (!this._nativeClickGesture)
+            return;
+        try {
+            dateMenu.remove_action(this._nativeClickGesture);
+        } catch (_e) {
+            try {
+                this._nativeClickGesture.set_enabled(false);
+            } catch (e) {
+                reportError('topbar/widgets/notificationCenter.js _removeNativeClickGesture', e);
+            }
+        }
+    }
+
     _installClockHook() {
         const dateMenu = PanelAdapter.dateMenu;
         if (!dateMenu)
@@ -507,17 +521,7 @@ export class FluidGlassNotificationCenter {
 
         this._hookedDateMenu = dateMenu;
         this._nativeClickGesture = PanelAdapter.dateMenuClickGesture;
-        if (this._nativeClickGesture) {
-            try {
-                dateMenu.remove_action(this._nativeClickGesture);
-            } catch (_e) {
-                try {
-                    this._nativeClickGesture.set_enabled(false);
-                } catch (e) {
-                    reportError('topbar/widgets/notificationCenter.js _installClockHook', e);
-                }
-            }
-        }
+        this._removeNativeClickGesture(dateMenu);
 
         this._clockClickGesture = new Clutter.ClickGesture();
         this._clockClickGesture.set_recognize_on_press(true);
@@ -533,17 +537,7 @@ export class FluidGlassNotificationCenter {
             return Clutter.EVENT_STOP;
         });
         this._clockMenuSetId = dateMenu.connect('menu-set', () => {
-            if (this._nativeClickGesture) {
-                try {
-                    dateMenu.remove_action(this._nativeClickGesture);
-                } catch (_e) {
-                    try {
-                        this._nativeClickGesture.set_enabled(false);
-                    } catch (e) {
-                        reportError('topbar/widgets/notificationCenter.js _installClockHook #2', e);
-                    }
-                }
-            }
+            this._removeNativeClickGesture(dateMenu);
             this._installNativeMenuRedirect();
         });
         this._installNativeMenuRedirect();

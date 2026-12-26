@@ -150,8 +150,6 @@ export let Dock = GObject.registerClass(
             this.dash = null;
             this._extraIcons = null;
             this._trashIcon = null;
-            this._recentFilesIcon = null;
-            this._downloadsIcon = null;
             this._silenceDashIcons(dash);
             if (dash.get_parent() === this)
                 this.remove_child(dash);
@@ -165,8 +163,6 @@ export let Dock = GObject.registerClass(
             this.add_child(this.createDash());
             this._icons = null;
             this._trashIcon = null;
-            this._recentFilesIcon = null;
-            this._downloadsIcon = null;
             this._beginAnimation();
         }
 
@@ -697,7 +693,6 @@ export let Dock = GObject.registerClass(
 
         preview() {
             this._preview = PREVIEW_FRAMES;
-            this.animator._computed = null;
         }
 
         animate(dt = 15) {

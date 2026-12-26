@@ -248,6 +248,15 @@ export class LaunchWindow {
             this._destroyImmediate();
     }
 
+    _toggleInsteadOf(overview) {
+        if (overview._visible)
+            overview.hide();
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this.toggle();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     _installInterceptors() {
         if (this._injection)
             return;
@@ -258,12 +267,7 @@ export class LaunchWindow {
             this._injection.overrideMethod(Overview.Overview.prototype, 'show', original => {
                 return function (controlsState = OverviewControls.ControlsState.WINDOW_PICKER) {
                     if (self.isEnabled() && controlsState === OverviewControls.ControlsState.APP_GRID) {
-                        if (this._visible)
-                            this.hide();
-                        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                            self.toggle();
-                            return GLib.SOURCE_REMOVE;
-                        });
+                        self._toggleInsteadOf(this);
                         return;
                     }
                     original.call(this, controlsState);
@@ -275,12 +279,7 @@ export class LaunchWindow {
             this._injection.overrideMethod(Overview.Overview.prototype, 'showApps', original => {
                 return function () {
                     if (self.isEnabled()) {
-                        if (this._visible)
-                            this.hide();
-                        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                            self.toggle();
-                            return GLib.SOURCE_REMOVE;
-                        });
+                        self._toggleInsteadOf(this);
                         return;
                     }
                     original.call(this);

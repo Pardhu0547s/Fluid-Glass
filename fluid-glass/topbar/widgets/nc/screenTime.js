@@ -143,8 +143,7 @@ export const ScreenTimeWidget = GObject.registerClass({
 }, class ScreenTimeWidget extends WidgetCard {
     _init(size, onActivated) {
         super._init('screentime', size, onActivated);
-        this._service = new ScreenTimeService();
-        this._serviceId = this._service.connect('changed', () => this._sync());
+        this._follow(new ScreenTimeService());
         _tickWhileMapped(this, () => this.refresh());
         this._sync();
     }
@@ -254,14 +253,6 @@ export const ScreenTimeWidget = GObject.registerClass({
             summary.hours[h].start).format(format) ?? '');
         box.add_child(_axis(labels, Clutter.ActorAlign.START));
         return box;
-    }
-
-    _onDispose() {
-        if (this._serviceId && this._service)
-            this._service.disconnect(this._serviceId);
-        this._serviceId = 0;
-        this._service?.destroy();
-        this._service = null;
     }
 });
 

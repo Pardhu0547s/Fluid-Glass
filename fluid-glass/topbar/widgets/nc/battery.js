@@ -48,8 +48,7 @@ export const BatteryWidget = GObject.registerClass({
             this.setContent(box);
         }
 
-        this._service = new BatteryService();
-        this._serviceId = this._service.connect('changed', () => this._sync());
+        this._follow(new BatteryService());
         this._sync();
     }
 
@@ -76,14 +75,6 @@ export const BatteryWidget = GObject.registerClass({
         this._status.text = this._size === 'small'
             ? service.statusText
             : service.timeText || service.statusText;
-    }
-
-    _onDispose() {
-        if (this._serviceId && this._service)
-            this._service.disconnect(this._serviceId);
-        this._serviceId = 0;
-        this._service?.destroy();
-        this._service = null;
     }
 });
 

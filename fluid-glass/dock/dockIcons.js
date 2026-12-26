@@ -350,7 +350,7 @@ export const IconMethods = {
                     this._dragging = true;
                     this._dragged = icon;
                 });
-                _draggable._dragEndId = _draggable.connect('drag-end', () => {
+                _draggable.connect('drag-end', () => {
                     this._dragging = false;
                     this._icons = null;
                 });

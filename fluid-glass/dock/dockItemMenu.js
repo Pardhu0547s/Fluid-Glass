@@ -243,9 +243,6 @@ export const DockItemList = GObject.registerClass(
 
             let first = children[0];
             children.forEach((l) => {
-                l._ox = first.x;
-                l._oy = first.y;
-                l._oz = 0;
                 l._label.opacity = 0;
                 l._x = l.x;
                 l._y = l.y;

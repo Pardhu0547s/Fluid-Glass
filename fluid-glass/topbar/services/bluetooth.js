@@ -4,16 +4,8 @@ import GnomeBluetooth from 'gi://GnomeBluetooth';
 import GObject from 'gi://GObject';
 
 import {_} from '../i18n.js';
-import { RFKILL_NAME, RFKILL_PATH } from '../../core/dbusNames.js';
 import { log, reportError } from '../../core/log.js';
-
-const RFKILL_XML = `
-<node><interface name="${RFKILL_NAME}">
-  <property name="BluetoothAirplaneMode" type="b" access="readwrite"/>
-  <property name="BluetoothHasAirplaneMode" type="b" access="read"/>
-</interface></node>`;
-
-const RfkillProxy = Gio.DBusProxy.makeProxyWrapper(RFKILL_XML);
+import { connectRfkill } from './rfkill.js';
 
 try {
     Gio._promisify(GnomeBluetooth.Client.prototype, 'connect_service');
@@ -62,15 +54,7 @@ export const BluetoothService = GObject.registerClass({
             log.error('create GnomeBluetooth client:', e);
         }
 
-        new RfkillProxy(Gio.DBus.session, RFKILL_NAME, RFKILL_PATH,
-            (proxy, error) => {
-                if (error || this._destroyed)
-                    return;
-                this._rfkill = proxy;
-                this._rfkillId = proxy.connect('g-properties-changed',
-                    () => this.emit('changed'));
-                this.emit('changed');
-            });
+        connectRfkill(this);
     }
 
     _trackDevice(device) {

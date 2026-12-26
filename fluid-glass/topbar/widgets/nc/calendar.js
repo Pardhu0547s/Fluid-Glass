@@ -33,14 +33,8 @@ export const CalendarWidget = GObject.registerClass({
             const now = GLib.DateTime.new_now_local();
             if (now.get_year() !== this._now.get_year() ||
                 now.get_month() !== this._now.get_month() ||
-                now.get_day_of_month() !== this._now.get_day_of_month()) {
-                const wasCurrent = this._displayedDate.get_year() === this._now.get_year() &&
-                    this._displayedDate.get_month() === this._now.get_month();
-                this._now = now;
-                if (wasCurrent)
-                    this._displayedDate = now;
-                this._render();
-            }
+                now.get_day_of_month() !== this._now.get_day_of_month())
+                this.refresh();
         });
         this.connect('destroy', () => {
             this._disposed = true;

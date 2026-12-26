@@ -1,6 +1,6 @@
 import Gio from 'gi://Gio';
 import St from 'gi://St';
-import { tempPath } from './utils.js';
+import { replaceFile, tempPath } from './utils.js';
 import { log } from '../core/log.js';
 
 export const Style = class {
@@ -46,13 +46,7 @@ export const Style = class {
         }
 
         this.style_contents[name] = content;
-        fn.replace_contents(
-            content,
-            null,
-            false,
-            Gio.FileCreateFlags.REPLACE_DESTINATION,
-            null
-        );
+        replaceFile(fn, content);
 
         theme.load_stylesheet(fn);
 

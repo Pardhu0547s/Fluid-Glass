@@ -31,8 +31,7 @@ export const UpNextWidget = GObject.registerClass({
 }, class UpNextWidget extends WidgetCard {
     _init(size, onActivated) {
         super._init('upnext', size, onActivated);
-        this._service = new UpNextService();
-        this._serviceId = this._service.connect('changed', () => this._sync());
+        this._follow(new UpNextService());
         _tickWhileMapped(this, () => this.refresh());
         this._sync();
     }
@@ -133,14 +132,6 @@ export const UpNextWidget = GObject.registerClass({
         const start = event.startsBefore ? '…' : formatEventTime(event.start);
         const end = event.endsAfter ? '…' : formatEventTime(event.end);
         return `${start} – ${end}`;
-    }
-
-    _onDispose() {
-        if (this._serviceId && this._service)
-            this._service.disconnect(this._serviceId);
-        this._serviceId = 0;
-        this._service?.destroy();
-        this._service = null;
     }
 });
 

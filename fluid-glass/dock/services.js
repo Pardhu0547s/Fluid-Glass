@@ -1,5 +1,5 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { tempPath, execArg } from './utils.js';
+import { tempPath, execArg, replaceFile } from './utils.js';
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -110,6 +110,21 @@ export const Services = class {
         this._trashDir = null;
     }
 
+    // Calls back when something leaves the folder or is renamed or finished.
+    _watchFolder(folder, callback) {
+        const monitor = folder.monitor(Gio.FileMonitorFlags.WATCH_MOVES, null);
+        monitor.connectObject('changed', (_monitor, _file, _otherFile, eventType) => {
+            switch (eventType) {
+                case Gio.FileMonitorEvent.CHANGED:
+                case Gio.FileMonitorEvent.CREATED:
+                case Gio.FileMonitorEvent.MOVED_IN:
+                    return;
+            }
+            callback();
+        }, this);
+        return monitor;
+    }
+
     setupTrash() {
         if (this._trashMonitor) {
             this._trashMonitor.disconnectObject(this);
@@ -121,23 +136,7 @@ export const Services = class {
             return;
         }
         this._trashDir = Gio.File.new_for_uri('trash:///');
-        this._trashMonitor = this._trashDir.monitor(
-            Gio.FileMonitorFlags.WATCH_MOVES,
-            null
-        );
-        this._trashMonitor.connectObject(
-            'changed',
-            (fileMonitor, file, otherFile, eventType) => {
-                switch (eventType) {
-                    case Gio.FileMonitorEvent.CHANGED:
-                    case Gio.FileMonitorEvent.CREATED:
-                    case Gio.FileMonitorEvent.MOVED_IN:
-                        return;
-                }
-                this.checkTrash();
-            },
-            this
-        );
+        this._trashMonitor = this._watchFolder(this._trashDir, () => this.checkTrash());
         this.checkTrash();
     }
 
@@ -161,23 +160,7 @@ export const Services = class {
             this._downloadsDir = Gio.File.new_for_path('Downloads');
         }
 
-        this._downloadsMonitor = this._downloadsDir.monitor(
-            Gio.FileMonitorFlags.WATCH_MOVES,
-            null
-        );
-        this._downloadsMonitor.connectObject(
-            'changed',
-            (fileMonitor, file, otherFile, eventType) => {
-                switch (eventType) {
-                    case Gio.FileMonitorEvent.CHANGED:
-                    case Gio.FileMonitorEvent.CREATED:
-                    case Gio.FileMonitorEvent.MOVED_IN:
-                        return;
-                }
-                this._debounceCheckDownloads();
-            },
-            this
-        );
+        this._downloadsMonitor = this._watchFolder(this._downloadsDir, () => this._debounceCheckDownloads());
 
         this._debounceCheckDownloads();
     }
@@ -228,13 +211,7 @@ export const Services = class {
         let trashAction = 'gio trash --empty';
 
         let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=Trash\nExec=${openApp} trash:///\nIcon=user-trash\nStartupWMClass=trash-fluid-glass-dock\nActions=trash\n\n[Desktop Action trash]\nName=Empty Trash\nExec=${trashAction}\nTerminal=false\n`;
-        fn.replace_contents(
-            content,
-            null,
-            false,
-            Gio.FileCreateFlags.REPLACE_DESTINATION,
-            null
-        );
+        replaceFile(fn, content);
     }
 
     setupFolderIcon(name, title, icon, path) {
@@ -245,13 +222,7 @@ export const Services = class {
         let openApp = 'nautilus --select';
 
         let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${title}\nExec=${openApp} ${execArg(fullPath)}\nIcon=${icon}\nStartupWMClass=${name}-fluid-glass-dock\n`;
-        fn.replace_contents(
-            content,
-            null,
-            false,
-            Gio.FileCreateFlags.REPLACE_DESTINATION,
-            null
-        );
+        replaceFile(fn, content);
     }
 
     setupFolderIcons() {
@@ -299,13 +270,7 @@ export const Services = class {
             let content = `[Desktop Entry]\nVersion=1.0\nTerminal=false\nType=Application\nName=${label}\nExec=xdg-open ${execArg(location.get_uri())}\nIcon=${icon}\nStartupWMClass=mount-${this._toSafeFileName(
                 basename
             )}-fluid-glass-dock\nActions=unmount;\n\n[Desktop Action unmount]\nName=Unmount\nExec=${unmountExec}\n`;
-            fn.replace_contents(
-                content,
-                null,
-                false,
-                Gio.FileCreateFlags.REPLACE_DESTINATION,
-                null
-            );
+            replaceFile(fn, content);
         }
 
         this._mounts[mountId] = mount;

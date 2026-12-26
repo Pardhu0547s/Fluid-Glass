@@ -4,19 +4,10 @@ import GObject from 'gi://GObject';
 import NM from 'gi://NM';
 import { RFKILL_NAME, RFKILL_PATH } from '../../core/dbusNames.js';
 import { log, reportError } from '../../core/log.js';
+import { connectRfkill } from './rfkill.js';
 
 const NM_NAME = 'org.freedesktop.NetworkManager';
 const NM_PATH = '/org/freedesktop/NetworkManager';
-
-const RFKILL_XML = `
-<node><interface name="${RFKILL_NAME}">
-  <property name="AirplaneMode" type="b" access="readwrite"/>
-  <property name="HasAirplaneMode" type="b" access="read"/>
-  <property name="BluetoothAirplaneMode" type="b" access="readwrite"/>
-  <property name="BluetoothHasAirplaneMode" type="b" access="read"/>
-</interface></node>`;
-
-const RfkillProxy = Gio.DBusProxy.makeProxyWrapper(RFKILL_XML);
 
 export const ConnectivityService = GObject.registerClass({
     GTypeName: 'FluidGlass_ConnectivityService',
@@ -55,15 +46,7 @@ export const ConnectivityService = GObject.registerClass({
             this._devicesChanged();
         });
 
-        new RfkillProxy(Gio.DBus.session, RFKILL_NAME, RFKILL_PATH,
-            (proxy, error) => {
-                if (error || this._destroyed)
-                    return;
-                this._rfkill = proxy;
-                this._rfkillId = proxy.connect('g-properties-changed',
-                    () => this.emit('changed'));
-                this.emit('changed');
-            });
+        connectRfkill(this);
     }
 
     _devices(type) {
@@ -82,15 +65,7 @@ export const ConnectivityService = GObject.registerClass({
         for (const [device, id] of this._deviceIds)
             GObject.signal_handler_disconnect(device, id);
         this._deviceIds = [];
-        for (const device of this._devices(NM.DeviceType.ETHERNET)) {
-            this._deviceIds.push([device, device.connect('state-changed',
-                () => this.emit('changed'))]);
-            this._deviceIds.push([device, device.connect('notify::active-connection',
-                () => this.emit('changed'))]);
-            this._deviceIds.push([device, device.connect('notify::ip4-config',
-                () => this.emit('changed'))]);
-        }
-        for (const device of this._devices(NM.DeviceType.MODEM)) {
+        for (const device of [...this._devices(NM.DeviceType.ETHERNET), ...this._devices(NM.DeviceType.MODEM)]) {
             this._deviceIds.push([device, device.connect('state-changed',
                 () => this.emit('changed'))]);
             this._deviceIds.push([device, device.connect('notify::active-connection',

@@ -31,7 +31,6 @@ export let Animator = class {
             this._dots = [];
             this._badges = [];
         }
-        this._computed = null;
     }
 
     disable() {
@@ -226,7 +225,6 @@ export let Animator = class {
             ) {
                 nearestDistance = dst;
                 nearestIcon = icon;
-                icon._distance = dst;
             }
 
             icon._target = pos;
@@ -589,8 +587,6 @@ export let Animator = class {
                 }
             }
             targetSize = currentSize + appliedSize;
-            icon._deltaSize = appliedSize;
-            icon._targetSize = targetSize;
         }
         icon._scale = targetSize / unscaledIconSize;
 
@@ -642,8 +638,6 @@ export let Animator = class {
                     renderer.visible = true;
                 }
             }
-            icon._px = p[0] - renderOffset[0];
-            icon._py = p[1] - renderOffset[1];
         }
     }
 

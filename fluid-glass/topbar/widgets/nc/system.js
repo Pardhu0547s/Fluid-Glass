@@ -132,8 +132,7 @@ export const SystemWidget = GObject.registerClass({
         else
             this.setContent(this._largeLayout());
 
-        this._service = new SystemStatsService();
-        this._serviceId = this._service.connect('changed', () => this._sync());
+        this._follow(new SystemStatsService());
         this.connect('notify::mapped', () => this._service?.setActive(this.mapped));
         this._service.setActive(this.mapped);
         this._sync();
@@ -306,14 +305,6 @@ export const SystemWidget = GObject.registerClass({
             this._networkChart.chart.setData([rx, tx],
                 Math.max(NETWORK_SCALE_FLOOR, ...rx, ...tx));
         }
-    }
-
-    _onDispose() {
-        if (this._serviceId && this._service)
-            this._service.disconnect(this._serviceId);
-        this._serviceId = 0;
-        this._service?.destroy();
-        this._service = null;
     }
 });
 

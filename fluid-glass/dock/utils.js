@@ -10,6 +10,9 @@ export const tempPath = (path) => {
     return GLib.build_filenamev([dir, path]);
 };
 
+export const replaceFile = (file, content) =>
+    file.replace_contents(content, null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+
 export const getDistanceSqr = (pos1, pos2) => {
     let a = pos1[0] - pos2[0];
     let b = pos1[1] - pos2[1];

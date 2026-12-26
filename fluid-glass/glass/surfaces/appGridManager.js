@@ -244,7 +244,6 @@ export class AppGridManager {
 
                     lm._fgGridWidth = width - padH;
                     lm._fgGridHeight = height - padV;
-                    lm._fgGridSizeChanged = true;
 
                     const spacing = mgr._settings.get_int('app-grid-spacing');
                     const cfgIconSize = mgr._settings.get_int('app-grid-icon-size');
@@ -666,8 +665,6 @@ export class AppGridManager {
                                     setSizeManually: true,
                                     showLabel: false,
                                 });
-                                child._sourceItem = items[i];
-                                child._sourceFolder = this;
                                 child.icon.style_class = '';
                                 child.set_style_class_name('');
                                 child.icon.set_style('margin: 0; padding: 0;');
@@ -834,7 +831,6 @@ export class AppGridManager {
         const lm = grid?.layout_manager ?? grid?.layoutManager;
         if (lm) {
             lm.fixedIconSize = -1;
-            lm._fgGridSizeChanged = true;
             lm.allow_incomplete_pages = order === 0;
         }
 

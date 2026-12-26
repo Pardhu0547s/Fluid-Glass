@@ -236,6 +236,13 @@ export const EditorMethods = {
         return targetIndex >= 0 && targetIndex < peers.length;
     },
 
+    _swapControls(order, id, target) {
+        const from = order.indexOf(id);
+        const to = order.indexOf(target);
+        [order[from], order[to]] = [order[to], order[from]];
+        this._setControlOrder(order);
+    },
+
     _moveControl(id, delta) {
         const control = this._controls.get(id);
         if (!control)
@@ -245,10 +252,7 @@ export const EditorMethods = {
         const target = peers[peers.indexOf(id) + delta];
         if (!target)
             return;
-        const from = order.indexOf(id);
-        const to = order.indexOf(target);
-        [order[from], order[to]] = [order[to], order[from]];
-        this._setControlOrder(order);
+        this._swapControls(order, id, target);
     },
 
     _moveControlVertical(id, dir) {
@@ -271,10 +275,7 @@ export const EditorMethods = {
         const target = peers[targetIndex];
         if (!target)
             return;
-        const from = order.indexOf(id);
-        const to = order.indexOf(target);
-        [order[from], order[to]] = [order[to], order[from]];
-        this._setControlOrder(order);
+        this._swapControls(order, id, target);
     },
 
     _removeControl(id) {

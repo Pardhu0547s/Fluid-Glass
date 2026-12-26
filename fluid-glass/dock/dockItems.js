@@ -184,14 +184,6 @@ export const DockIcon = GObject.registerClass(
         _init(app) {
             super._init(app);
             this._dot.visible = false;
-
-            this._draggable._onButtonPress = () => {
-                return Clutter.EVENT_PROPAGATE;
-            };
-            this._draggable._onTouchEvent = () => {
-                return Clutter.EVENT_PROPAGATE;
-            };
-            this._draggable._grabActor = () => {};
         }
 
         _createIcon(size) {
