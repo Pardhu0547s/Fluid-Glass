@@ -14,7 +14,7 @@ import { startSyncLoop, stopStageLoop, RectTween, RectSpring } from '../animatio
 import { GlassText, TextPainter } from '../glassText.js';
 import { SHADER_PADDING } from '../actors.js';
 import { applyMaterial } from '../material.js';
-import { OpeningSpring } from './openingSpring.js';
+import { GROW, OpeningSpring } from './openingSpring.js';
 const PINNED_EXTRA_WIDTH = 80;
 const SIDE_MARGIN = 16;
 const TOP = 0.2;
@@ -319,7 +319,7 @@ export class Launcher {
         if (!this._shapeStarted) {
             this._shapeStarted = true;
             this._shape.start(rest, rest, now);
-            this._opening = new OpeningSpring(root, panel, now);
+            this._opening = new OpeningSpring(root, panel, now, GROW);
         }
         let x, y, gw, gh;
         if (this._opening.running) {

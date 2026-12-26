@@ -2,22 +2,27 @@ import Clutter from 'gi://Clutter';
 import { motionAllowed, Spring, stepMenuSpring } from '../animation.js';
 
 const FADE_MS = 170;
-const START_SCALE = 0.2;
-// A closing window has faded away before it has shrunk this far.
+// A closing window has faded away before it is this close to its first size.
 const CLOSED_AT = 0.04;
 
-// Grows a window with the same spring as the menus and the Control Center; its
-// glass follows the rectangle step() returns. `root` holds both and fades with
-// them. The window grows out of `home`, a point in `root`, or out of its own
-// centre when that is null; close() shrinks it back there.
+// How a window opens: the size it starts from, and how much of the way it has
+// gone when it has fully faded in.
+// GROW: out of its centre, like the menus and the Control Center.
+export const GROW = { startScale: 0.2, fadeBy: 0.3 };
+// ZOOM: comes to rest from slightly too large, like Launchpad on macOS.
+export const ZOOM = { startScale: 1.18, fadeBy: 0.7 };
+
+// Opens a window around its centre with the menus' spring; its glass follows
+// the rectangle step() returns. `root` holds both and fades with them. close()
+// plays it backwards.
 export class OpeningSpring {
-    constructor(root, panel, now, home = null) {
+    constructor(root, panel, now, style) {
         this._root = root;
         this._panel = panel;
-        this._home = home;
+        this._style = style;
         this._last = now;
         this._spring = null;
-        this._closeOpacity = 255;
+        this._fullOpacity = 255;
         panel.set_pivot_point(0.5, 0.5);
         if (motionAllowed()) {
             this._spring = new Spring(120, 22, 1.0);
@@ -32,7 +37,7 @@ export class OpeningSpring {
         this._root = null;
     }
 
-    // Shrinks the window away, from wherever it is now.
+    // Plays the opening backwards, from wherever the window is now.
     close(root, now) {
         if (!this._spring) {
             this._spring = new Spring(120, 22, 1.0);
@@ -41,29 +46,41 @@ export class OpeningSpring {
         this._spring.target = 0;
         this._last = now;
         this._root = root;
-        this._closeOpacity = root.opacity;
+        this._fullOpacity = root.opacity / Math.max(this._faded(this._spring.value), 0.01);
     }
 
     get running() {
         return this._spring !== null;
     }
 
+    // The largest the window gets on its way, given where it rests. The glass
+    // keeps one set of textures for all of it.
+    largest(rest) {
+        return this._scaled(rest, Math.max(this._style.startScale, 1));
+    }
+
     // Where the window shows at `now`, given where it rests.
-    step([x, y, width, height], now) {
-        const { closing, stopped, opacity } = stepMenuSpring(this._spring, (now - this._last) / 1000);
+    step(rest, now) {
+        const { closing, stopped } = stepMenuSpring(this._spring, (now - this._last) / 1000);
         this._last = now;
         const done = stopped || (closing && this._spring.value < CLOSED_AT);
         const progress = done ? Number(!closing) : this._spring.value;
-        const scale = START_SCALE + (1 - START_SCALE) * progress;
-        const [restX, restY] = [x + width / 2, y + height / 2];
-        const [homeX, homeY] = this._home ?? [restX, restY];
-        const [moveX, moveY] = [(homeX - restX) * (1 - progress), (homeY - restY) * (1 - progress)];
+        const { startScale } = this._style;
+        const scale = startScale + (1 - startScale) * progress;
         this._panel.set_scale(scale, scale);
-        this._panel.set_translation(moveX, moveY, 0);
         if (this._root)
-            this._root.opacity = closing ? Math.min(progress * 2, 1) * this._closeOpacity : opacity;
+            this._root.opacity = Math.min(Math.round(this._faded(progress) * this._fullOpacity), 255);
         if (done)
             this._spring = null;
-        return [restX + moveX - width * scale / 2, restY + moveY - height * scale / 2, width * scale, height * scale];
+        return this._scaled(rest, scale);
+    }
+
+    // How visible the window is, from 0 to 1, after `progress` of the way.
+    _faded(progress) {
+        return Math.min(Math.max(progress, 0) / this._style.fadeBy, 1);
+    }
+
+    _scaled([x, y, width, height], scale) {
+        return [x + width * (1 - scale) / 2, y + height * (1 - scale) / 2, width * scale, height * scale];
     }
 }

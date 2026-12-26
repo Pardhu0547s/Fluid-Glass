@@ -33,7 +33,8 @@ landed on `main`.
 ### Changed
 - Glass no longer blurs when there is text behind it. Settings → Advanced →
   Blur Text Behind Glass turns that back on.
-- Applications grows out of the Dock's Apps icon and shrinks back into it.
+- Applications zooms into place around its centre, like Launchpad on macOS, and
+  zooms back out when it closes.
 - Clearer glass: dark glass is no longer mixed with white, bright backgrounds
   keep their detail instead of turning flat grey, and the Liquid Glass slider
   starts at clear.

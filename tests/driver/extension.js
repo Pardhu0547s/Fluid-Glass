@@ -254,8 +254,10 @@ async function measure(name, open, getActor, close) {
     }
     log('INFO', `AUDIT ${name.padEnd(28)} glass=${seen.size ? `yes(${seen.size})` : 'NO '} motion=${motion}${lag === null ? '' : ` lag=${lag.toFixed(1)}px`} blur=${[...seen].map(g => `${g._renderer?.blur?.radius ?? '?'}`).join('/')} tint=${[...seen].map(g => (g._renderer?._baseTint ?? -1).toFixed?.(2)).join('/')}`);
     // The Notification Center slides in from the right, like macOS; the rest
-    // open with the spring.
-    const opens = name === 'notification-center' ? motion.includes('slide') : motion.startsWith('scale');
+    // open with the spring. Applications zooms in from too large, which has its
+    // own check.
+    const wanted = { 'notification-center': 'slide', 'launcher:applications': 'fade' }[name] ?? 'scale';
+    const opens = motion.includes(wanted);
     check(seen.size > 0 && opens, `${name}: has glass and opens with its animation (${motion})`);
     try {
         await close?.();
@@ -434,32 +436,29 @@ async function runAudit() {
         const app = Shell.AppSystem.get_default().get_installed().map(i => Shell.AppSystem.get_default().lookup_app(i.get_id())).find(Boolean);
         if (tile && app)
             await measure('launcher:right-click', () => lw._openAppContextMenu(tile, app, 0, [app]), () => lw._activeMenu ?? null, () => lw._closeActiveMenu());
-        // The window grows out of the Dock's Apps icon and shrinks back into it.
+        // Like Launchpad: the window comes to rest from slightly too large
+        // around its centre, and goes back the same way.
         lw.close(true);
-        const dockIcon = lwMod.LaunchWindow.findDockIcon?.();
-        if (dockIcon?.mapped) {
-            const centre = r => [r[0] + r[2] / 2, r[1] + r[3] / 2];
-            const apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-            const rectOf = a => [...a.get_transformed_position(), ...a.get_transformed_size()];
-            const path = [];
-            const frame = global.stage.connect('after-update', () => {
-                if (lw._panel?.mapped && lw._opening)
-                    path.push({at: centre(rectOf(lw._panel)), opacity: lw._root.opacity});
-            });
-            const home = centre(rectOf(dockIcon));
-            lw.open();
-            await sleep(900);
-            const middle = path.at(-1)?.at ?? [0, 0];
-            const startGap = apart(path[0]?.at ?? [0, 0], home) / apart(middle, home);
-            const opened = path.length;
-            lw.close();
-            await sleep(700);
-            global.stage.disconnect(frame);
-            const last = path.at(-1);
-            const endGap = apart(last?.at ?? [0, 0], home) / apart(middle, home);
-            check(startGap < 0.35 && endGap < 0.2 && last.opacity < 60 && lw._root === null,
-                `Applications grows out of the Dock icon and shrinks back (starts ${Math.round(startGap * 100)} % and ends ${Math.round(endGap * 100)} % of the way from it, opacity ${last?.opacity}, ${opened} + ${path.length - opened} frames, closed: ${lw._root === null})`);
-        }
+        const path = [];
+        const frame = global.stage.connect('after-update', () => {
+            const panel = lw._panel;
+            if (!panel?.mapped || !lw._opening)
+                return;
+            const e = panel.get_transformed_extents();
+            path.push({scale: panel.scale_x, opacity: lw._root.opacity, x: e.origin.x + e.size.width / 2, y: e.origin.y + e.size.height / 2});
+        });
+        lw.open();
+        await sleep(900);
+        const opened = path.length;
+        const rest = path.at(-1);
+        lw.close();
+        await sleep(700);
+        global.stage.disconnect(frame);
+        const [first, last] = [path[0], path.at(-1)];
+        const drift = Math.max(...path.map(f => Math.hypot(f.x - rest.x, f.y - rest.y)));
+        check(first?.scale > 1.08 && first.opacity < 150 && rest.scale === 1 && rest.opacity === 255 && last.scale > 1.1 &&
+            last.opacity < 60 && drift < 1 && lw._root === null,
+            `Applications zooms in and out around its centre (scale ${first?.scale.toFixed(2)}→${rest?.scale.toFixed(2)}→${last?.scale.toFixed(2)}, opacity ${first?.opacity}→${rest?.opacity}→${last?.opacity}, drift ${drift.toFixed(1)}px, ${opened} + ${path.length - opened} frames, closed: ${lw._root === null})`);
         // A mouse wheel notch over the grid turns the page, and back. A 2x2
         // grid makes sure there is more than one page.
         const lwSettings = settingsFor(SCHEMAS[2]);

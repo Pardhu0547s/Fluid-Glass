@@ -20,7 +20,7 @@ import { FoldersMethods } from './launchWindow/folders.js';
 import { DragDropMethods } from './launchWindow/dragDrop.js';
 import { MenusMethods } from './launchWindow/menus.js';
 import { SHADER_PADDING } from '../actors.js';
-import { OpeningSpring } from './openingSpring.js';
+import { OpeningSpring, ZOOM } from './openingSpring.js';
 
 const SHADOW_MARGIN = 60;
 const CORNER_RADIUS = 28.0;
@@ -29,9 +29,6 @@ const CLOSE_FADE_MS = 130;
 const TICK_MS = 45;
 
 export class LaunchWindow {
-    // Set by the Dock: returns its Apps icon, which the window grows out of.
-    static findDockIcon = null;
-
     static instance = null;
 
     // Forget the window's widgets (they are built on open, destroyed on close).
@@ -748,17 +745,6 @@ export class LaunchWindow {
         }
     }
 
-    // The middle of the Dock's Apps icon inside our root, or null without one.
-    _dockIconCentre() {
-        const icon = LaunchWindow.findDockIcon?.();
-        if (!icon || !isActorValid(icon) || !icon.visible)
-            return null;
-        const [x, y] = icon.get_transformed_position();
-        const [width, height] = icon.get_transformed_size();
-        const centre = [x + width / 2 - this._root.x, y + height / 2 - this._root.y];
-        return centre.every(Number.isFinite) ? centre : null;
-    }
-
     _syncGlass() {
         const glass = this._glass;
         const panel = this._panel;
@@ -776,7 +762,7 @@ export class LaunchWindow {
         if (!this._shapeStarted) {
             this._shapeStarted = true;
             this._shape.start(rest, rest, now);
-            this._opening = new OpeningSpring(root, panel, now, this._dockIconCentre());
+            this._opening = new OpeningSpring(root, panel, now, ZOOM);
         } else {
             this._shape.setTarget(rest, now);
         }
@@ -796,7 +782,8 @@ export class LaunchWindow {
         glass.set_position(0, 0);
         glass.set_size(root.width, root.height);
         glass.setResolution(root.width, root.height);
-        glass.setRestGeometry(this._opening?.running ? [rest[0] - p, rest[1] - p, w + p * 2, h + p * 2] : null);
+        const [lx, ly, lw, lh] = this._opening.largest(rest);
+        glass.setRestGeometry(this._opening.running ? [lx - p, ly - p, lw + p * 2, lh + p * 2] : null);
         glass.setGlassGeometry(x - p, y - p, gw + p * 2, gh + p * 2);
 
         this._keepTicking();
