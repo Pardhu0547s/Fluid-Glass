@@ -21,6 +21,7 @@ landed on `main`.
 - The glass menus measure their first text contrast correctly.
 
 ### Added
+- A large date and time at the top of the login screen.
 - CI runs the quick checks on every push and pull request (TD-01).
 - README lists build and test requirements and how to run the tests (TD-09).
 - Settings → General → Desktop Widgets: a switch (off by default) and a
@@ -28,6 +29,7 @@ landed on `main`.
 - ESLint and ShellCheck in the checks and CI (TD-03).
 
 ### Changed
+- Applications grows out of the Dock's Apps icon and shrinks back into it.
 - Clearer glass: dark glass is no longer mixed with white, bright backgrounds
   keep their detail instead of turning flat grey, and the Liquid Glass slider
   starts at clear.

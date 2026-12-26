@@ -13,7 +13,7 @@ import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extensi
 
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
-import { startSyncLoop, stopStageLoop, RectTween, springIn } from '../animation.js';
+import { motionAllowed, startSyncLoop, stopStageLoop, RectTween, springIn } from '../animation.js';
 import { APP_FOLDERS_SCHEMA } from './launchWindow/appFolders.js';
 import { GridMethods } from './launchWindow/grid.js';
 import { FoldersMethods } from './launchWindow/folders.js';
@@ -29,6 +29,9 @@ const CLOSE_FADE_MS = 130;
 const TICK_MS = 45;
 
 export class LaunchWindow {
+    // Set by the Dock: returns its Apps icon, which the window grows out of.
+    static findDockIcon = null;
+
     static instance = null;
 
     // Forget the window's widgets (they are built on open, destroyed on close).
@@ -745,6 +748,17 @@ export class LaunchWindow {
         }
     }
 
+    // The middle of the Dock's Apps icon inside our root, or null without one.
+    _dockIconCentre() {
+        const icon = LaunchWindow.findDockIcon?.();
+        if (!icon || !isActorValid(icon) || !icon.visible)
+            return null;
+        const [x, y] = icon.get_transformed_position();
+        const [width, height] = icon.get_transformed_size();
+        const centre = [x + width / 2 - this._root.x, y + height / 2 - this._root.y];
+        return centre.every(Number.isFinite) ? centre : null;
+    }
+
     _syncGlass() {
         const glass = this._glass;
         const panel = this._panel;
@@ -762,7 +776,7 @@ export class LaunchWindow {
         if (!this._shapeStarted) {
             this._shapeStarted = true;
             this._shape.start(rest, rest, now);
-            this._opening = new OpeningSpring(root, panel, now);
+            this._opening = new OpeningSpring(root, panel, now, this._dockIconCentre());
         } else {
             this._shape.setTarget(rest, now);
         }
@@ -770,6 +784,10 @@ export class LaunchWindow {
         let x, y, gw, gh;
         if (this._opening.running) {
             [x, y, gw, gh] = this._opening.step(rest, now);
+            if (this._closing && !this._opening.running) {
+                this._destroyImmediate();
+                return;
+            }
         } else {
             [x, y, gw, gh] = this._shape.rect(now);
         }
@@ -855,9 +873,13 @@ export class LaunchWindow {
         }
 
         this._closing = true;
-        this._opening?.stopFading();
         const root = this._root;
         root.remove_all_transitions();
+        if (this._opening && motionAllowed()) {
+            this._opening.close(root, GLib.get_monotonic_time());
+            this._keepTicking();
+            return;
+        }
         root.ease({
             opacity: 0,
             duration: CLOSE_FADE_MS,

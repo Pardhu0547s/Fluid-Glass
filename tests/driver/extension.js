@@ -434,6 +434,32 @@ async function runAudit() {
         const app = Shell.AppSystem.get_default().get_installed().map(i => Shell.AppSystem.get_default().lookup_app(i.get_id())).find(Boolean);
         if (tile && app)
             await measure('launcher:right-click', () => lw._openAppContextMenu(tile, app, 0, [app]), () => lw._activeMenu ?? null, () => lw._closeActiveMenu());
+        // The window grows out of the Dock's Apps icon and shrinks back into it.
+        lw.close(true);
+        const dockIcon = lwMod.LaunchWindow.findDockIcon?.();
+        if (dockIcon?.mapped) {
+            const centre = r => [r[0] + r[2] / 2, r[1] + r[3] / 2];
+            const apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+            const rectOf = a => [...a.get_transformed_position(), ...a.get_transformed_size()];
+            const path = [];
+            const frame = global.stage.connect('after-update', () => {
+                if (lw._panel?.mapped && lw._opening)
+                    path.push({at: centre(rectOf(lw._panel)), opacity: lw._root.opacity});
+            });
+            const home = centre(rectOf(dockIcon));
+            lw.open();
+            await sleep(900);
+            const middle = path.at(-1)?.at ?? [0, 0];
+            const startGap = apart(path[0]?.at ?? [0, 0], home) / apart(middle, home);
+            const opened = path.length;
+            lw.close();
+            await sleep(700);
+            global.stage.disconnect(frame);
+            const last = path.at(-1);
+            const endGap = apart(last?.at ?? [0, 0], home) / apart(middle, home);
+            check(startGap < 0.35 && endGap < 0.2 && last.opacity < 60 && lw._root === null,
+                `Applications grows out of the Dock icon and shrinks back (starts ${Math.round(startGap * 100)} % and ends ${Math.round(endGap * 100)} % of the way from it, opacity ${last?.opacity}, ${opened} + ${path.length - opened} frames, closed: ${lw._root === null})`);
+        }
         // A mouse wheel notch over the grid turns the page, and back. A 2x2
         // grid makes sure there is more than one page.
         const lwSettings = settingsFor(SCHEMAS[2]);

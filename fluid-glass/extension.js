@@ -108,7 +108,7 @@ export default class FluidGlassExtension extends Extension {
         this._inGreeter = Boolean(Main.sessionMode?.isGreeter) || isGreeterProcess();
         if (this._inGreeter) {
             // Login screen: the user's look, as `./install.sh` (sync-gdm.sh)
-            // copied it, plus their wallpaper behind the login box.
+            // copied it.
             this._master = memorySettings(this._master);
             this._topbarSettings = memorySettings(this._topbarSettings);
             this._glassSettings = memorySettings(this._glassSettings);

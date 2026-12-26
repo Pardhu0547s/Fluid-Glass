@@ -22,6 +22,7 @@ import {
 import { schemaId, SettingsKeys } from './settings/keys.js';
 import { reactToSetting } from './settingsReactions.js';
 import { keepClearOfDock, restingDockSpan } from './overviewClearance.js';
+import { LaunchWindow } from '../glass/surfaces/launchWindowManager.js';
 import { log, reportError } from '../core/log.js';
 
 const SERVICES_UPDATE_INTERVAL = 2500;
@@ -203,11 +204,7 @@ export default class FluidGlassDockExt extends Extension {
             if (state !== 1 || !workspaceBox)
                 return workspaceBox;
 
-            const primaryIdx = Main.layoutManager.primaryIndex;
-            const dock =
-                (ext.docks || []).find((d) => d && d._monitorIndex === primaryIdx) ??
-        ext.docks?.[0] ??
-        null;
+            const dock = ext._primaryDock();
             if (!dock)
                 return workspaceBox;
 
@@ -266,6 +263,7 @@ export default class FluidGlassDockExt extends Extension {
         this._guardOverviewDashSize();
         this._patchOverviewLayout();
         this.docks = [];
+        LaunchWindow.findDockIcon = () => this.apps_icon ? this._primaryDock()?.dash?._showAppsIcon : null;
 
         this.icon_theme = St.IconTheme.new();
 
@@ -293,7 +291,14 @@ export default class FluidGlassDockExt extends Extension {
         }, 250);
     }
 
+    // The dock on the primary monitor.
+    _primaryDock() {
+        const index = Main.layoutManager.primaryIndex;
+        return this.docks?.find(d => d?._monitorIndex === index) ?? this.docks?.[0] ?? null;
+    }
+
     disable() {
+        LaunchWindow.findDockIcon = null;
         this._timer?.shutdown();
         this._hiTimer?.shutdown();
         this._loTimer?.shutdown();

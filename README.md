@@ -22,7 +22,7 @@ It comes in three parts, and the installer sets up all of them:
 - **Applications window.** A floating window with all your apps. It has search, category buttons (make your own with **+** and drag apps onto them), and pages you can turn with a swipe, the mouse wheel or Page Up / Page Down.
 - **Dock.** Icons grow as your pointer passes over them. The dock can hide on its own and moves out of the way of windows. It also shows the trash, folders and plugged-in drives.
 - **macOS or system look.** One switch (Settings → **Desktop Style**) changes your apps and icons between the macOS look and the one your system came with. Nothing is deleted, and the glass top bar, dock and menus stay either way.
-- **Login and lock screen.** The login screen uses your wallpaper and the glass look. Your settings are copied there for you.
+- **Login and lock screen.** The login screen has the glass look and a large clock, and keeps its own background. Your settings are copied there for you.
 - **Settings window.** Ready-made styles (**Crystal**, **Deep Frosted**, **Midnight Obsidian**, **Electric Neon**), accent colours, and options for reduced motion and high contrast.
 
 ---

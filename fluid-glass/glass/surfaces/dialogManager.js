@@ -11,6 +11,7 @@ import * as UnlockDialog from 'resource:///org/gnome/shell/ui/unlockDialog.js';
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {attachGlass, attachMultiRegionGlass} from '../glassEffect.js';
 import {GlassText, ClassPainter} from '../glassText.js';
+import {addLoginClock} from '../../login/loginClock.js';
 import {isActorValid} from '../actors.js';
 import {springIn} from '../animation.js';
 import { reportError } from '../../core/log.js';
@@ -700,7 +701,8 @@ export class DialogManager {
                 containerActor.connect('destroy', () => this._detachShieldDialog(dialog)),
             ]);
         }
-        this._shieldDialogs.set(dialog, {handle, destroyIds});
+        const removeClock = isUnlock ? null : addLoginClock(dialog);
+        this._shieldDialogs.set(dialog, {handle, destroyIds, removeClock});
     }
 
     _detachShieldDialog(dialog) {
@@ -708,6 +710,7 @@ export class DialogManager {
         if (!entry)
             return;
         this._shieldDialogs.delete(dialog);
+        entry.removeClock?.(isActorValid(dialog));
         for (const [actor, id] of entry.destroyIds) {
             if (!actor)
                 continue;

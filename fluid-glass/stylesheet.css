@@ -3065,6 +3065,19 @@
     text-shadow: none;
 }
 
+.fluid-glass-login-clock {
+    spacing: 0;
+}
+
+.fluid-glass-login-clock .unlock-dialog-clock-time {
+    font-weight: 600;
+}
+
+.fluid-glass-login-clock .unlock-dialog-clock-time,
+.fluid-glass-login-clock .unlock-dialog-clock-date {
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+}
+
 .unlock-dialog-clock .unlock-dialog-clock-hint {
     font-size: 1.05em;
     font-weight: 500;

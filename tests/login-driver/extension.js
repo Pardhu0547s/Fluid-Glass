@@ -77,6 +77,11 @@ export default class LoginDriver extends Extension {
                 return cx >= gx + x && cx <= gx + x + w && cy >= gy + y && cy <= gy + y + h;
             });
             check(under, 'password box has glass');
+            const clocks = findAll(global.stage, a => a.has_style_class_name?.('fluid-glass-login-clock') && a.mapped);
+            const box = clocks[0]?.get_transformed_extents();
+            const time = clocks[0]?.get_last_child().text ?? '';
+            check(clocks.length === 1 && /^\d{1,2}:\d\d$/.test(time) && box.origin.y > Main.panel.height &&
+                box.origin.y + box.size.height < e.origin.y, `one large clock above the password box (${time})`);
         }
 
         const dir = GLib.getenv('FG_TEST_SHOTS');
