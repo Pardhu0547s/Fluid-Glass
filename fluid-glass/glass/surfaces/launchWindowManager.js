@@ -13,7 +13,7 @@ import { InjectionManager } from 'resource:///org/gnome/shell/extensions/extensi
 
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { ensureGlassAllocated, isActorValid } from '../actors.js';
-import { motionAllowed, startSyncLoop, stopStageLoop, RectTween, springIn } from '../animation.js';
+import { isShellMoving, motionAllowed, startSyncLoop, stopStageLoop, RectTween, springIn } from '../animation.js';
 import { APP_FOLDERS_SCHEMA } from './launchWindow/appFolders.js';
 import { GridMethods } from './launchWindow/grid.js';
 import { FoldersMethods } from './launchWindow/folders.js';
@@ -27,6 +27,9 @@ const CORNER_RADIUS = 28.0;
 const SHAPE_MS = 180;
 const CLOSE_FADE_MS = 130;
 const TICK_MS = 45;
+// How often to look for a quiet moment to prepare the window, how long the
+// mouse and keyboard must have been still, and how long preparing may take.
+const PREPARE_MS = 1000;
 
 export class LaunchWindow {
     static instance = null;
@@ -66,6 +69,8 @@ export class LaunchWindow {
         this._shape = new RectTween(SHAPE_MS);
         this._shapeStarted = false;
         this._closing = false;
+        this._prepareId = 0;
+        this._preparing = false;
         this._closeSwipeTracker = null;
         this._pageSwipeTracker = null;
 
@@ -112,7 +117,7 @@ export class LaunchWindow {
     }
 
     isOpen() {
-        return Boolean(this._root && !this._closing);
+        return Boolean(this._root && !this._closing && !this._preparing);
     }
 
     setup() {
@@ -198,10 +203,49 @@ export class LaunchWindow {
     }
 
     _syncInterceptors() {
-        if (this.isEnabled())
+        if (this.isEnabled()) {
             this._installInterceptors();
-        else
+            this._prepareWhenQuiet();
+        } else {
             this._removeInterceptors();
+            this._stopPreparing();
+        }
+    }
+
+    // The first time, the shell has to work out every style, load every icon and
+    // set up the glass, which held up the first opening. So build the whole
+    // window once, unseen, while nothing moves and nobody uses the computer.
+    _prepareWhenQuiet() {
+        if (this._prepareId)
+            return;
+        this._prepareId = GLib.timeout_add(GLib.PRIORITY_LOW, PREPARE_MS, () => {
+            if (!this._preparing) {
+                if (!this._isQuiet())
+                    return GLib.SOURCE_CONTINUE;
+                this._preparing = this._build();
+                if (this._preparing) {
+                    Shell.util_set_hidden_from_pick(this._root, true);
+                    return GLib.SOURCE_CONTINUE;
+                }
+            }
+            this._prepareId = 0;
+            this._stopPreparing();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _isQuiet() {
+        return !isShellMoving() && !Main.layoutManager._startingUp && !Main.overview.visible &&
+            Main.modalCount === 0 && !Main.sessionMode.isLocked &&
+            global.backend.get_core_idle_monitor().get_idletime() >= PREPARE_MS;
+    }
+
+    _stopPreparing() {
+        if (this._prepareId)
+            GLib.Source.remove(this._prepareId);
+        this._prepareId = 0;
+        if (this._preparing)
+            this._destroyImmediate();
     }
 
     _installInterceptors() {
@@ -414,19 +458,24 @@ export class LaunchWindow {
     }
 
     open() {
-        if (this._root && !this._closing)
+        if (this.isOpen())
             return;
+        this._stopPreparing();
         if (this._closing)
             this._destroyImmediate();
 
-        const monitor = Main.layoutManager.primaryMonitor;
-        if (!monitor)
-            return;
-
         if (Main.overview?.visible)
             Main.overview.hide();
+        if (this._build())
+            this._show();
+    }
 
-        this._closing = false;
+    // Builds the window, still invisible. Returns whether that worked.
+    _build() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor)
+            return false;
+
         this._searchQuery = '';
         this._selectedIndex = -1;
         this._currentPage = 0;
@@ -556,9 +605,14 @@ export class LaunchWindow {
         } catch (e) {
             this._logger?.error?.(`[LaunchWindow] failed to build: ${e}\n${e?.stack ?? ''}`);
             this._destroyImmediate();
-            return;
+            return false;
         }
+        return true;
+    }
 
+    // Takes the keyboard and mouse, and starts the opening animation.
+    _show() {
+        const root = this._root;
         this._grab = Main.pushModal(root, { actionMode: Shell.ActionMode.POPUP });
         if (this._entry?.clutter_text)
             global.stage.set_key_focus(this._entry.clutter_text);
@@ -578,7 +632,7 @@ export class LaunchWindow {
             closeTracker.connect('begin', tracker => {
                 root.remove_all_transitions();
                 this._opening?.stopFading();
-                tracker.confirmSwipe(Math.max(200, monitor.height * 0.42), [0, 1], 1, 1);
+                tracker.confirmSwipe(Math.max(200, root.height * 0.42), [0, 1], 1, 1);
             });
             closeTracker.connect('update', (_tracker, progress) => {
                 const p = Math.max(0, Math.min(1, progress));
@@ -838,7 +892,7 @@ export class LaunchWindow {
     }
 
     close(immediate = false) {
-        if (!this._root || this._closing)
+        if (!this.isOpen())
             return;
 
         this._cancelActiveDrag();
@@ -926,6 +980,7 @@ export class LaunchWindow {
         this._pageScroll = null;
         this._scrollView = null;
         this._closing = false;
+        this._preparing = false;
 
         root?.remove_all_transitions?.();
         glass?.cleanup?.();
@@ -936,6 +991,7 @@ export class LaunchWindow {
 
     cleanup() {
         this.close(true);
+        this._stopPreparing();
         this._removeInterceptors();
 
         if (this._appSysId) {

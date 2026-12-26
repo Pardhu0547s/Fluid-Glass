@@ -80,13 +80,17 @@ export async function runSmoothness({ extension, log, check, sleep }) {
     const path = extension?.path;
     const load = file => import(`file://${path}/${file}`);
     const subsystems = extension?.stateObj?._subsystems;
+    const launchWindow = path && (await load('glass/surfaces/launchWindowManager.js')).LaunchWindow.instance;
     const list = motions({
-        launchWindow: path && (await load('glass/surfaces/launchWindowManager.js')).LaunchWindow.instance,
+        launchWindow,
         launcher: path && (await load('glass/surfaces/launcherManager.js')).Launcher.instance,
         topbar: subsystems?.topbar?.instance,
     });
     Main.overview.hide();
     await sleep(2500);
+    // The window is prepared once in the first quiet moment after login.
+    for (let i = 0; i < 50 && launchWindow?._prepareId; i++)
+        await sleep(200);
     const results = new Map(list.map(([name]) => [name, []]));
     for (let run = 0; run < RUNS; run++) {
         for (const [name, action, playMs] of list) {

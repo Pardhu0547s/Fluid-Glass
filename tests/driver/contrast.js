@@ -260,7 +260,7 @@ export async function runContrast({extension, log, check, sleep, screenshot}) {
                 continue;
             }
             const isLight = g => scheme === 'light' && !(surface.alwaysDark && g._owner.startsWith('launcher'));
-            const switched = [...liveBackdropGlasses].filter(g => g.mapped && g.uniformValues.get('light_scheme') !== Number(isLight(g)));
+            const switched = [...liveBackdropGlasses].filter(g => g.mapped && g.get_paint_opacity() > 0 && g.uniformValues.get('light_scheme') !== Number(isLight(g)));
             check(switched.length === 0, `${where}: glass follows the system style${switched.map(g => `; not ${g._owner}`).join('')}`);
             if (shots)
                 await screenshot(`${dir}/${where.replace(/,? /g, '-')}.png`);

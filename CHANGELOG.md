@@ -6,6 +6,8 @@ landed on `main`.
 ## Unreleased
 
 ### Fixed
+- Applications no longer opens slowly the first time after login: its styles,
+  icons and glass are prepared beforehand, in the first quiet moment.
 - The login screen no longer misses settings saved while it was still copying
   the previous ones.
 - A login-screen sync loop that could freeze the desktop, and a GNOME Shell

@@ -448,7 +448,10 @@ async function runAudit() {
             path.push({scale: panel.scale_x, opacity: lw._root.opacity, x: e.origin.x + e.size.width / 2, y: e.origin.y + e.size.height / 2});
         });
         lw.open();
-        await sleep(900);
+        await sleep(500);
+        for (let i = 0; i < 30 && lw._opening?.running; i++)
+            await sleep(100);
+        await sleep(100);
         const opened = path.length;
         const rest = path.at(-1);
         lw.close();
@@ -459,6 +462,28 @@ async function runAudit() {
         check(first?.scale > 1.08 && first.opacity < 150 && rest.scale === 1 && rest.opacity === 255 && last.scale > 1.1 &&
             last.opacity < 60 && drift < 1 && lw._root === null,
             `Applications zooms in and out around its centre (scale ${first?.scale.toFixed(2)}→${rest?.scale.toFixed(2)}→${last?.scale.toFixed(2)}, opacity ${first?.opacity}→${rest?.opacity}→${last?.opacity}, drift ${drift.toFixed(1)}px, ${opened} + ${path.length - opened} frames, closed: ${lw._root === null})`);
+        // Preparing the window after login is invisible, lets clicks through,
+        // cleans up, and gives way to a real opening.
+        const prepared = async () => {
+            lw._prepareWhenQuiet();
+            for (let i = 0; i < 40 && !lw._preparing; i++)
+                await sleep(100);
+            return lw._preparing;
+        };
+        const began = await prepared();
+        await sleep(100);
+        const under = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, global.stage.width / 2, global.stage.height / 2);
+        const unseen = lw._root?.mapped && lw._root.opacity === 0 && !lw._root.contains(under) && !lw.isOpen() && Main.modalCount === 0;
+        for (let i = 0; i < 40 && lw._prepareId; i++)
+            await sleep(100);
+        const cleaned = !lw._root && !lw._preparing && !lw._prepareId;
+        const again = await prepared();
+        lw.open();
+        await sleep(900);
+        const gaveWay = again && lw.isOpen() && lw._root.opacity === 255 && !lw._prepareId;
+        lw.close(true);
+        check(began && unseen && cleaned && gaveWay,
+            `Applications is prepared out of sight (began ${began}, unseen ${unseen}, cleaned up ${cleaned}, gives way ${gaveWay})`);
         // A mouse wheel notch over the grid turns the page, and back. A 2x2
         // grid makes sure there is more than one page.
         const lwSettings = settingsFor(SCHEMAS[2]);
