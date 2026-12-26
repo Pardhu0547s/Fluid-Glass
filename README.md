@@ -2,7 +2,9 @@
 
 Fluid Glass gives the GNOME desktop a see-through "liquid glass" look, similar to macOS.
 
-![Desktop, top bar and dock](docs/screenshots/desktop-dock-and-topbar.jpg)
+| Dark | Light |
+| :---: | :---: |
+| ![Desktop, top bar and dock, dark](docs/screenshots/desktop-dark.jpg) | ![Desktop, top bar and dock, light](docs/screenshots/desktop-light.jpg) |
 
 It comes in three parts, and the installer sets up all of them:
 
@@ -14,14 +16,15 @@ It comes in three parts, and the installer sets up all of them:
 
 ## What you get
 
-- **Glass everywhere.** Menus, panels and the dock blur and bend whatever is behind them, like real glass. It is dark with white text in Dark Mode, and light with dark text otherwise.
-- **Liquid Glass slider.** One slider in Settings sets how clear or frosted all the glass is.
+- **Glass everywhere.** Menus, panels and the dock are clear glass that bends whatever is behind it at the edges. The glass is dark with white text in Dark Mode, and light with dark text otherwise.
+- **Liquid Glass slider.** The glass starts out clear. One slider in Settings makes all of it more frosted.
 - **Control Center.** Floating glass tiles for Wi-Fi, Bluetooth, sound, display brightness, dark mode, Night Light, airplane mode, now playing and more. Open it with `Super+S`. Use **Edit Controls** to add, remove, move and resize tiles.
 - **Notification Center.** Slides out with widgets: calendar, weather, screen time, system monitor, battery, now playing, up next and a clock. Use **Edit Widgets** to change them.
 - **Top bar menus.** The system menu and the Wi-Fi, Bluetooth, battery and app menus are glass too. Each menu is one sheet of glass; turn on **Separate Tiles** in Settings to give each item its own tile.
-- **Applications window.** A floating window with all your apps. It has search, category buttons (make your own with **+** and drag apps onto them), and pages you can turn with a swipe, the mouse wheel or Page Up / Page Down.
+- **Applications window.** A floating window with all your apps, which zooms into place like Launchpad. It has search, category buttons (make your own with **+** and drag apps onto them), and pages you can turn with a swipe, the mouse wheel or Page Up / Page Down.
 - **Dock.** Icons grow as your pointer passes over them. The dock can hide on its own and moves out of the way of windows. It also shows the trash, folders and plugged-in drives.
 - **macOS or system look.** One switch (Settings → **Desktop Style**) changes your apps and icons between the macOS look and the one your system came with. Nothing is deleted, and the glass top bar, dock and menus stay either way.
+- **Screenshot tool.** The panel you get with the `Print` key is glass too, and opens above the dock.
 - **Login and lock screen.** The login screen has the glass look and a large clock, and keeps its own background. Your settings are copied there for you.
 - **Settings window.** Ready-made styles (**Crystal**, **Deep Frosted**, **Midnight Obsidian**, **Electric Neon**), accent colours, and options for reduced motion and high contrast.
 
@@ -29,31 +32,77 @@ It comes in three parts, and the installer sets up all of them:
 
 ## Screenshots
 
-### Applications window and app grid
+Every picture is shown in dark and light style. The Applications window and the screenshot tool stay dark in both.
 
-| Applications window | App grid |
+### Applications window
+
+| Dark | Light |
 | :---: | :---: |
-| ![Applications window](docs/screenshots/applications-launchwindow.jpg) | ![App grid](docs/screenshots/overview-app-grid.jpg) |
+| ![Applications window, dark](docs/screenshots/applications-window-dark.jpg) | ![Applications window, light](docs/screenshots/applications-window-light.jpg) |
 
-### Calendar and notifications
+### App grid
 
-![Calendar and notifications](docs/screenshots/calendar-and-notifications.jpg)
+GNOME's own app grid, for when the Applications window is turned off in Settings.
 
-### Control Center and Notification Center
+| Dark | Light |
+| :---: | :---: |
+| ![App grid, dark](docs/screenshots/app-grid-dark.jpg) | ![App grid, light](docs/screenshots/app-grid-light.jpg) |
 
-| Control Center | Edit Controls | Notification Center widgets | Edit Widgets |
-| :---: | :---: | :---: | :---: |
-| ![Control Center](docs/screenshots/control-center.jpg) | ![Edit Controls](docs/screenshots/control-center-edit-controls.jpg) | ![Notification Center widgets](docs/screenshots/notification-center-widgets.jpg) | ![Edit Widgets](docs/screenshots/notification-center-edit-widgets.jpg) |
+### Control Center
+
+| Dark | Light |
+| :---: | :---: |
+| <img src="docs/screenshots/control-center-dark.jpg" alt="Control Center, dark" width="360" /> | <img src="docs/screenshots/control-center-light.jpg" alt="Control Center, light" width="360" /> |
+
+**Edit Controls**
+
+| Dark | Light |
+| :---: | :---: |
+| <img src="docs/screenshots/control-center-edit-dark.jpg" alt="Edit Controls, dark" width="360" /> | <img src="docs/screenshots/control-center-edit-light.jpg" alt="Edit Controls, light" width="360" /> |
+
+### Notification Center
+
+| Dark | Light |
+| :---: | :---: |
+| <img src="docs/screenshots/notification-center-dark.jpg" alt="Notification Center, dark" width="360" /> | <img src="docs/screenshots/notification-center-light.jpg" alt="Notification Center, light" width="360" /> |
+
+**Edit Widgets**
+
+| Dark | Light |
+| :---: | :---: |
+| <img src="docs/screenshots/notification-center-edit-dark.jpg" alt="Edit Widgets, dark" width="360" /> | <img src="docs/screenshots/notification-center-edit-light.jpg" alt="Edit Widgets, light" width="360" /> |
 
 ### Top bar menus
 
-| System menu | Wi-Fi menu |
+| Dark | Light |
 | :---: | :---: |
-| ![System menu](docs/screenshots/system-menu.jpg) | ![Wi-Fi menu](docs/screenshots/wifi-menu.jpg) |
+| <img src="docs/screenshots/system-menu-dark.jpg" alt="System menu, dark" width="340" /> | <img src="docs/screenshots/system-menu-light.jpg" alt="System menu, light" width="340" /> |
 
-| Bluetooth menu | Battery menu |
+| Dark | Light |
 | :---: | :---: |
-| ![Bluetooth menu](docs/screenshots/bluetooth-menu.jpg) | ![Battery menu](docs/screenshots/battery-menu.jpg) |
+| <img src="docs/screenshots/wifi-menu-dark.jpg" alt="Wi-Fi menu, dark" width="420" /> | <img src="docs/screenshots/wifi-menu-light.jpg" alt="Wi-Fi menu, light" width="420" /> |
+
+| Dark | Light |
+| :---: | :---: |
+| <img src="docs/screenshots/bluetooth-menu-dark.jpg" alt="Bluetooth menu, dark" width="420" /> | <img src="docs/screenshots/bluetooth-menu-light.jpg" alt="Bluetooth menu, light" width="420" /> |
+
+| Dark | Light |
+| :---: | :---: |
+| <img src="docs/screenshots/battery-menu-dark.jpg" alt="Battery menu, dark" width="400" /> | <img src="docs/screenshots/battery-menu-light.jpg" alt="Battery menu, light" width="400" /> |
+
+### Screenshot tool
+
+| Dark | Light |
+| :---: | :---: |
+| ![Screenshot tool, dark](docs/screenshots/screenshot-tool-dark.jpg) | ![Screenshot tool, light](docs/screenshots/screenshot-tool-light.jpg) |
+
+### Calendar and notifications
+
+Turn off **Clock on Right** in Settings to have the clock in the centre. It then opens this menu instead of the Notification Center.
+
+| Dark | Light |
+| :---: | :---: |
+| ![Calendar and notifications, dark](docs/screenshots/calendar-dark.jpg) | ![Calendar and notifications, light](docs/screenshots/calendar-light.jpg) |
 
 ---
 
