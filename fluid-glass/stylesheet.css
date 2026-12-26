@@ -958,10 +958,8 @@
 
 .fluid-glass-cc-edit-toolbar,
 .fluid-glass-cc-gallery {
-    background-color: rgba(35, 41, 48, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: transparent;
     border-radius: 22px;
-    box-shadow: 0 7px 20px 0 rgba(0, 0, 0, 0.18);
 }
 
 .fluid-glass-cc-edit-toolbar {
@@ -1042,6 +1040,29 @@
     color: #ffffff;
     background-color: #30d158;
     border-radius: 999px;
+}
+
+.fluid-glass-cc-light .fluid-glass-cc-edit-toolbar-title,
+.fluid-glass-cc-light .fluid-glass-cc-gallery-title,
+.fluid-glass-cc-light .fluid-glass-cc-gallery-item,
+.fluid-glass-cc-light .fluid-glass-cc-edit-tool {
+    color: #1d1d1f;
+}
+
+.fluid-glass-cc-light .fluid-glass-cc-edit-tool,
+.fluid-glass-cc-light .fluid-glass-cc-gallery-item:hover,
+.fluid-glass-cc-light .fluid-glass-cc-gallery-item:focus {
+    background-color: rgba(0, 0, 0, 0.08);
+}
+
+.fluid-glass-cc-light .fluid-glass-cc-edit-tool:hover,
+.fluid-glass-cc-light .fluid-glass-cc-edit-tool:focus {
+    background-color: rgba(0, 0, 0, 0.15);
+}
+
+.fluid-glass-cc-light .fluid-glass-cc-edit-tool:insensitive {
+    color: rgba(29, 29, 31, 0.35);
+    background-color: rgba(0, 0, 0, 0.04);
 }
 
 .fluid-glass-notification-center {

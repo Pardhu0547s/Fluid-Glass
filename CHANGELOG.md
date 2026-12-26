@@ -6,6 +6,7 @@ landed on `main`.
 ## Unreleased
 
 ### Fixed
+- Add Controls in the Control Center is light in light style, like the tiles.
 - The screenshot panel no longer has a doubled edge or covers the Dock, and its
   text stays readable in light style.
 - Applications no longer opens slowly the first time after login: its styles,

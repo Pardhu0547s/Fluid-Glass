@@ -461,7 +461,7 @@ async function runAudit() {
         const drift = Math.max(...path.map(f => Math.hypot(f.x - rest.x, f.y - rest.y)));
         check(first?.scale > 1.08 && first.opacity < 150 && rest.scale === 1 && rest.opacity === 255 && last.scale > 1.1 &&
             last.opacity < 60 && drift < 1 && lw._root === null,
-            `Applications zooms in and out around its centre (scale ${first?.scale.toFixed(2)}→${rest?.scale.toFixed(2)}→${last?.scale.toFixed(2)}, opacity ${first?.opacity}→${rest?.opacity}→${last?.opacity}, drift ${drift.toFixed(1)}px, ${opened} + ${path.length - opened} frames, closed: ${lw._root === null})`);
+        `Applications zooms in and out around its centre (scale ${first?.scale.toFixed(2)}→${rest?.scale.toFixed(2)}→${last?.scale.toFixed(2)}, opacity ${first?.opacity}→${rest?.opacity}→${last?.opacity}, drift ${drift.toFixed(1)}px, ${opened} + ${path.length - opened} frames, closed: ${lw._root === null})`);
         // Preparing the window after login is invisible, lets clicks through,
         // cleans up, and gives way to a real opening.
         const prepared = async () => {
@@ -976,6 +976,21 @@ async function checkFeatures(master) {
                 await sleep(300);
                 const removed = !cc._controlOrder().includes(pick.id) && !pick.slot.visible &&
                     cc._gallery.visible;
+                cc._select(order0.find(id => cc._controlOrder().includes(id)));
+                const box = cc.menu.box;
+                const styled = ['fluid-glass-cc-light', 'fluid-glass-cc-dark'].filter(c => box.has_style_class_name(c));
+                const paint = light => {
+                    styled.forEach(c => box.remove_style_class_name(c));
+                    box.add_style_class_name(light ? 'fluid-glass-cc-light' : 'fluid-glass-cc-dark');
+                    const ok = [cc._gallery, cc._toolbar].every(panel => panel.get_theme_node().get_background_color().alpha === 0 &&
+                        walk(panel).filter(a => a instanceof St.Label).every(l => (l.get_theme_node().get_foreground_color().red < 128) === light));
+                    box.remove_style_class_name(light ? 'fluid-glass-cc-light' : 'fluid-glass-cc-dark');
+                    return ok;
+                };
+                const lightOk = paint(true), darkOk = paint(false);
+                styled.forEach(c => box.add_style_class_name(c));
+                check(lightOk && darkOk,
+                    `Add Controls and its toolbar are plain glass with matching text (light ${lightOk}, dark ${darkOk})`);
                 cc._setControlOrder(order0);
                 cc._setControlSizes(sizes0);
                 cc._setEditing(false);
