@@ -490,7 +490,7 @@ export let Dock = GObject.registerClass(
 
             this._icons = this._findIcons();
 
-            const { iconSize, iconSizeSpaced, iconStyle, scaleDown } = this._iconSizing(m, vertical, scaleFactor);
+            const { iconSize, iconSizeSpaced, iconStyle } = this._iconSizing(m, vertical, scaleFactor);
             this._edge_distance = this._edgeDistance(iconSize, scaleFactor);
             this._sizeIcons(Math.floor(iconSizeSpaced * scaleFactor), iconStyle);
             this._setOrientation(vertical);
@@ -582,7 +582,7 @@ export let Dock = GObject.registerClass(
             iconSize = Math.floor(iconSize / 2) * 2;
             iconSizeSpaced = Math.floor(iconSizeSpaced / 2) * 2;
 
-            return { iconSize, iconSizeSpaced, iconStyle, scaleDown };
+            return { iconSize, iconSizeSpaced, iconStyle };
         }
 
         // How far the icons sit from the screen edge (0 in panel mode).

@@ -25,7 +25,9 @@ function watch(icon) {
     watched.add(icon);
     try {
         icon.connect('destroy', () => dying.add(icon));
-    } catch {}
+    } catch {
+        // Already disposed: there is nothing left to watch.
+    }
 }
 
 function watchTree(actor) {
@@ -50,7 +52,9 @@ export function installIconTeardownGuard() {
     // Icons made before the extension started.
     try {
         watchTree(global.stage);
-    } catch {}
+    } catch {
+        // An icon went away meanwhile; the rest are watched when they redraw.
+    }
 }
 
 export function removeIconTeardownGuard() {

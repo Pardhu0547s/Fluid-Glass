@@ -125,7 +125,9 @@ export class TextBlurMonitor {
             return;
         try {
             glass.setTextBlurFloor(on ? this._floorRadius() : 0);
-        } catch {}
+        } catch {
+            // The glass was destroyed meanwhile; _tick() drops it.
+        }
     }
 
     _tick() {

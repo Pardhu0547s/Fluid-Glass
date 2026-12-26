@@ -40,7 +40,7 @@ export default class LoginDriver extends Extension {
         check(glass.length > 0, `glass actors present (${glass.length})`);
         const gs = ext?.stateObj?._glassSettings;
         check(gs?.get_boolean('menu-tiles') === true && Math.abs((gs?.get_double('menu-tint-strength') ?? 0) - 0.27) < 1e-6,
-        `the user's preset is applied on the login screen (tiles=${gs?.get_boolean('menu-tiles')}, tint=${gs?.get_double('menu-tint-strength')})`);
+            `the user's preset is applied on the login screen (tiles=${gs?.get_boolean('menu-tiles')}, tint=${gs?.get_double('menu-tint-strength')})`);
 
         // Show the password box as GDM would (the real GDM service is not
         // there in a test session), then check it got glass.
