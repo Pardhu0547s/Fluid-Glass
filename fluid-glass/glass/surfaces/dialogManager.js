@@ -115,7 +115,8 @@ export class DialogManager {
             let root = shot._panel;
             while (root.get_parent() && root.get_parent() !== shot)
                 root = root.get_parent();
-            this._attachUiSurface(shot._panel, root);
+            // The tool dims the whole screen, in light style too.
+            this._attachUiSurface(shot._panel, root, { alwaysDark: true });
         }
 
         const overviewGroup = Main.layoutManager.overviewGroup;
@@ -485,7 +486,7 @@ export class DialogManager {
         this._uiPopups.set(menu, {handle, glassText, destroyIds, styledActors, popActor: menu.box});
     }
 
-    _attachUiSurface(surfaceActor, rootActor) {
+    _attachUiSurface(surfaceActor, rootActor, { alwaysDark = false } = {}) {
         if (!surfaceActor || !rootActor || this._uiSurfaces.has(surfaceActor))
             return;
         if (!isActorValid(surfaceActor) || !isActorValid(rootActor))
@@ -496,8 +497,11 @@ export class DialogManager {
         const styledActors = [];
         this._addTempClasses(styledActors, surfaceActor, ['fluid-glass-transparent', 'fluid-glass-ui-surface']);
         const opts = this._makeRestackOptions(surfaceActor, rootActor, 'uiSurfaceGlass');
+        opts.alwaysDark = alwaysDark;
         const handle = attachGlass(surfaceActor, opts);
-        const glassText = new GlassText(new ClassPainter(() => [surfaceActor], 'fluid-glass-ui-surface-light', 'fluid-glass-ui-surface-dark'));
+        const glassText = alwaysDark
+            ? new GlassText()
+            : new GlassText(new ClassPainter(() => [surfaceActor], 'fluid-glass-ui-surface-light', 'fluid-glass-ui-surface-dark'));
         const destroyIds = [
             [surfaceActor, surfaceActor.connect('destroy', () => this._detachStyledEntry(this._uiSurfaces, surfaceActor))],
             [surfaceActor, surfaceActor.connect('notify::mapped', () => {

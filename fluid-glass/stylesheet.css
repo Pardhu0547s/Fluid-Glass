@@ -3609,7 +3609,12 @@
     text-shadow: none;
 }
 
-.screenshot-ui-panel,
+/* The glass draws the panel's edge, shadow and tint. */
+.screenshot-ui-panel.fluid-glass-ui-surface,
+.screenshot-ui-panel.fluid-glass-ui-surface StLabel {
+    color: #ffffff !important;
+}
+
 .screenshot-ui-close-button {
     background-color: rgba(36, 40, 48, 0.45) !important;
     border: 1px solid rgba(255, 255, 255, 0.26) !important;

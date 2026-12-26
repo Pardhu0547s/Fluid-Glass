@@ -353,6 +353,7 @@ export function attachGlass(targetActor, options = {}) {
         logger,
         owner: options.owner ?? 'glassEffect',
         outline: options.outline ?? 'panel-menu',
+        alwaysDark: options.alwaysDark,
     });
 
     glass.set_size(1, 1);

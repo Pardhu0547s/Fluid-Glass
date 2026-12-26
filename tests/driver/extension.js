@@ -566,7 +566,21 @@ async function runAudit() {
         }
     }
 
-    // Screenshot tool.
+    // Screenshot tool: its panel has one edge (the glass's) and clears the Dock.
+    if (Main.screenshotUI) {
+        await Main.screenshotUI.open();
+        await sleep(900);
+        const panel = Main.screenshotUI._panel;
+        const bottom = panel.get_transformed_position()[1] + panel.get_transformed_size()[1];
+        const node = panel.get_theme_node();
+        const { liveBackdropGlasses } = await import(`file://${ext.path}/glass/rendering/glassRegistry.js`);
+        const dark = [...liveBackdropGlasses].some(g => g.mapped && g._owner === 'uiSurfaceGlass' && g.uniformValues.get('light_scheme') === 0);
+        const dockTop = dockRoot ? Math.min(...walk(dockRoot).filter(a => a.mapped && a.app).map(a => a.get_transformed_position()[1])) : Infinity;
+        check(node.get_border_width(St.Side.TOP) === 0 && node.get_background_color().alpha === 0 && bottom < dockTop && dark,
+            `screenshot panel is dark, has one edge and clears the Dock (dark ${dark}, border ${node.get_border_width(St.Side.TOP)}, background ${node.get_background_color().alpha}, ends at ${Math.round(bottom)}, dock icons from ${Math.round(dockTop)})`);
+        Main.screenshotUI.close();
+        await sleep(600);
+    }
     if (Main.screenshotUI)
         await measure('screenshot-ui', () => Main.screenshotUI.open(), () => Main.screenshotUI._panel ?? null, () => Main.screenshotUI.close(true));
 

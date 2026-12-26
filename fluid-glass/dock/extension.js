@@ -25,6 +25,7 @@ import { keepClearOfDock, restingDockSpan } from './overviewClearance.js';
 import { log, reportError } from '../core/log.js';
 
 const SERVICES_UPDATE_INTERVAL = 2500;
+const SCREENSHOT_PANEL_GAP = 16;
 
 const ANIM_ICON_QUALITY = 2.0;
 const ANIM_INTERVAL = 15;
@@ -203,11 +204,7 @@ export default class FluidGlassDockExt extends Extension {
             if (state !== 1 || !workspaceBox)
                 return workspaceBox;
 
-            const primaryIdx = Main.layoutManager.primaryIndex;
-            const dock =
-                (ext.docks || []).find((d) => d && d._monitorIndex === primaryIdx) ??
-        ext.docks?.[0] ??
-        null;
+            const dock = ext._primaryDock();
             if (!dock)
                 return workspaceBox;
 
@@ -233,6 +230,31 @@ export default class FluidGlassDockExt extends Extension {
         }
         this._patchedControlsLayout = null;
         this._origComputeWorkspacesBox = null;
+    }
+
+    // The dock on the primary monitor.
+    _primaryDock() {
+        const index = Main.layoutManager.primaryIndex;
+        return this.docks?.find(d => d?._monitorIndex === index) ?? this.docks?.[0] ?? null;
+    }
+
+    // The screenshot tool's panel opens above a dock at the bottom, not over it.
+    _keepScreenshotPanelClear() {
+        const tool = Main.screenshotUI;
+        if (!tool?._panel)
+            return;
+        const style = tool._panel.get_style();
+        const id = tool.connect('notify::visible', () => {
+            const dock = this._primaryDock();
+            const above = tool.visible && dock && (dock._position || 'bottom') === 'bottom';
+            tool._panel.set_style(above
+                ? `margin-bottom: ${restingDockSpan(this, dock, 1) + SCREENSHOT_PANEL_GAP}px;`
+                : style);
+        });
+        this._releaseScreenshotPanel = () => {
+            tool.disconnect(id);
+            tool._panel.set_style(style);
+        };
     }
 
     enable() {
@@ -266,6 +288,7 @@ export default class FluidGlassDockExt extends Extension {
         this._guardOverviewDashSize();
         this._patchOverviewLayout();
         this.docks = [];
+        this._keepScreenshotPanelClear();
 
         this.icon_theme = St.IconTheme.new();
 
@@ -307,6 +330,8 @@ export default class FluidGlassDockExt extends Extension {
         this._unloadConfig();
 
         this._unpatchOverviewLayout();
+        this._releaseScreenshotPanel?.();
+        this._releaseScreenshotPanel = null;
         this._showMainOverviewDash(true);
         if (this._origAdjustIconSize) {
             Main.overview.dash._adjustIconSize = this._origAdjustIconSize;

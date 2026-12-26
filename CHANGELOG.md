@@ -6,6 +6,8 @@ landed on `main`.
 ## Unreleased
 
 ### Fixed
+- The screenshot panel no longer has a doubled edge or covers the Dock, and its
+  text stays readable in light style.
 - Applications no longer opens slowly the first time after login: its styles,
   icons and glass are prepared beforehand, in the first quiet moment.
 - The login screen no longer misses settings saved while it was still copying
