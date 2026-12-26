@@ -393,7 +393,7 @@ async function runAudit() {
         dialog.addButton({label: 'OK', action: () => dialog.close()});
         dialog.open();
     }, () => dialog?.dialogLayout ?? null, () => dialog?.close());
-    await measure('dialog:run (Alt+F2)', () => Main.openRunDialog(),
+    await measure('dialog:run (Alt+Finish)', () => Main.openRunDialog(),
         () => Main.layoutManager.modalDialogGroup.get_children().find(c => c.visible) ?? null,
         () => Main.layoutManager.modalDialogGroup.get_children().forEach(c => c._delegate?.close?.() ?? c.close?.()));
 
@@ -500,21 +500,45 @@ async function runAudit() {
             // barrier holds a virtual pointer at the screen edge). The real
             // bug was the controller's axis flags, so check those too.
             const pageScroll = walk(lw._root).find(x => x.has_style_class_name?.('lw-page-scroll'));
-            const sc = pageScroll?.get_actions().find(x => x instanceof Clutter.ScrollController);
+            const sc = pageScroll?.get_parent().get_actions().find(x => x instanceof Clutter.ScrollController);
             const F = Clutter.ScrollControllerFlags;
             const axes = sc ? (sc.flags & (F.SCROLL_VERTICAL | F.SCROLL_HORIZONTAL)) : 0;
             const before = lw._currentPage;
             sc?.emit('scroll', null, Clutter.ScrollSource.WHEEL, 0, 1);
             await sleep(400);
             const down = lw._currentPage;
-            sc?.emit('scroll', null, Clutter.ScrollSource.FINGER, 0, 1);
-            await sleep(400);
-            const afterFinger = lw._currentPage;
             sc?.emit('scroll', null, Clutter.ScrollSource.WHEEL, 0, -1);
             await sleep(400);
             check(Boolean(sc) && axes === (F.SCROLL_VERTICAL | F.SCROLL_HORIZONTAL) &&
-                down === before + 1 && afterFinger === down && lw._currentPage === before,
-            `mouse wheel turns the Applications pages, touchpad left to swipes (axes ${axes}, ${before} -> ${down} -> ${afterFinger} -> ${lw._currentPage} of ${nPages})`);
+                down === before + 1 && lw._currentPage === before,
+            `mouse wheel turns the Applications pages (axes ${axes}, ${before} -> ${down} -> ${lw._currentPage} of ${nPages})`);
+            // Two fingers on the touchpad, as real events: they have to get
+            // past the wheel controller to the swipe tracker.
+            const touchpad = global.stage.context.get_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            const Finish = Clutter.ScrollFinishFlags;
+            const swipe = async dx => {
+                const [x, y] = pageScroll.get_transformed_position(), [w, h] = pageScroll.get_transformed_size();
+                // The barrier at the screen's edge can hold the first move back.
+                const away = () => {
+                    const [px, py] = global.get_pointer();
+                    return Math.hypot(px - x - w / 2, py - y - h / 2) > 2;
+                };
+                for (let i = 0; i < 5 && away(); i++) {
+                    touchpad.notify_absolute_motion(GLib.get_monotonic_time(), x + w / 2, y + h / 2);
+                    await sleep(200);
+                }
+                for (let i = 0; i < 24; i++) {
+                    touchpad.notify_scroll_continuous(GLib.get_monotonic_time(), dx, 0, Clutter.ScrollSource.FINGER, Finish.NONE);
+                    await sleep(12);
+                }
+                touchpad.notify_scroll_continuous(GLib.get_monotonic_time(), 0, 0, Clutter.ScrollSource.FINGER, Finish.HORIZONTAL | Finish.VERTICAL);
+                await sleep(700);
+                return lw._currentPage;
+            };
+            const right = await swipe(10), left = await swipe(-10);
+            check(right === before + 1 && left === before,
+                `a two-finger swipe turns the Applications pages (${before} -> ${right} -> ${left})`);
             // Only the page on screen is built when the window opens. Going to
             // another shows its apps at once; the rest follow by themselves.
             lw._rebuildGrid();

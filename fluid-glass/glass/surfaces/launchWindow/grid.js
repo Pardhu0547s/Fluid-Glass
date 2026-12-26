@@ -204,6 +204,7 @@ export const GridMethods = {
         this._currentPage = Math.min(this._currentPage, nPages - 1);
 
         const pageWrap = new St.BoxLayout({
+            reactive: true,
             x_expand: true,
             y_expand: true,
             x_align: Clutter.ActorAlign.FILL,
@@ -248,7 +249,6 @@ export const GridMethods = {
 
         pageScroll.set_child(pagesRow);
         pageScroll._pageStageW = pageStageW;
-        pageScroll._pagesRow = pagesRow;
 
         const resolveStride = () => {
             const hadj = pageScroll.hadjustment;
@@ -274,7 +274,7 @@ export const GridMethods = {
         }
 
         if (Clutter.ScrollController && nPages > 1) {
-            this._watchPageWheel(pageScroll);
+            this._watchPageWheel(pageWrap);
         }
 
         pageWrap.add_child(pageScroll);
@@ -351,7 +351,7 @@ export const GridMethods = {
         }
     },
 
-    // Touchpad swipes between pages.
+    // Swipes between pages, with two or three fingers on the touchpad.
     _watchPageSwipes(pageScroll, nPages, resolveStride) {
         const points = Array.from({ length: nPages }, (_, idx) => idx);
         const hTracker = new SwipeTracker.SwipeTracker(
@@ -388,16 +388,15 @@ export const GridMethods = {
         this._pageSwipeTracker = hTracker;
     },
 
-    // One page per mouse wheel notch. (Touchpad scrolling is the swipe
-    // tracker's job: it pages with the fingers, so it is skipped here.)
-    _watchPageWheel(pageScroll) {
+    // One page per mouse wheel notch. This has to watch the parent of the page
+    // view: on the view itself it takes two-finger scrolling away from the
+    // swipe tracker.
+    _watchPageWheel(pageWrap) {
         const F = Clutter.ScrollControllerFlags;
         const sc = new Clutter.ScrollController({
             flags: F.DISCRETE | F.SCROLL_VERTICAL | F.SCROLL_HORIZONTAL,
         });
-        sc.connect('scroll', (_sc, _sprite, source, dx, dy) => {
-            if (source === Clutter.ScrollSource.FINGER)
-                return Clutter.EVENT_PROPAGATE;
+        sc.connect('scroll', (_sc, _sprite, _source, dx, dy) => {
             dx = Number(dx) || 0;
             dy = Number(dy) || 0;
             const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
@@ -411,7 +410,7 @@ export const GridMethods = {
             });
             return Clutter.EVENT_STOP;
         });
-        pageScroll.add_action(sc);
+        pageWrap.add_action(sc);
     },
 
     _createPageDots(nPages) {

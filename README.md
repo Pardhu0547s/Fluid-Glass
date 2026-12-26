@@ -21,7 +21,7 @@ It comes in three parts, and the installer sets up all of them:
 - **Control Center.** Floating glass tiles for Wi-Fi, Bluetooth, sound, display brightness, dark mode, Night Light, airplane mode, now playing and more. Open it with `Super+S`. Use **Edit Controls** to add, remove, move and resize tiles.
 - **Notification Center.** Slides out with widgets: calendar, weather, screen time, system monitor, battery, now playing, up next and a clock. Use **Edit Widgets** to change them.
 - **Top bar menus.** The system menu and the Wi-Fi, Bluetooth, battery and app menus are glass too. Each menu is one sheet of glass; turn on **Separate Tiles** in Settings to give each item its own tile.
-- **Applications window.** A floating window with all your apps, which zooms into place like Launchpad. It has search, category buttons (make your own with **+** and drag apps onto them), and pages you can turn with a swipe, the mouse wheel or Page Up / Page Down.
+- **Applications window.** A floating window with all your apps, which zooms into place like Launchpad. It has search, category buttons (make your own with **+** and drag apps onto them), and pages you can turn with a two-finger swipe, the mouse wheel or Page Up / Page Down.
 - **Dock.** Icons grow as your pointer passes over them. The dock can hide on its own and moves out of the way of windows. It also shows the trash, folders and plugged-in drives.
 - **macOS or system look.** One switch (Settings → **Desktop Style**) changes your apps and icons between the macOS look and the one your system came with. Nothing is deleted, and the glass top bar, dock and menus stay either way.
 - **Screenshot tool.** The panel you get with the `Print` key is glass too, and opens above the dock.
