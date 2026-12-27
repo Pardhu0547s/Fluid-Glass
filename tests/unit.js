@@ -73,7 +73,9 @@ test('every surface has every material key a preset writes', () => {
 for (const preset of PRESETS) {
     test(`applyPreset(${preset.id}) sets every surface`, () => {
         const master = freshSettings(ID), glass = freshSettings(`${ID}.glass`);
+        glass.set_boolean('glass-absolute-clear', true);
         eq(applyPreset(preset.id, {master, glass}), true, 'return');
+        eq(glass.get_boolean('glass-absolute-clear'), false, 'Absolute Clear is off');
         for (const surface of GLASS_SURFACES) {
             for (const [prop, value] of Object.entries(preset.material)) {
                 const key = `${surface}-${prop}`;

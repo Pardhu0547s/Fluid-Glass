@@ -76,6 +76,9 @@ export function applyPreset(id, {master = null, glass = null} = {}) {
     const preset = PRESETS.find(p => p.id === id);
     if (!preset)
         return false;
+    // It would hide the preset's blur, tint and colors.
+    if (hasKey(glass, 'glass-absolute-clear'))
+        glass.set_boolean('glass-absolute-clear', false);
     for (const [property, value] of Object.entries(preset.material))
         setOnAllSurfaces(glass, property, value);
     for (const [key, value] of Object.entries(preset.optics ?? {})) {

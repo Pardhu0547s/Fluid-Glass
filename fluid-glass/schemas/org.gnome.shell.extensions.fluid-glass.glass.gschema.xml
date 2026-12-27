@@ -409,6 +409,11 @@
       <summary>Liquid Glass</summary>
       <description>How frosted all glass is: 0 is clear, 1 is nearly solid. A surface whose own blur or tint is stronger keeps that.</description>
     </key>
+    <key name="glass-absolute-clear" type="b">
+      <default>false</default>
+      <summary>Absolute Clear</summary>
+      <description>All glass shows what is behind it unchanged, with no blur, tint or color change, and without the darkening or lightening that keeps text readable. The glass still bends the background at its edges. Overrides the Liquid Glass slider and each surface's own blur, tint and colors; the system's high contrast overrides this.</description>
+    </key>
     <key name="menu-tiles" type="b">
       <default>false</default>
       <summary>Separate menu tiles</summary>

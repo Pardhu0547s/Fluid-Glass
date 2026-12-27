@@ -937,10 +937,22 @@ async function checkFeatures(master) {
         const clear = glasses.filter(g => !isFrosted(g));
         glassSettings.set_double('glass-frost', 0);
         const stuck = glasses.filter((g, i) => g.uniformValues.get('tint_strength') !== was[i]);
+        // Absolute Clear leaves the backdrop alone even with the slider at its
+        // right end, and turning it off brings everything back.
+        glassSettings.set_double('glass-frost', 1);
+        const neutral = { tint_strength: 0, carries_text: 0, brightness: 1, contrast: 1, saturation: 1 };
+        const look = g => JSON.stringify([...Object.keys(neutral).map(k => g.uniformValues.get(k)), g._renderer.blur.radius]);
+        const frosted = glasses.map(look);
+        glassSettings.set_boolean('glass-absolute-clear', true);
+        const shaded = glasses.filter(g => look(g) !== JSON.stringify([...Object.values(neutral), 0]));
+        glassSettings.set_boolean('glass-absolute-clear', false);
+        const lost = glasses.filter((g, i) => look(g) !== frosted[i]);
         glassSettings.set_double('glass-frost', before);
         const owners = list => list.map(g => g._owner).join(', ');
         check(glasses.some(g => g._owner === 'dock') && clear.length === 0 && stuck.length === 0,
             `the Liquid Glass slider changes every glass (${glasses.length} surfaces)${clear.length ? `; not frosted: ${owners(clear)}` : ''}${stuck.length ? `; still frosted: ${owners(stuck)}` : ''}`);
+        check(glasses.length > 0 && shaded.length === 0 && lost.length === 0,
+            `Absolute Clear removes all blur, tint and shading, and gives it back (${glasses.length} surfaces)${shaded.length ? `; not clear: ${owners(shaded)}` : ''}${lost.length ? `; not restored: ${owners(lost)}` : ''}`);
         const cc = Main.extensionManager.lookup(UUID)?.stateObj?._subsystems?.topbar?.instance?._controlCenter;
 
         // Edit Controls: resize, move and remove a tile, then put the

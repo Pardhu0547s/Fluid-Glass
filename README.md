@@ -18,6 +18,7 @@ It comes in three parts, and the installer sets up all of them:
 
 - **Glass everywhere.** Menus, panels and the dock are clear glass that bends whatever is behind it at the edges. The glass is dark with white text in Dark Mode, and light with dark text otherwise.
 - **Liquid Glass slider.** The glass starts out clear. One slider in Settings makes all of it more frosted.
+- **Absolute Clear.** A switch in Settings → General that removes all blur, tint and shading, so the glass only bends the background at its edges. Text can be hard to read over some backgrounds.
 - **Control Center.** Floating glass tiles for Wi-Fi, Bluetooth, sound, display brightness, dark mode, Night Light, airplane mode, now playing and more. Open it with `Super+S`. Use **Edit Controls** to add, remove, move and resize tiles.
 - **Notification Center.** Slides out with widgets: calendar, weather, screen time, system monitor, battery, now playing, up next and a clock. Use **Edit Widgets** to change them.
 - **Top bar menus.** The system menu and the Wi-Fi, Bluetooth, battery and app menus are glass too. Each menu is one sheet of glass; turn on **Separate Tiles** in Settings to give each item its own tile.

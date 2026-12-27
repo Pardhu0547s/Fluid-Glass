@@ -348,6 +348,12 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
         return row;
     }
 
+    // Greys out a row that has no effect while Absolute Clear is on.
+    _disableWhenAbsoluteClear(row) {
+        this.sGlass.bind('glass-absolute-clear', row, 'sensitive',
+            Gio.SettingsBindFlags.GET | Gio.SettingsBindFlags.INVERT_BOOLEAN);
+    }
+
     _buildPresetsPage(window) {
         const page = this._pages.general;
 
@@ -465,13 +471,16 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
             this.sTopbar.connect('changed::system-menu-icon', updateAccentSubtitle);
 
         if (this.sGlass) {
-            this._scaleRow(groupLook, {
+            this._switchRow(groupLook, this.sGlass, 'glass-absolute-clear',
+                _('Absolute Clear'),
+                _('No blur, tint or shading in any glass. Text can be hard to read over some backgrounds'));
+            this._disableWhenAbsoluteClear(this._scaleRow(groupLook, {
                 title: _('Liquid Glass'),
                 subtitle: _('Left: clear. Right: frosted'),
                 min: 0, max: 1, step: 0.05, digits: 2,
                 value: this.sGlass.get_double('glass-frost'),
                 onChange: v => this.sGlass.set_double('glass-frost', Number(v.toFixed(2))),
-            });
+            }));
             this._switchRow(groupLook, this.sGlass, 'menu-tiles',
                 _('Separate Menu Tiles'),
                 _('Top-bar menus as separate glass tiles. Off: one glass sheet per menu'));
@@ -531,34 +540,34 @@ export default class FluidGlassPreferences extends ExtensionPreferences {
 
             const setAll = (property, value) => setOnAllSurfaces(this.sGlass, property, value);
 
-            this._scaleRow(groupShaders, {
+            this._disableWhenAbsoluteClear(this._scaleRow(groupShaders, {
                 title: _('Blur Radius'),
                 subtitle: _('Backdrop blur strength (px)'),
                 min: 0, max: 32, step: 1, digits: 0,
                 value: this.sGlass.get_int('dock-blur-radius'),
                 onChange: v => setAll('blur-radius', Math.round(v)),
-            });
-            this._scaleRow(groupShaders, {
+            }));
+            this._disableWhenAbsoluteClear(this._scaleRow(groupShaders, {
                 title: _('Tint Strength'),
                 subtitle: _('Amount of white frost in the glass'),
                 min: 0.04, max: 0.35, step: 0.01, digits: 2,
                 value: this.sGlass.get_double('dock-tint-strength') || 0.12,
                 onChange: v => setAll('tint-strength', Number(v.toFixed(2))),
-            });
-            this._scaleRow(groupShaders, {
+            }));
+            this._disableWhenAbsoluteClear(this._scaleRow(groupShaders, {
                 title: _('Saturation'),
                 subtitle: _('Vibrancy of colors seen through the glass'),
                 min: 1.0, max: 2.0, step: 0.05, digits: 2,
                 value: this.sGlass.get_double('dock-saturation') || 1.5,
                 onChange: v => setAll('saturation', Number(v.toFixed(2))),
-            });
-            this._scaleRow(groupShaders, {
+            }));
+            this._disableWhenAbsoluteClear(this._scaleRow(groupShaders, {
                 title: _('Blur Text Behind Glass'),
                 subtitle: _('When text shows through a menu or panel, frost it (0 = off)'),
                 min: 0, max: 1, step: 0.05, digits: 2,
                 value: this.sGlass.get_double('glass-text-blur'),
                 onChange: v => this.sGlass.set_double('glass-text-blur', Number(v.toFixed(2))),
-            });
+            }));
             this._scaleRow(groupShaders, {
                 title: _('Corner Radius'),
                 subtitle: _('Roundness of glass surfaces (px)'),

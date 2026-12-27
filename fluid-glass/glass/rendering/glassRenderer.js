@@ -2,7 +2,7 @@ import Cogl from 'gi://Cogl';
 import GLib from 'gi://GLib';
 import { BlurRenderer, ShaderPipelines, RenderPasses } from './pipelines.js';
 import { setUniformArray, setUniformFloat } from '../platform.js';
-import { glassFrost, isDarkStyle, isHighContrast, subscribeAppearance } from '../appearance.js';
+import { glassFrost, isAbsoluteClear, isDarkStyle, isHighContrast, subscribeAppearance } from '../appearance.js';
 import { addFrameTicker, hexToColorArray, motionAllowed, removeFrameTicker } from '../animation.js';
 import { reportError } from '../../core/log.js';
 
@@ -38,6 +38,7 @@ export class GlassRenderer {
     _boundLayerTex = null;
     _regionScratch = null;
     _lastRegionCount = -1;
+    _colors = { brightness: 1.0, contrast: 1.0, saturation: 1.0 };
 
     constructor(params) {
         this._repaint = params.repaint;
@@ -56,7 +57,6 @@ export class GlassRenderer {
         this.geometry = new GlassGeometry(this.uniforms.values);
         this.material = new MaterialSettings(params.settings, this.uniforms, () => this._repaintIfDirty());
         this.material.initialize();
-        this.uniforms.set('carries_text', this._carriesText ? 1.0 : 0.0);
         this.uniforms.set('light_scheme', 0.0);
         this._applyAppearance(false);
         if (params.settings && params.outline) {
@@ -160,6 +160,7 @@ export class GlassRenderer {
         this._applyScheme(animate);
         this._applyBlur();
         this._applyTint();
+        this._applyColors();
     }
 
     _isDark() {
@@ -214,7 +215,7 @@ export class GlassRenderer {
     _applyBlur() {
         let radius = Math.max(this._baseBlur ?? 24, Math.round(FULL_FROST_BLUR * glassFrost()));
         radius = Math.max(radius, this._textBlurFloor ?? 0);
-        this.blur.setBlurRadius(radius);
+        this.blur.setBlurRadius(isAbsoluteClear() ? 0 : radius);
         this._repaintIfDirty();
     }
 
@@ -236,7 +237,7 @@ export class GlassRenderer {
         this.uniforms.set('tint_r', r);
         this.uniforms.set('tint_g', g);
         this.uniforms.set('tint_b', b);
-        this.uniforms.set('tint_strength', tint);
+        this.uniforms.set('tint_strength', isAbsoluteClear() ? 0.0 : tint);
         this._repaintIfDirty();
     }
 
@@ -351,19 +352,29 @@ export class GlassRenderer {
         this._repaintIfDirty();
     }
 
-    setBrightness(brightness) {
-        this.uniforms.set('brightness', brightness);
+    // The surface's own colors, and the hold on the backdrop's brightness that
+    // keeps text readable.
+    _applyColors() {
+        const clear = isAbsoluteClear();
+        for (const [name, value] of Object.entries(this._colors))
+            this.uniforms.set(name, clear ? 1.0 : value);
+        this.uniforms.set('carries_text', this._carriesText && !clear ? 1.0 : 0.0);
         this._repaintIfDirty();
+    }
+
+    setBrightness(brightness) {
+        this._colors.brightness = brightness;
+        this._applyColors();
     }
 
     setContrast(contrast) {
-        this.uniforms.set('contrast', contrast);
-        this._repaintIfDirty();
+        this._colors.contrast = contrast;
+        this._applyColors();
     }
 
     setSaturation(saturation) {
-        this.uniforms.set('saturation', saturation);
-        this._repaintIfDirty();
+        this._colors.saturation = saturation;
+        this._applyColors();
     }
 }
 

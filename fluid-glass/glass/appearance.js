@@ -2,11 +2,11 @@ import Gio from 'gi://Gio';
 import { reportError } from '../core/log.js';
 
 // What every glass surface follows: the Liquid Glass slider (`glass-frost`),
-// the system's dark style and its high contrast.
+// Absolute Clear, the system's dark style and its high contrast.
 
 const listeners = new Set();
 let glassSettings = null;
-let glassId = 0;
+let glassIds = [];
 let a11y = null;
 let a11yId = 0;
 let desktop = null;
@@ -23,8 +23,10 @@ function emit() {
 }
 
 function attach() {
-    if (glassSettings && !glassId)
-        glassId = glassSettings.connect('changed::glass-frost', emit);
+    if (glassSettings && !glassIds.length) {
+        glassIds = ['glass-frost', 'glass-absolute-clear']
+            .map(key => glassSettings.connect(`changed::${key}`, emit));
+    }
     if (!a11y) {
         a11y = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
         a11yId = a11y.connect('changed::high-contrast', emit);
@@ -34,9 +36,8 @@ function attach() {
 }
 
 function detach() {
-    if (glassId)
-        glassSettings.disconnect(glassId);
-    glassId = 0;
+    glassIds.forEach(id => glassSettings.disconnect(id));
+    glassIds = [];
     a11y?.disconnect(a11yId);
     a11y = null;
     desktop?.disconnect(desktopId);
@@ -70,11 +71,16 @@ export function glassFrost() {
     return glassSettings?.get_double('glass-frost') ?? 0;
 }
 
-// The next two are only meaningful while something is subscribed.
+// The next three are only meaningful while something is subscribed.
 export function isDarkStyle() {
     return desktop?.get_string('color-scheme') === 'prefer-dark';
 }
 
 export function isHighContrast() {
     return a11y?.get_boolean('high-contrast') ?? false;
+}
+
+// Whether glass shows its backdrop unchanged, even under text.
+export function isAbsoluteClear() {
+    return !isHighContrast() && (glassSettings?.get_boolean('glass-absolute-clear') ?? false);
 }

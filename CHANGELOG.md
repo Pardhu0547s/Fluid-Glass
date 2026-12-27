@@ -29,6 +29,7 @@ landed on `main`.
 - The glass menus measure their first text contrast correctly.
 
 ### Added
+- Settings → General → Absolute Clear: glass with no blur, tint or shading at all.
 - A large date and time at the top of the login screen.
 - CI runs the quick checks on every push and pull request (TD-01).
 - README lists build and test requirements and how to run the tests (TD-09).
