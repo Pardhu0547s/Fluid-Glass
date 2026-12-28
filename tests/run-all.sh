@@ -83,8 +83,9 @@ step "Unit tests"
 run "unit tests" env GSETTINGS_BACKEND=memory gjs -m "${REPO}/tests/unit.js"
 
 step "Login screen snapshot (exportGreeterSnapshot, in a temporary config folder)"
-mkdir -p "${TMP}/config"
-run "greeter snapshot" env XDG_CONFIG_HOME="${TMP}/config" GSETTINGS_BACKEND=memory gjs -m "${REPO}/tests/greeter-snapshot.js"
+mkdir -p "${TMP}/config" "${TMP}/shell-schemas"
+glib-compile-schemas --strict --targetdir="${TMP}/shell-schemas" "${REPO}/tests/schemas"
+run "greeter snapshot" env GSETTINGS_SCHEMA_DIR="${TMP}/shell-schemas" XDG_CONFIG_HOME="${TMP}/config" GSETTINGS_BACKEND=memory gjs -m "${REPO}/tests/greeter-snapshot.js"
 
 step "Unit-test coverage (information, never fails)"
 "${REPO}/tests/coverage.sh" "${TMP}/coverage" 2>/dev/null | grep '^Unit-test coverage' || echo "  (gjs coverage unavailable)"

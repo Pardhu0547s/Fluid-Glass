@@ -1,6 +1,7 @@
 // What the login screen is given: exportGreeterSnapshot writes the user's
 // look to greeter-prefs.json. Run by tests/run-all.sh as
-//   XDG_CONFIG_HOME=<empty temp dir> GSETTINGS_BACKEND=memory gjs -m tests/greeter-snapshot.js
+//   GSETTINGS_SCHEMA_DIR=<tests/schemas, compiled> XDG_CONFIG_HOME=<empty temp dir> \
+//   GSETTINGS_BACKEND=memory gjs -m tests/greeter-snapshot.js
 // It refuses to run unless that file is under a temporary XDG_CONFIG_HOME,
 // so it can never overwrite the real one.
 import GLib from 'gi://GLib';
