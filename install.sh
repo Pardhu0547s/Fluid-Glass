@@ -386,6 +386,41 @@ EOF
   rm -f "${tmp_js}"
 }
 
+# The themes in use before Fluid Glass, which come back when it is turned off
+# or removed. Kept in the extension's settings: <name>-before.
+LOOK_SETTINGS=(
+  "gtk-theme org.gnome.desktop.interface gtk-theme"
+  "icon-theme org.gnome.desktop.interface icon-theme"
+  "shell-theme org.gnome.shell.extensions.user-theme name"
+)
+LOOK_DCONF="/org/gnome/shell/extensions/fluid-glass"
+is_own_look() { [[ "$1" == *"${NAME}"* || "$1" == *MacTahoe* || "$1" == *Liquid-Tahoe* || "$1" == *MacOS27* ]]; }
+
+remember_look() {
+  command -v dconf >/dev/null || return 0
+  local entry name schema key now
+  for entry in "${LOOK_SETTINGS[@]}"; do
+    read -r name schema key <<< "${entry}"
+    now="$(gsettings get "${schema}" "${key}" 2>/dev/null)" || continue
+    is_own_look "${now}" || dconf write "${LOOK_DCONF}/${name}-before" "${now}" || true
+  done
+}
+
+restore_look() {
+  local entry name schema key now before
+  for entry in "${LOOK_SETTINGS[@]}"; do
+    read -r name schema key <<< "${entry}"
+    now="$(gsettings get "${schema}" "${key}" 2>/dev/null)" || continue
+    is_own_look "${now}" || continue
+    before="$(dconf read "${LOOK_DCONF}/${name}-before" 2>/dev/null || true)"
+    if [[ -n "${before}" && "${before}" != "''" ]]; then
+      gsettings set "${schema}" "${key}" "${before}" || true
+    else
+      gsettings reset "${schema}" "${key}" || true
+    fi
+  done
+}
+
 backup_gtk4() {
   [[ -d "${BACKUP_DIR}" ]] && return 0
   mkdir -p "${BACKUP_DIR}"
@@ -439,15 +474,7 @@ if [[ "${REMOVE}" == "true" ]]; then
   fi
 
   if [[ "${APPLY}" == "true" ]]; then
-    gtk_now="$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null || true)"
-    [[ "${gtk_now}" == *"${NAME}"* || "${gtk_now}" == *Liquid-Tahoe* ]] \
-      && gsettings reset org.gnome.desktop.interface gtk-theme || true
-    icon_now="$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null || true)"
-    [[ "${icon_now}" == *MacTahoe* || "${icon_now}" == *MacOS27* ]] \
-      && gsettings reset org.gnome.desktop.interface icon-theme || true
-    shell_now="$(gsettings get org.gnome.shell.extensions.user-theme name 2>/dev/null || true)"
-    [[ "${shell_now}" == *"${NAME}"* || "${shell_now}" == *Liquid-Tahoe* ]] \
-      && gsettings reset org.gnome.shell.extensions.user-theme name || true
+    restore_look
   fi
 
   if [[ "${INSTALL_EXT}" == "true" && -d "${EXT_DEST}" ]]; then
@@ -534,6 +561,7 @@ if [[ "${LIBADWAITA}" == "true" ]]; then
 fi
 
 if [[ "${APPLY}" == "true" ]]; then
+  remember_look
   if [[ -n "${COLOR}" ]] && have_schema_key org.gnome.desktop.interface color-scheme; then
     gsettings set org.gnome.desktop.interface color-scheme "${COLOR_SCHEME}" || true
   fi
@@ -581,6 +609,16 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
     fi
   fi
 
+  # The extension is switched on whenever it is installed, also with --no-apply.
+  # Before the login screen is set up: that only gets the look while it is on.
+  if command -v gnome-extensions >/dev/null; then
+    if gnome-extensions info "${EXT_UUID}" >/dev/null 2>&1; then
+      gnome-extensions enable "${EXT_UUID}" 2>/dev/null && info "Enabled extension: ${EXT_UUID}" || true
+    else
+      info "Extension installed to ${EXT_DEST}. Log out and back in on Wayland, then run: gnome-extensions enable ${EXT_UUID}"
+    fi
+  fi
+
   if [[ "${APPLY}" == "true" || "${SYNC_GDM}" == "true" ]]; then
     export_greeter_snapshot "${EXT_DEST}"
   fi
@@ -599,15 +637,6 @@ if [[ "${INSTALL_EXT}" == "true" && -d "${REPO_DIR}/fluid-glass" ]]; then
       --prefs-json "${target_home}/.config/fluid-glass/greeter-prefs.json" \
       --auto-sync
     info "The login screen now follows your Fluid Glass settings automatically"
-  fi
-
-  # The extension is switched on whenever it is installed, also with --no-apply.
-  if command -v gnome-extensions >/dev/null; then
-    if gnome-extensions info "${EXT_UUID}" >/dev/null 2>&1; then
-      gnome-extensions enable "${EXT_UUID}" 2>/dev/null && info "Enabled extension: ${EXT_UUID}" || true
-    else
-      info "Extension installed to ${EXT_DEST}. Log out and back in on Wayland, then run: gnome-extensions enable ${EXT_UUID}"
-    fi
   fi
 fi
 

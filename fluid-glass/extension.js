@@ -22,6 +22,8 @@ import {
     resolveSessionShellStylesheet,
 } from './login/greeterSync.js';
 import {GtkThemeSync} from './theme/gtkThemeSync.js';
+import {bringLookBack, putLookAway} from './theme/desktopLook.js';
+import {isTurnedOff} from './core/shellSettings.js';
 import { log, logger, reportError, setDebugLogging } from './core/log.js';
 import {installIconTeardownGuard, removeIconTeardownGuard} from './core/iconTeardownGuard.js';
 
@@ -121,6 +123,7 @@ export default class FluidGlassExtension extends Extension {
                 onIconsUpdated: () => St.TextureCache.get_default()?.rescan_icon_theme?.(),
             }));
         } else if (!Main.sessionMode?.isLocked) {
+            guarded('bringing back the desktop look', () => bringLookBack(this._master));
             // Keep the login screen copy and legacy GTK apps in step with
             // the user's settings.
             // The snapshot only matters when `./install.sh` set up the
@@ -232,6 +235,8 @@ export default class FluidGlassExtension extends Extension {
         this._gtkThemeSync = null;
         guarded('stopping the login screen sync', () => this._greeterSync?.disable());
         this._greeterSync = null;
+        if (!this._inGreeter && isTurnedOff())
+            guarded('putting away the desktop look', () => putLookAway(this._master));
         if (this._outputLogsId) {
             this._outputLogsSettings.disconnect(this._outputLogsId);
             this._outputLogsId = 0;

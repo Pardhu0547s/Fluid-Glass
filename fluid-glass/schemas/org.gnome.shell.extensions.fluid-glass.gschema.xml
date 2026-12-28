@@ -28,8 +28,25 @@
       <summary>Active toggle accent color ('auto' or hex format)</summary>
     </key>
 
+    <key name="gtk-theme-before" type="s">
+      <default>''</default>
+      <summary>App theme used before Fluid Glass, put back when it is turned off (empty: the system's own)</summary>
+    </key>
 
+    <key name="icon-theme-before" type="s">
+      <default>''</default>
+      <summary>Icon theme used before Fluid Glass, put back when it is turned off (empty: the system's own)</summary>
+    </key>
 
+    <key name="shell-theme-before" type="s">
+      <default>''</default>
+      <summary>Shell theme used before Fluid Glass, put back when it is turned off (empty: GNOME's own)</summary>
+    </key>
+
+    <key name="look-put-away" type="as">
+      <default>[]</default>
+      <summary>Parts of the Fluid Glass look to bring back when it is turned on again</summary>
+    </key>
 
   </schema>
 </schemalist>

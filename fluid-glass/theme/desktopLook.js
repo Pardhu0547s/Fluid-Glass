@@ -1,23 +1,30 @@
 // Desktop look: switches the whole desktop between the Mac look that
 // install.sh sets up (Fluid Glass GTK theme, MacTahoe icons and its GTK4 app
 // styling) and the system's own look (Yaru on Ubuntu, Adwaita elsewhere), and
-// back. Used by the Settings window. Nothing is deleted: the Mac styling for GTK4
-// apps is moved aside to ~/.config/fluid-glass-backup/gtk4-mac and moved back.
+// back. Used by the Settings window, and by the extension itself when it is
+// turned off and on again. Nothing is deleted: the Mac styling for GTK4 apps is
+// moved aside to ~/.config/fluid-glass-backup/gtk4-mac and moved back.
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {isIconThemeInstalled} from '../core/distroColors.js';
-import {findGtkThemeDir, updateGtkIni, updateGtk2Rc} from './gtkThemeSync.js';
+import {lookupOptionalSettings} from '../core/shellSettings.js';
+import {findGtkThemeDir, syncGtk4CssVariant, updateGtkIni, updateGtk2Rc} from './gtkThemeSync.js';
 import { reportError } from '../core/log.js';
 
 const GTK4_ITEMS = ['gtk.css', 'gtk-dark.css', 'gtk-light.css', 'assets', 'windows-assets'];
 const MAC_GTK = /^Fluid-Glass-(Dark|Light)$/i;
+const MAC_ICONS = /^MacTahoe(-dark|-light)?$/i;
 
 const gtk4Dir = () => GLib.build_filenamev([GLib.get_user_config_dir(), 'gtk-4.0']);
 const macBackupDir = () => GLib.build_filenamev([GLib.get_user_config_dir(), 'fluid-glass-backup', 'gtk4-mac']);
+// The user's own GTK4 styling, where install.sh keeps it too.
+const gtk4OwnDir = () => GLib.build_filenamev([gtk4Dir(), '.fluid-glass-backup']);
 
 function iface() {
     return new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
 }
+
+const isDark = settings => settings.get_string('color-scheme') === 'prefer-dark';
 
 function exists(path) {
     return GLib.file_test(path, GLib.FileTest.EXISTS);
@@ -101,51 +108,70 @@ function systemThemes(settings, dark) {
     return [dark && gtkTheme.startsWith('Yaru') && findGtkThemeDir(darkTheme) ? darkTheme : gtkTheme, iconTheme];
 }
 
-// Switches to 'mac' or 'system'. Throws an Error with a readable message if
-// it cannot (for example the Mac look was never installed).
-export function setDesktopLook(look) {
-    const settings = iface();
-    const dark = settings.get_string('color-scheme') === 'prefer-dark';
-    let gtkTheme, iconTheme;
+// The Mac look's GTK and icon themes; null when install.sh has not put them here.
+function macThemes(dark) {
+    const themeDir = findGtkThemeDir(dark ? 'Fluid-Glass-Dark' : 'Fluid-Glass-Light') ??
+        findGtkThemeDir(dark ? 'Fluid-Glass-Light' : 'Fluid-Glass-Dark');
+    if (!themeDir)
+        return null;
+    return {
+        themeDir,
+        gtkTheme: GLib.path_get_basename(themeDir),
+        iconTheme: pickIcon(dark ? ['MacTahoe-dark', 'MacTahoe'] : ['MacTahoe-light', 'MacTahoe']),
+    };
+}
 
-    if (look === 'mac') {
-        gtkTheme = dark ? 'Fluid-Glass-Dark' : 'Fluid-Glass-Light';
-        const themeDir = findGtkThemeDir(gtkTheme) ?? findGtkThemeDir(dark ? 'Fluid-Glass-Light' : 'Fluid-Glass-Dark');
-        if (!themeDir)
-            throw new Error('The Mac look is not installed. Run ./install.sh from the Fluid Glass folder first.');
-        gtkTheme = GLib.path_get_basename(themeDir);
-        iconTheme = pickIcon(dark ? ['MacTahoe-dark', 'MacTahoe'] : ['MacTahoe-light', 'MacTahoe']);
+function readText(path) {
+    return exists(path) ? new TextDecoder().decode(GLib.file_get_contents(path)[1]) : null;
+}
 
-        // GTK4 apps: the styling moved aside earlier, or a fresh copy.
-        if (moveItems(macBackupDir(), gtk4Dir()) === 0) {
-            const src = GLib.build_filenamev([themeDir, 'gtk-4.0']);
-            for (const name of GTK4_ITEMS) {
-                const from = Gio.File.new_for_path(GLib.build_filenamev([src, name]));
-                if (from.query_exists(null)) {
-                    const to = Gio.File.new_for_path(GLib.build_filenamev([gtk4Dir(), name]));
-                    removeTree(to);
-                    copyTree(from, to);
-                }
-            }
+// Whether GTK4 apps wear the Mac styling, and not the user's own.
+function isGtk4Mac() {
+    const css = readText(GLib.build_filenamev([gtk4Dir(), 'gtk.css']));
+    return css !== null && ['Fluid-Glass-Dark', 'Fluid-Glass-Light'].some(theme => {
+        const dir = findGtkThemeDir(theme);
+        return dir && css === readText(GLib.build_filenamev([dir, 'gtk-4.0', 'gtk.css']));
+    });
+}
+
+// GTK4 apps: the Mac styling, with the user's own kept for later.
+function putGtk4On({themeDir, gtkTheme}) {
+    if (isGtk4Mac())
+        return;
+    moveItems(gtk4Dir(), gtk4OwnDir());
+    // The styling moved aside earlier, or a fresh copy.
+    if (moveItems(macBackupDir(), gtk4Dir()) === 0) {
+        for (const name of GTK4_ITEMS) {
+            const from = Gio.File.new_for_path(GLib.build_filenamev([themeDir, 'gtk-4.0', name]));
+            if (from.query_exists(null))
+                copyTree(from, Gio.File.new_for_path(GLib.build_filenamev([gtk4Dir(), name])));
         }
-    } else {
-        [gtkTheme, iconTheme] = systemThemes(settings, dark);
-        // GTK4 apps: take the Mac styling out of ~/.config/gtk-4.0.
-        if (exists(gtk4Dir()))
-            moveItems(gtk4Dir(), macBackupDir());
     }
+    syncGtk4CssVariant(gtkTheme);
+}
 
-    settings.set_string('gtk-theme', gtkTheme);
-    if (iconTheme)
-        settings.set_string('icon-theme', iconTheme);
+// GTK4 apps: the user's own styling again. False when they wore it already.
+function takeGtk4Off() {
+    if (!isGtk4Mac())
+        return false;
+    moveItems(gtk4Dir(), macBackupDir());
+    moveItems(gtk4OwnDir(), gtk4Dir());
+    // Its folder tells install.sh that the Mac styling is on.
+    removeTree(Gio.File.new_for_path(gtk4OwnDir()));
+    return true;
+}
 
-    // Older GTK2/GTK3 and Flatpak apps read these files.
-    const cfg = GLib.get_user_config_dir();
-    const updates = {'gtk-theme-name': gtkTheme, 'gtk-application-prefer-dark-theme': dark ? '1' : '0'};
-    if (iconTheme)
-        updates['gtk-icon-theme-name'] = iconTheme;
+// Older GTK2/GTK3 and Flatpak apps read the themes from these files.
+function updateThemeFiles(settings) {
+    const gtkTheme = settings.get_string('gtk-theme');
+    const iconTheme = settings.get_string('icon-theme');
+    const updates = {
+        'gtk-theme-name': gtkTheme,
+        'gtk-icon-theme-name': iconTheme,
+        'gtk-application-prefer-dark-theme': isDark(settings) ? '1' : '0',
+    };
     for (const sub of ['gtk-3.0', 'gtk-4.0']) {
-        const ini = GLib.build_filenamev([cfg, sub, 'settings.ini']);
+        const ini = GLib.build_filenamev([GLib.get_user_config_dir(), sub, 'settings.ini']);
         if (exists(ini))
             updateGtkIni(ini, updates);
     }
@@ -153,5 +179,87 @@ export function setDesktopLook(look) {
     if (exists(rc))
         updateGtk2Rc(rc, gtkTheme, iconTheme);
     Gio.Settings.sync();
+}
+
+// Switches to 'mac' or 'system'. Throws an Error with a readable message if
+// it cannot (for example the Mac look was never installed).
+export function setDesktopLook(look) {
+    const settings = iface();
+    const dark = isDark(settings);
+    let gtkTheme, iconTheme;
+
+    if (look === 'mac') {
+        const mac = macThemes(dark);
+        if (!mac)
+            throw new Error('The Mac look is not installed. Run ./install.sh from the Fluid Glass folder first.');
+        ({gtkTheme, iconTheme} = mac);
+        putGtk4On(mac);
+    } else {
+        [gtkTheme, iconTheme] = systemThemes(settings, dark);
+        takeGtk4Off();
+    }
+
+    settings.set_string('gtk-theme', gtkTheme);
+    if (iconTheme)
+        settings.set_string('icon-theme', iconTheme);
+    updateThemeFiles(settings);
     return look;
+}
+
+// The theme settings Fluid Glass changes, and how to tell that it did. What
+// they were before is kept in its `<name>-before` settings (install.sh writes
+// them too).
+function themeSettings(settings) {
+    return [
+        {name: 'gtk-theme', store: settings, key: 'gtk-theme', mac: MAC_GTK},
+        {name: 'icon-theme', store: settings, key: 'icon-theme', mac: MAC_ICONS},
+        {name: 'shell-theme', store: lookupOptionalSettings('org.gnome.shell.extensions.user-theme'), key: 'name', mac: MAC_GTK},
+    ].filter(({store}) => store);
+}
+
+// Fluid Glass was turned off: takes off every part of the Mac look that is on,
+// and remembers which, for bringLookBack().
+export function putLookAway(master) {
+    if (!isMacLookInstalled())
+        return;
+    const settings = iface();
+    const [gtkTheme, iconTheme] = systemThemes(settings, isDark(settings));
+    const own = {'gtk-theme': gtkTheme, 'icon-theme': iconTheme, 'shell-theme': ''};
+    const away = [];
+    for (const {name, store, key, mac} of themeSettings(settings)) {
+        if (!mac.test(store.get_string(key)))
+            continue;
+        // Not reset(): the system-wide default may be Fluid Glass as well.
+        store.set_string(key, master.get_string(`${name}-before`) || own[name]);
+        away.push(name);
+    }
+    if (takeGtk4Off())
+        away.push('gtk4');
+    if (!away.length)
+        return;
+    master.set_strv('look-put-away', away);
+    updateThemeFiles(settings);
+}
+
+// Fluid Glass was turned on again: puts back on what putLookAway() took off.
+export function bringLookBack(master) {
+    const away = master.get_strv('look-put-away');
+    if (!away.length)
+        return;
+    master.reset('look-put-away');
+    const settings = iface();
+    const mac = macThemes(isDark(settings));
+    if (!mac)
+        return;
+    const themes = {'gtk-theme': mac.gtkTheme, 'icon-theme': mac.iconTheme, 'shell-theme': mac.gtkTheme};
+    for (const {name, store, key, mac: isMac} of themeSettings(settings)) {
+        const current = store.get_string(key);
+        if (!away.includes(name) || !themes[name] || isMac.test(current))
+            continue;
+        master.set_string(`${name}-before`, current);
+        store.set_string(key, themes[name]);
+    }
+    if (away.includes('gtk4'))
+        putGtk4On(mac);
+    updateThemeFiles(settings);
 }

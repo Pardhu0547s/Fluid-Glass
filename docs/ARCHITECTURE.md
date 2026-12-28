@@ -24,6 +24,11 @@ extension.js                 enable(): starts three subsystems, each on its own 
   `login/sync-gdm.sh`.
 - In the **user session**, `login/greeterSync.js` keeps that snapshot up to
   date, and `theme/gtkThemeSync.js` keeps older GTK apps in step.
+- When the user **turns it off**, `disable()` also puts the themes and icons
+  back (`putLookAway` in `theme/desktopLook.js`) and marks the snapshot
+  `turned-off`, which makes `sync-gdm.sh` give the login screen back to GNOME.
+  `isTurnedOff()` in `core/shellSettings.js` tells this apart from the short
+  `disable()` GNOME does when another extension is turned off.
 
 ## Folders
 

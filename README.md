@@ -172,6 +172,18 @@ Then log out and back in.
 
 ---
 
+## Turn it off
+
+Turn Fluid Glass off in the **Extensions** app, or with:
+
+```bash
+gnome-extensions disable fluid-glass@pardhu0547s.github.io
+```
+
+Everything goes back to how it was before: the top bar, Dock, Applications icon, themes, icons and login screen. Apps that are already open change when you reopen them, and the login screen changes the next time you log out. Turn it on again and your Fluid Glass look comes back.
+
+---
+
 ## Uninstall
 
 ```bash

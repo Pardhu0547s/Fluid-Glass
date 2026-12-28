@@ -39,9 +39,23 @@ let snap = read();
 check(snap['accent-color'] === 'blue', 'carries the accent colour');
 check(snap.schemas.glass['menu-tiles'] === 'true', 'carries the glass settings');
 check(!('detected-extra-menus' in snap.schemas.glass), 'leaves out session-only glass keys');
+check(!('look-put-away' in snap.schemas.master), "leaves out what the user's own desktop goes back to");
 check(Object.keys(snap.schemas.master).length > 0 && Object.keys(snap.schemas.topbar).length > 0, 'carries the master and top-bar settings');
 check(Object.keys(snap.schemas.interface).length > 0, 'carries the desktop interface settings');
 check(Array.isArray(snap['icon-theme-candidates']) && snap['icon-theme-candidates'].includes('MacTahoe'), 'lists the icon themes to copy');
+
+// Tells the login screen whether Fluid Glass is on.
+const shell = new Gio.Settings({schema_id: 'org.gnome.shell'});
+const turnedOff = () => exportGreeterSnapshot({}) && read()['turned-off'];
+check(turnedOff() === true, 'turned off: not an enabled extension');
+shell.set_strv('enabled-extensions', ['fluid-glass@pardhu0547s.github.io']);
+check(turnedOff() === false, 'turned on');
+shell.set_strv('disabled-extensions', ['fluid-glass@pardhu0547s.github.io']);
+check(turnedOff() === true, 'turned off: a disabled extension');
+shell.reset('disabled-extensions');
+shell.set_boolean('disable-user-extensions', true);
+check(turnedOff() === true, 'turned off: every extension is');
+shell.reset('disable-user-extensions');
 
 // No schema given: the earlier snapshot supplies them.
 GLib.file_set_contents(path, JSON.stringify({

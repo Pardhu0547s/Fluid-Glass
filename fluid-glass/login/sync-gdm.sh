@@ -381,6 +381,13 @@ with os.fdopen(fd, 'w', encoding='utf-8') as f:
 os.chmod(tmp_prefs_fs, 0o644)
 os.replace(tmp_prefs_fs, out_prefs_fs)
 
+# Fluid Glass is turned off: the login screen is GNOME's own again. The
+# extension stays installed there and comes back with the next snapshot.
+if prefs.get('turned-off') is True:
+    if os.path.exists(gdm_file):
+        os.remove(gdm_file)
+    sys.exit(0)
+
 existing_exts = []
 for entry in sorted(os.listdir(gdm_dir)):
     if entry == '99-fluid-glass' or entry == 'locks':

@@ -722,6 +722,94 @@ async function checkPrefsAndPresets() {
     } catch (e) { failures++; log('FAIL', `presets & tiles: ${e}\n${e.stack}`); }
 }
 
+// Turned off, the desktop looks as it did before Fluid Glass; turned on, the
+// look is back. Turning off another extension must not count as either.
+async function checkTurnedOffLook(master) {
+    const hasUserTheme = Gio.SettingsSchemaSource.get_default().lookup('org.gnome.shell.extensions.user-theme', true);
+    const shellTheme = hasUserTheme ? new Gio.Settings({schema_id: 'org.gnome.shell.extensions.user-theme'}) : null;
+    const USER_THEME = 'user-theme@gnome-shell-extensions.gcampax.github.com';
+    const themed = shellTheme && Main.extensionManager.lookup(USER_THEME);
+    if (themed) {
+        // Started before us, as on most systems.
+        Main.extensionManager.disableExtension(UUID);
+        await sleep(1000);
+        Main.extensionManager.enableExtension(USER_THEME);
+        await sleep(1000);
+        Main.extensionManager.enableExtension(UUID);
+        await sleep(2000);
+    }
+
+    const home = GLib.get_home_dir(), cfg = GLib.get_user_config_dir();
+    const css = `${cfg}/gtk-4.0/gtk.css`;
+    const write = (path, text) => {
+        GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
+        GLib.file_set_contents(path, text);
+    };
+    const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
+    const shellCss = `${home}/.themes/Fluid-Glass-Dark/gnome-shell/gnome-shell.css`;
+    write(`${home}/.themes/Fluid-Glass-Dark/gtk-4.0/gtk.css`, '/* mac */');
+    write(shellCss, 'stage { color: white; }');
+    write(`${home}/.local/share/icons/MacTahoe-dark/index.theme`, '[Icon Theme]\nName=MacTahoe-dark\nInherits=Adwaita\nDirectories=\n');
+    write(css, '/* mac */');
+    write(`${cfg}/gtk-4.0/.fluid-glass-backup/gtk.css`, '/* own */');
+    write(`${cfg}/gtk-3.0/settings.ini`, '[Settings]\ngtk-theme-name=Fluid-Glass-Dark\n');
+
+    const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    const look = () => [
+        iface.get_string('gtk-theme'), iface.get_string('icon-theme'), shellTheme?.get_string('name') ?? null,
+        GLib.file_test(css, GLib.FileTest.EXISTS) ? read(css) : null,
+    ].join(' | ');
+    iface.set_string('color-scheme', 'prefer-dark');
+    iface.set_string('gtk-theme', 'Fluid-Glass-Dark');
+    iface.set_string('icon-theme', 'MacTahoe-dark');
+    shellTheme?.set_string('name', 'Fluid-Glass-Dark');
+    master.set_string('icon-theme-before', 'Papirus-Dark');
+    await sleep(1000);
+    const on = look();
+    const own = ['Adwaita', 'Papirus-Dark', shellTheme ? '' : null, '/* own */'].join(' | ');
+    const themeInUse = () => Main.getThemeStylesheet()?.get_path() === shellCss;
+    if (themed)
+        check(themeInUse(), 'the Fluid Glass shell theme is in use before turning off');
+
+    // What GNOME does to us when an extension that started earlier is turned off.
+    const us = Main.extensionManager.lookup(UUID).stateObj;
+    us.disable();
+    check(look() === on, `another extension turned off: the look stays (${look()})`);
+    await us.enable();
+    await sleep(1000);
+
+    Main.extensionManager.disableExtension(UUID);
+    await sleep(2000);
+    check(look() === own, `turned off: the desktop has its own look (${look()})`);
+    check(read(`${cfg}/gtk-3.0/settings.ini`).includes('gtk-theme-name=Adwaita'), 'turned off: older apps have their own look');
+    if (themed)
+        check(!themeInUse(), "turned off: GNOME's own shell theme is in use");
+    const snapshot = `${cfg}/fluid-glass/greeter-prefs.json`;
+    const synced = GLib.file_test(`/usr/share/gnome-shell/extensions/${UUID}/login/sync-gdm.sh`, GLib.FileTest.EXISTS);
+    if (synced)
+        check(JSON.parse(read(snapshot))['turned-off'] === true, 'turned off: the login screen is told');
+
+    write(css, '/* new own */');
+    Main.extensionManager.enableExtension(UUID);
+    await sleep(3000);
+    check(look() === on, `turned on: the look is back (${look()})`);
+    if (synced)
+        check(JSON.parse(read(snapshot))['turned-off'] === false, 'turned on: the login screen is told');
+    Main.extensionManager.disableExtension(UUID);
+    await sleep(2000);
+    check(read(css) === '/* new own */', 'app styling added while turned off is kept');
+
+    if (themed)
+        Main.extensionManager.disableExtension(USER_THEME);
+    for (const key of ['gtk-theme', 'icon-theme', 'color-scheme'])
+        iface.reset(key);
+    shellTheme?.reset('name');
+    for (const key of master.settings_schema.list_keys().filter(k => /-before$|^look-/.test(k)))
+        master.reset(key);
+    Main.extensionManager.enableExtension(UUID);
+    await sleep(3000);
+}
+
 // Subsystem switches, every settings key, and disable/enable cycles.
 async function checkTogglesAndCycles(master, panelChildren) {
     let state, error;
@@ -760,6 +848,10 @@ async function checkTogglesAndCycles(master, panelChildren) {
         ({state, error} = extState());
         check(state === 1, `fuzzed ${changed} keys of ${id}; extension still ACTIVE ${error}`);
     }
+
+    try {
+        await checkTurnedOffLook(master);
+    } catch (e) { failures++; log('FAIL', `turned off look: ${e}\n${e.stack}`); }
 
     // 5. Disable/enable cycles must not leak actors or panel items.
     await sleep(1500);

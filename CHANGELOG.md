@@ -6,6 +6,10 @@ landed on `main`.
 ## Unreleased
 
 ### Fixed
+- Turning the extension off puts everything back: the shell theme with its
+  Applications icon, app themes, icons and the login screen return to what they
+  were before, and come back when it is turned on again.
+- `./install.sh --remove` puts back the themes used before, not GNOME's default.
 - A two-finger swipe left or right turns the pages in Applications.
 - Add Controls in the Control Center is light in light style, like the tiles.
 - The screenshot panel no longer has a doubled edge or covers the Dock, and its

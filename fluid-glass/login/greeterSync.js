@@ -7,6 +7,7 @@ import {
     readGreeterPrefs,
 } from '../core/distroColors.js';
 import { reportError } from '../core/log.js';
+import {isTurnedOff, lookupOptionalSettings} from '../core/shellSettings.js';
 
 const SYSTEM_EXT_DIR = '/usr/share/gnome-shell/extensions/fluid-glass@pardhu0547s.github.io';
 
@@ -15,6 +16,14 @@ const GREETER_LOGO_DEST = `${SYSTEM_EXT_DIR}/greeter-custom-logo`;
 const EXCLUDED_GLASS_KEYS = new Set([
     'detected-extra-menus',
     'desktop-item-positions',
+]);
+
+// What the user's own desktop goes back to; no matter to the login screen.
+const EXCLUDED_MASTER_KEYS = new Set([
+    'gtk-theme-before',
+    'icon-theme-before',
+    'shell-theme-before',
+    'look-put-away',
 ]);
 
 const INTERFACE_SYNC_KEYS = [
@@ -189,18 +198,6 @@ function mirrorAssetIfWritable(srcPath, destPrefix, defaultExt) {
     return null;
 }
 
-function lookupOptionalSettings(schemaId) {
-    try {
-        const source = Gio.SettingsSchemaSource.get_default();
-        const schema = source?.lookup(schemaId, true);
-        if (schema)
-            return new Gio.Settings({settings_schema: schema});
-    } catch (e) {
-        reportError('login/greeterSync.js lookupOptionalSettings', e);
-    }
-    return null;
-}
-
 function readUserShellTheme(iface) {
     const userTheme = lookupOptionalSettings('org.gnome.shell.extensions.user-theme');
     if (userTheme?.settings_schema?.has_key('name')) {
@@ -263,7 +260,7 @@ function interfaceValues(iface) {
 // Each schema's values, or the earlier snapshot's when it is not given.
 function schemaSnapshots({masterSettings, glassSettings, topbarSettings}, ifaceValues, existing) {
     return {
-        master: masterSettings ? dumpSchemaValues(masterSettings) : (existing.schemas?.master ?? {}),
+        master: masterSettings ? dumpSchemaValues(masterSettings, EXCLUDED_MASTER_KEYS) : (existing.schemas?.master ?? {}),
         glass: glassSettings ? dumpSchemaValues(glassSettings, EXCLUDED_GLASS_KEYS) : (existing.schemas?.glass ?? {}),
         topbar: topbarSettings ? dumpSchemaValues(topbarSettings) : (existing.schemas?.topbar ?? {}),
         interface: Object.keys(ifaceValues).length ? ifaceValues : (existing.schemas?.interface ?? {}),
@@ -318,6 +315,8 @@ export function exportGreeterSnapshot({masterSettings = null, glassSettings = nu
     delete kept['wallpaper-path'];
     const payloadObj = {
         ...kept,
+        // sync-gdm.sh gives the login screen back to GNOME while this is true.
+        'turned-off': isTurnedOff(),
         'accent-color': rawAccent,
         'system-menu-icon': logo,
         'user-logo-src': logoSrc || '',
@@ -504,6 +503,10 @@ export class GreeterSyncWatcher {
         if (this._userTheme?.settings_schema?.has_key('name'))
             this._signals.push([this._userTheme, this._userTheme.connect('changed::name', schedule)]);
 
+        this._export();
+    }
+
+    _export() {
         exportGreeterSnapshot({
             masterSettings: this._master,
             glassSettings: this._glass,
@@ -516,11 +519,7 @@ export class GreeterSyncWatcher {
             GLib.Source.remove(this._debounceId);
         this._debounceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 250, () => {
             this._debounceId = 0;
-            exportGreeterSnapshot({
-                masterSettings: this._master,
-                glassSettings: this._glass,
-                topbarSettings: this._topbar,
-            });
+            this._export();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -540,5 +539,7 @@ export class GreeterSyncWatcher {
         this._signals = [];
         this._iface = null;
         this._userTheme = null;
+        if (isTurnedOff())
+            this._export();
     }
 }

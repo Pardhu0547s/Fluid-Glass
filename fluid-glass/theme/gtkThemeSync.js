@@ -85,7 +85,7 @@ export function updateGtk2Rc(path, gtkTheme, iconTheme) {
     }
 }
 
-function syncGtk4CssVariant(themeName) {
+export function syncGtk4CssVariant(themeName) {
     try {
         const gtk4Conf = GLib.build_filenamev([GLib.get_user_config_dir(), 'gtk-4.0']);
         const marker = GLib.build_filenamev([gtk4Conf, '.fluid-glass-backup']);

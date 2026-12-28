@@ -44,6 +44,17 @@ ok "an unknown setting is skipped" "! grep -q 'no-such-key' '${KEYS}'"
 ok "valid values still reach the login screen" "grep -qx 'glass-text-blur=0.4' '${KEYS}'"
 ok "the login screen settings still compile" "dconf compile '${T}/compiled' '${R}/etc/dconf/db/gdm.d'"
 
+# Turned off: GNOME's own login screen, until it is turned on again.
+settings_sync() { bash "${SYNC}" --sys-root "${R}" --user-name "$(id -un)" --user-home "${H}" --prefs-only --prefs-json "${H}/.config/fluid-glass/greeter-prefs.json" >/dev/null 2>&1; }
+OTHER="${R}/etc/dconf/db/gdm.d/95-other"
+printf '[org/gnome/login-screen]\nbanner-message-enable=true\n' > "${OTHER}"
+printf '{"turned-off": true, "schemas": {}}\n' > "${H}/.config/fluid-glass/greeter-prefs.json"
+settings_sync
+ok "turned off: the login screen is GNOME's own" "[[ ! -e '${KEYS}' && -e '${OTHER}' ]] && ! grep -q '${UUID}' '${R}/etc/dconf/db/gdm'"
+prefs "'deep-frosted'" true
+settings_sync
+ok "turned on: the login screen look is back" "grep -q '${UUID}' '${KEYS}' && grep -q '${UUID}' '${R}/etc/dconf/db/gdm'"
+
 bash "${SYNC}" --sys-root "${R}" --remove >/dev/null 2>&1
 ok "--remove takes it all away" "[[ ! -e '${KEYS}' && ! -e '${R}/usr/share/gnome-shell/extensions/${UUID}' && ! -e '${R}/etc/systemd/system/fluid-glass-login-sync.path' ]]"
 exit "${fail}"
