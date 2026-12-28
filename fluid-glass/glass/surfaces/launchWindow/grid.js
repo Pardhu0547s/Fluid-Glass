@@ -228,9 +228,10 @@ export const GridMethods = {
             hscrollbar_policy: St.PolicyType.EXTERNAL,
             vscrollbar_policy: St.PolicyType.NEVER,
             enable_mouse_scrolling: false,
-            enable_touch_scrolling: false,
             style: `width: ${pageLogicalW}px; height: ${pageLogicalH}px;`,
         });
+        if ('enable_touch_scrolling' in pageScroll)
+            pageScroll.enable_touch_scrolling = false;
 
         const pagesRow = new St.BoxLayout({
             orientation: Clutter.Orientation.HORIZONTAL,

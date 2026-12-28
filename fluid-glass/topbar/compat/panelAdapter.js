@@ -2,6 +2,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { reportError } from '../../core/log.js';
+import { MENU_NO_ANIMATION } from '../../glass/platform.js';
 
 export const Roles = Object.freeze({
     ACTIVITIES: 'activities',
@@ -102,7 +103,7 @@ export const PanelAdapter = {
 
     closeNativeDateMenu() {
         try {
-            this.dateMenu?.menu?.close({animate: false});
+            this.dateMenu?.menu?.close(MENU_NO_ANIMATION);
             this.dateMenu?.menu?.actor?.hide();
         } catch (e) {
             reportError('topbar/compat/panelAdapter.js closeNativeDateMenu', e);

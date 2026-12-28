@@ -109,7 +109,7 @@ Turn off **Clock on Right** in Settings to have the clock in the centre. It then
 
 ## Before you install
 
-You need **GNOME Shell 51**. Older versions of GNOME will not work.
+You need **GNOME Shell 50 or 51**. Older versions of GNOME will not work.
 
 Install these tools first:
 

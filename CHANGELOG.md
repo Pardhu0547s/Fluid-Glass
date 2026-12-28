@@ -64,7 +64,7 @@ landed on `main`.
   instead of always Ubuntu's.
 - The login screen keeps GDM's own background; notifications follow the clock;
   the top-bar Fluid Glass menu is gone (use Settings or the Control Center).
-- Only GNOME Shell 51 is supported (TD-08).
+- GNOME Shell 50 and 51 are supported (TD-08).
 - One code style everywhere: 4-space indent, camelCase names (TD-14).
 - One logging helper: warnings and errors always reach the log; detailed
   output only with the "output-logs" setting. A normal session logs nothing

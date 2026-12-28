@@ -6,6 +6,7 @@ import St from 'gi://St';
 
 import { applyGlassScale, ensureGlassAllocated, getAllocatedSize, isActorValid, placeScreenGlass, resolveMonitorGeometry, GLASS_SHADOW_MAX_RADIUS, SHADER_PADDING } from '../actors.js';
 import { addFrameTicker, applyMenuFrame, motionAllowed, normalizeAnimationIntervalMs, removeFrameTicker, showMenuAtRest, startSyncLoop, stepMenuSpring, stopStageLoop } from '../animation.js';
+import { MENU_NO_ANIMATION } from '../platform.js';
 export { SHADER_PADDING };
 
 // How many frames to wait for a menu to appear before showing it at rest.
@@ -216,7 +217,7 @@ export class MenuGlass {
             actor.opacity = 255;
         }
         if (menu.isOpen)
-            menu.close({ animate: false });
+            menu.close(MENU_NO_ANIMATION);
     }
 
     _destroyGlass() {

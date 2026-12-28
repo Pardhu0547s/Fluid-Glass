@@ -8,6 +8,7 @@ import Gio from 'gi://Gio';
 import { BackdropGlass } from '../rendering/backdropGlass.js';
 import { GlassText, ClassPainter, TextPainter } from '../glassText.js';
 import { getAllocatedSize, isActorValid, resolveGlassOrigin, stackGlassBelow } from '../actors.js';
+import { MENU_NO_ANIMATION } from '../platform.js';
 import { applyMaterial, materialKeys } from '../material.js';
 const TILE_OUTSET = 4;
 const TILE_RADIUS = 13;
@@ -274,10 +275,10 @@ export class MenuManager extends MenuGlass {
             if (restored)
                 return;
             restored = true;
-            menu.close({ animate: false });
+            menu.close(MENU_NO_ANIMATION);
             actor.opacity = opacity;
         };
-        menu.open({ animate: false });
+        menu.open(MENU_NO_ANIMATION);
         actor.opacity = 0;
         this._restoreQuickSettings = restore;
         this._settleHeight(menu, height => {

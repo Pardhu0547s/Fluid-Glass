@@ -7,6 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { MonitorGroup } from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import { isActorValid } from '../actors.js';
+import { MENU_ANIMATION } from '../platform.js';
 import { addBeforeRedraw, removeBeforeRedraw, startSyncLoop, stopStageLoop } from '../animation.js';
 import { GlassText, TextPainter } from '../glassText.js';
 import { MenuManager } from '../surfaces/menuManager.js';
@@ -335,7 +336,7 @@ export class DesktopLayer {
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction('Desktop Settings', () => this._openPreferences());
         Main.layoutManager.setDummyCursorGeometry(x, y, 0, 0);
-        menu.open({ animate: true });
+        menu.open(MENU_ANIMATION);
     }
 
     _startEdit(item) {

@@ -23,6 +23,7 @@ import {
 import {attachMultiRegionGlass} from '../../glass/glassEffect.js';
 import {GlassText, ClassPainter} from '../../glass/glassText.js';
 import {motionAllowed, noteMotion} from '../../glass/animation.js';
+import {MENU_NO_ANIMATION} from '../../glass/platform.js';
 import { log, reportError } from '../../core/log.js';
 
 const COLUMN_WIDTH = 345;
@@ -559,7 +560,7 @@ export class FluidGlassNotificationCenter {
         menu.isOpen = false;
         try {
             menu.actor?.hide();
-            menu.close({animate: false});
+            menu.close(MENU_NO_ANIMATION);
         } catch (e) {
             reportError('topbar/widgets/notificationCenter.js _installNativeMenuRedirect', e);
         }

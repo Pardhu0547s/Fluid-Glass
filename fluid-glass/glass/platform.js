@@ -2,6 +2,11 @@ import '../core/guard.js';
 import Cogl from 'gi://Cogl';
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
+
+const SHELL_MAJOR = parseInt(Config.PACKAGE_VERSION, 10);
+export const MENU_NO_ANIMATION = SHELL_MAJOR >= 51 ? { animate: false } : 0;
+export const MENU_ANIMATION = SHELL_MAJOR >= 51 ? { animate: true } : ~0;
 
 export function coglContext() {
     return global.stage.context.get_backend().get_cogl_context();
